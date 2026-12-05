@@ -2,20 +2,11 @@ import bcrypt from 'bcryptjs';
 import { AppError } from '../../../shared/base/AppError.js';
 import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
 import { env } from '../../../config/env.js';
-
-const normalizeToArray = (...values) => {
-  const normalized = values.flatMap((value) => {
-    if (Array.isArray(value)) {
-      return value;
-    }
-    if (typeof value === 'string' && value.trim()) {
-      return [value.trim()];
-    }
-    return [];
-  });
-
-  return Array.from(new Set(normalized.map((value) => String(value).trim()).filter(Boolean)));
-};
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories,
+  normalizeTaxonomyValues
+} from '../../../shared/utils/taxonomyHelper.js';
 
 const formatSellerResponse = (user, shop) => {
   if (!user) return null;
@@ -63,8 +54,8 @@ const formatSellerResponse = (user, shop) => {
     email_verified: isEmailVerified,
     phone_verified: isPhoneVerified,
     date_of_birth: user.date_of_birth || null,
-    seller_space_categories: shop?.seller_space_categories || [],
-    seller_space_subcategories: shop?.seller_space_subcategories || []
+    categories: normalizeRequiredCategories(shop?.categories),
+    subcategories: normalizeSubcategories(shop?.subcategories)
   };
 };
 
@@ -75,16 +66,16 @@ export class AuthService {
     tokenService,
     emailService,
     idGenerator,
-    sellerCategorySet,
-    sellerSubcategorySet
+    sellerCategoriesSet,
+    sellerSubcategoriesSet
   }) {
     this.identityRepository = identityRepository;
     this.otpService = otpService;
     this.tokenService = tokenService;
     this.emailService = emailService;
     this.idGenerator = idGenerator;
-    this.sellerCategorySet = sellerCategorySet;
-    this.sellerSubcategorySet = sellerSubcategorySet;
+    this.sellerCategoriesSet = sellerCategoriesSet;
+    this.sellerSubcategoriesSet = sellerSubcategoriesSet;
   }
 
   async registerSeller(payload) {
@@ -95,8 +86,8 @@ export class AuthService {
       seller_password,
       shop_name,
       shop_type,
-      seller_space_categories = [],
-      seller_space_subcategories = []
+      categories = [],
+      subcategories = []
     } = payload;
     const normalizedPhone = typeof seller_phone_number === 'string' && seller_phone_number.trim() ? seller_phone_number.trim() : null;
 
@@ -129,15 +120,15 @@ export class AuthService {
       phone_verified: normalizedPhone ? false : true
     });
 
-    const rawCategories = normalizeToArray(seller_space_categories).map((item) => String(item).trim()).filter(Boolean);
-    const rawSubcategories = normalizeToArray(seller_space_subcategories).map((item) => String(item).trim()).filter(Boolean);
+    const rawCategories = normalizeTaxonomyValues(categories);
+    const rawSubcategories = normalizeTaxonomyValues(subcategories);
 
     if (rawCategories.length === 0) {
-      throw new AppError(400, 'At least one category is required');
+      throw new AppError(400, 'At least one entry in categories is required');
     }
 
-    const categoriesForShop = Array.from(new Set(rawCategories));
-    const subcategoriesForShop = Array.from(new Set(rawSubcategories));
+    const categoriesForShop = rawCategories;
+    const subcategoriesForShop = rawSubcategories;
 
     const resolvedShopName = shop_name;
     const rawShopType = String(shop_type || 'goods').trim().toLowerCase();
@@ -153,8 +144,8 @@ export class AuthService {
       seller_id,
       shop_name: resolvedShopName,
       shop_type: resolvedShopType,
-      seller_space_categories: categoriesForShop,
-      seller_space_subcategories: subcategoriesForShop,
+      categories: categoriesForShop,
+      subcategories: subcategoriesForShop,
       business_email: seller_email,
       business_phone: normalizedPhone
     });

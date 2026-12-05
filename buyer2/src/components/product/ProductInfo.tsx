@@ -2,6 +2,7 @@
 
 import { memo, type ReactNode } from "react";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 type ProductInfoProps = {
   productName: string;
@@ -18,7 +19,7 @@ type ProductInfoProps = {
   returnPolicySummary: string;
   warrantyInfo?: string;
   brand?: string;
-  category?: string;
+  categories?: string[];
   children?: ReactNode;
 };
 
@@ -37,27 +38,27 @@ export const ProductInfo = memo(function ProductInfo({
   returnPolicySummary,
   warrantyInfo,
   brand,
-  category,
+  categories,
   children,
 }: ProductInfoProps) {
-  // Stock status styling
   const isLowStock = inStock && stockQuantity <= 5 && stockQuantity > 0;
+  const categoriesLabel = normalizeTaxonomyValues(categories).join(", ");
 
   return (
     <section
       aria-label="Product purchase details"
       className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
     >
-      {/* Category / Brand Eyebrow */}
-      {(brand || category) && (
+      {/* Categories / Brand Eyebrow */}
+      {(brand || categoriesLabel) && (
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
           {brand && (
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">
               {brand}
             </span>
           )}
-          {category && (
-            <span className="text-slate-400">/ {category}</span>
+          {categoriesLabel && (
+            <span className="text-slate-400">/ {categoriesLabel}</span>
           )}
         </div>
       )}

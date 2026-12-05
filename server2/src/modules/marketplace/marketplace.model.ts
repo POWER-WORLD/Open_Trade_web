@@ -42,8 +42,8 @@ export interface IMarketplaceShop {
   products_count?: number;
   followersCount: number;
   wishlistCount: number;
-  seller_space_categories: string[];
-  seller_space_subcategories?: string[];
+  categories: string[];
+  subcategories: string[];
   tags: Array<{ name: string; color: string }>;
   seller: {
     avatar: string;
@@ -129,8 +129,8 @@ export interface IMarketplaceProvider {
   products_count?: number;
   followersCount: number;
   bookingCount: number;
-  seller_space_categories: string[];
-  seller_space_subcategories?: string[];
+  categories: string[];
+  subcategories: string[];
   tags: Array<{ name: string; color: string }>;
   provider: {
     avatar: string;
@@ -177,8 +177,8 @@ export interface IMarketplaceProduct {
   product_description: string;
   product_price: number;
   product_discount_price: number;
-  product_category_id: string;
-  product_subcategory_id: string;
+  categories: string[];
+  subcategories: string[];
   product_brand_id: string;
   product_status: string;
   product_visibility: string;
@@ -192,8 +192,6 @@ export interface IMarketplaceProduct {
   slug: string;
   brand: string;
   description: string;
-  category: string;
-  subCategory: string;
   media: {
     thumbnail: string;
     images: string[];
@@ -238,8 +236,8 @@ export interface IMarketplaceService {
   service_name: string;
   service_description: string;
   service_price: number;
-  service_category_id: string;
-  service_subcategory_id: string;
+  categories: string[];
+  subcategories: string[];
   service_status: string;
   service_visibility: string;
   service_images: string[];
@@ -249,8 +247,6 @@ export interface IMarketplaceService {
   sellerUserId: string;
   name: string;
   slug: string;
-  category: string;
-  subCategory: string;
   description: string;
   media: {
     thumbnail: string;

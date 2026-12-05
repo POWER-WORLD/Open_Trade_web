@@ -6,22 +6,22 @@ import type { UpdateUserFieldFn, UserFormData } from './types';
 export interface UserStorefrontTabProps {
   formData: UserFormData;
   onUpdateField: UpdateUserFieldFn;
-  onAddCategory: () => void;
-  onRemoveCategory: (cat: string) => void;
-  onAddSubcategory: () => void;
-  onRemoveSubcategory: (subcat: string) => void;
+  onAddCategories: () => void;
+  onRemoveCategoriesValue: (value: string) => void;
+  onAddSubcategories: () => void;
+  onRemoveSubcategoriesValue: (value: string) => void;
 }
 
 /**
- * Seller storefront configuration and category/subcategory taxonomy editor tab.
+ * Seller storefront configuration and taxonomy editor tab.
  */
 export function UserStorefrontTab({
   formData,
   onUpdateField,
-  onAddCategory,
-  onRemoveCategory,
-  onAddSubcategory,
-  onRemoveSubcategory,
+  onAddCategories,
+  onRemoveCategoriesValue,
+  onAddSubcategories,
+  onRemoveSubcategoriesValue,
 }: UserStorefrontTabProps) {
   return (
     <div className="space-y-6">
@@ -87,15 +87,15 @@ export function UserStorefrontTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {formData.seller_space_categories.map((cat) => (
+            {formData.categories.map((entry) => (
               <span
-                key={cat}
+                key={entry}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white px-2.5 py-1 text-xs font-medium"
               >
-                <span>{cat}</span>
+                <span>{entry}</span>
                 <button
                   type="button"
-                  onClick={() => onRemoveCategory(cat)}
+                  onClick={() => onRemoveCategoriesValue(entry)}
                   className="text-zinc-400 hover:text-white cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -103,7 +103,7 @@ export function UserStorefrontTab({
               </span>
             ))}
 
-            {formData.seller_space_categories.length === 0 && (
+            {formData.categories.length === 0 && (
               <span className="text-xs text-zinc-400 italic">No categories assigned.</span>
             )}
           </div>
@@ -111,20 +111,20 @@ export function UserStorefrontTab({
           <div className="flex items-center gap-2 pt-2 max-w-sm">
             <input
               type="text"
-              value={formData.newCategoryInput}
-              onChange={(e) => onUpdateField('newCategoryInput', e.target.value)}
+              value={formData.pendingCategoriesInput}
+              onChange={(e) => onUpdateField('pendingCategoriesInput', e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  onAddCategory();
+                  onAddCategories();
                 }
               }}
-              placeholder="Add category (e.g. electronics)"
+              placeholder="Add to categories (e.g. electronics)"
               className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
             />
             <button
               type="button"
-              onClick={onAddCategory}
+              onClick={onAddCategories}
               className="rounded-xl bg-zinc-100 border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-200 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -136,21 +136,21 @@ export function UserStorefrontTab({
         <div className="border-t border-zinc-100 pt-4 space-y-3">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              Specialized Subcategories
+              Subcategories
             </label>
-            <p className="text-xs text-zinc-400 mb-2">Specializations and product classification tags.</p>
+            <p className="text-xs text-zinc-400 mb-2">Subcategories and product classification tags.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {formData.seller_space_subcategories.map((subcat) => (
+            {formData.subcategories.map((entry) => (
               <span
-                key={subcat}
+                key={entry}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-800 px-2.5 py-1 text-xs font-medium"
               >
-                <span>{subcat}</span>
+                <span>{entry}</span>
                 <button
                   type="button"
-                  onClick={() => onRemoveSubcategory(subcat)}
+                  onClick={() => onRemoveSubcategoriesValue(entry)}
                   className="text-zinc-400 hover:text-zinc-800 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -158,7 +158,7 @@ export function UserStorefrontTab({
               </span>
             ))}
 
-            {formData.seller_space_subcategories.length === 0 && (
+            {formData.subcategories.length === 0 && (
               <span className="text-xs text-zinc-400 italic">No subcategories assigned.</span>
             )}
           </div>
@@ -166,20 +166,20 @@ export function UserStorefrontTab({
           <div className="flex items-center gap-2 pt-2 max-w-sm">
             <input
               type="text"
-              value={formData.newSubcategoryInput}
-              onChange={(e) => onUpdateField('newSubcategoryInput', e.target.value)}
+              value={formData.pendingSubcategoriesInput}
+              onChange={(e) => onUpdateField('pendingSubcategoriesInput', e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  onAddSubcategory();
+                  onAddSubcategories();
                 }
               }}
-              placeholder="Add specialty (e.g. handmade)"
+              placeholder="Add to subcategories (e.g. handmade)"
               className="flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
             />
             <button
               type="button"
-              onClick={onAddSubcategory}
+              onClick={onAddSubcategories}
               className="rounded-xl bg-zinc-100 border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-200 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />

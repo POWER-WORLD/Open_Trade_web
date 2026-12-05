@@ -73,7 +73,8 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
     skills: "",
     yearsOfExperience: "",
     certifications: "",
-    serviceCategories: "",
+    categories: [],
+    subcategories: [],
     preferredWorkingZones: "",
     previousCompanyDetails: "",
     portfolioNote: ""

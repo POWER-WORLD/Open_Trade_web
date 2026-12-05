@@ -33,8 +33,8 @@ export type ServiceData = {
   service_description: string;
   service_price: number;
   service_discount_price?: number;
-  service_category_id: string;
-  service_subcategory_id: string;
+  categories: string[];
+  subcategories: string[];
   service_duration_minutes?: number;
   service_status: string;
   service_visibility: string;
@@ -47,8 +47,6 @@ export type ServiceData = {
   sellerUserId?: string;
   name?: string;
   slug?: string;
-  category?: string;
-  subCategory?: string;
   description?: string;
   media?: ServiceMedia;
   pricing?: ServicePricing;

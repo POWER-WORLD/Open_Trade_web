@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 import {
   calculateRatingBreakdown,
   formatMoney,
@@ -247,12 +248,19 @@ export function useServiceDetail(
   const currency = service.pricing?.currency || "INR";
 
   const relatedServices = useMemo(() => {
+    const serviceCatKeys = new Set(
+      normalizeTaxonomyValues(service.categories).map((entry) => entry.toLowerCase()),
+    );
     return (servicesData ?? [])
       .filter((candidate) => candidate.service_id !== service.service_id)
-      .filter((candidate) => candidate.provider_id === service.provider_id || (candidate.category && candidate.category === service.category))
+      .filter((candidate) => {
+        const candidateCats = normalizeTaxonomyValues(candidate.categories);
+        const matchesCategories = candidateCats.some((entry) => serviceCatKeys.has(entry.toLowerCase()));
+        return candidate.provider_id === service.provider_id || matchesCategories;
+      })
       .sort((a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0))
       .slice(0, 6);
-  }, [service.category, service.service_id, service.provider_id, servicesData]);
+  }, [service.categories, service.service_id, service.provider_id, servicesData]);
 
   const workingHours = useMemo(() => {
     const slots = service.availability?.timeSlots ?? [];

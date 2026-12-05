@@ -78,24 +78,24 @@ const AnalyticsDashboard: React.FC = () => {
     };
   }, [dashboardData, isServices]);
 
-  // Real category breakdown from catalog stats
-  const categoryData = useMemo(() => {
-    const categories: Array<{ name: string; value: number }> = [];
+  // Real catalog breakdown from catalog stats
+  const categoriesData = useMemo(() => {
+    const items: Array<{ name: string; value: number }> = [];
     if (isServices) {
       const srvTotal = Number(dashboardData?.services?.total || 0);
       if (srvTotal > 0) {
-        categories.push({ name: 'Active Services', value: Number(dashboardData?.services?.active || 0) });
+        items.push({ name: 'Active Services', value: Number(dashboardData?.services?.active || 0) });
       }
     } else {
       const prdTotal = Number(dashboardData?.products?.total || 0);
       if (prdTotal > 0) {
-        categories.push({ name: 'In Stock Products', value: Number(dashboardData?.products?.inStock || prdTotal) });
+        items.push({ name: 'In Stock Products', value: Number(dashboardData?.products?.inStock || prdTotal) });
         if (Number(dashboardData?.products?.outOfStock || 0) > 0) {
-          categories.push({ name: 'Out of Stock', value: Number(dashboardData?.products?.outOfStock) });
+          items.push({ name: 'Out of Stock', value: Number(dashboardData?.products?.outOfStock) });
         }
       }
     }
-    return categories;
+    return items;
   }, [dashboardData, isServices]);
 
   // Table transaction data from real recentTransactions
@@ -256,7 +256,7 @@ const AnalyticsDashboard: React.FC = () => {
             <p className="text-xs text-slate-500 mt-1">Item distribution in your store portfolio.</p>
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center h-[320px]">
-            {categoryData.length === 0 ? (
+            {categoriesData.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
                 <Layers className="w-8 h-8 mb-2 stroke-1" />
                 No catalog items active yet.
@@ -267,7 +267,7 @@ const AnalyticsDashboard: React.FC = () => {
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
-                        data={categoryData}
+                        data={categoriesData}
                         cx="50%"
                         cy="50%"
                         innerRadius={60}
@@ -275,7 +275,7 @@ const AnalyticsDashboard: React.FC = () => {
                         paddingAngle={3}
                         dataKey="value"
                       >
-                        {categoryData.map((_, index) => (
+                        {categoriesData.map((_, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
@@ -284,7 +284,7 @@ const AnalyticsDashboard: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
                 <div className="w-full mt-4 grid grid-cols-2 gap-2 max-h-[100px] overflow-y-auto px-2">
-                  {categoryData.map((item, index) => (
+                  {categoriesData.map((item, index) => (
                     <div key={item.name} className="flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
                       <span className="text-[11px] font-medium text-slate-600 truncate" title={item.name}>

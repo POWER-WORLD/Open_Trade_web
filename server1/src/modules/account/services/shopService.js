@@ -1,5 +1,10 @@
 import { AppError } from '../../../shared/base/AppError.js';
 import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories,
+  normalizeTaxonomyValues
+} from '../../../shared/utils/taxonomyHelper.js';
 
 const normalizeShopDoc = (shop) => {
   if (!shop) return null;
@@ -19,8 +24,8 @@ const normalizeShopDoc = (shop) => {
   const store_address = raw.store_address || {};
   const operating_hours = raw.operating_hours || {};
   const shop_description = raw.shop_description || '';
-  const seller_space_categories = raw.seller_space_categories || [];
-  const seller_space_subcategories = raw.seller_space_subcategories || [];
+  const categories = normalizeRequiredCategories(raw.categories);
+  const subcategories = normalizeSubcategories(raw.subcategories);
   const slugify = (text) =>
     String(text || '')
       .trim()
@@ -42,8 +47,8 @@ const normalizeShopDoc = (shop) => {
     business_phone,
     store_address,
     operating_hours,
-    seller_space_categories,
-    seller_space_subcategories
+    categories,
+    subcategories
   };
 };
 
@@ -61,38 +66,26 @@ export class ShopService {
   }
 
   async updateMyShop({ user_id, seller_id, payload }) {
-    const hasCategoriesField = Object.prototype.hasOwnProperty.call(payload, 'seller_space_categories');
-    const categoriesInput = payload.seller_space_categories;
-    const normalizedCategories = Array.isArray(categoriesInput)
-      ? categoriesInput.map((item) => String(item).trim()).filter(Boolean)
-      : typeof categoriesInput === 'string'
-        ? categoriesInput
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean)
-        : undefined;
+    const hasCategoriesField = Object.prototype.hasOwnProperty.call(payload, 'categories');
+    const normalizedCategories = hasCategoriesField
+      ? normalizeRequiredCategories(payload.categories)
+      : undefined;
 
-    const hasSubcategoriesField = Object.prototype.hasOwnProperty.call(payload, 'seller_space_subcategories');
-    const subcategoriesInput = payload.seller_space_subcategories;
-    const normalizedSubcategories = Array.isArray(subcategoriesInput)
-      ? subcategoriesInput.map((item) => String(item).trim()).filter(Boolean)
-      : typeof subcategoriesInput === 'string'
-        ? subcategoriesInput
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean)
-        : undefined;
+    const hasSubcategoriesField = Object.prototype.hasOwnProperty.call(payload, 'subcategories');
+    const normalizedSubcategories = hasSubcategoriesField
+      ? normalizeSubcategories(payload.subcategories)
+      : undefined;
 
     const hasShopImagesField = Array.isArray(payload.shop_images);
     const imagesInput = payload.shop_images;
     const normalizedShopImages = hasShopImagesField && Array.isArray(imagesInput)
-      ? [...new Set(imagesInput.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 12)
+      ? normalizeTaxonomyValues(imagesInput).slice(0, 12)
       : undefined;
 
     const updatedShop = await this.accountRepository.updateSellerShop(user_id, seller_id, {
       ...payload,
-      ...(hasCategoriesField ? { seller_space_categories: normalizedCategories || [] } : {}),
-      ...(hasSubcategoriesField ? { seller_space_subcategories: normalizedSubcategories || [] } : {}),
+      ...(hasCategoriesField ? { categories: normalizedCategories } : {}),
+      ...(hasSubcategoriesField ? { subcategories: normalizedSubcategories } : {}),
       ...(hasShopImagesField ? { shop_images: normalizedShopImages } : {})
     });
 

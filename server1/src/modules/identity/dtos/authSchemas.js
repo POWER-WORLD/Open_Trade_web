@@ -1,32 +1,9 @@
 import { z } from 'zod';
 import {
-  SELLER_CATEGORY_SET,
-  SELLER_SUBCATEGORY_SET,
   SPACE_TYPES,
-  SPACE_TYPE_MAP,
   normalizeSpaceType
 } from '../../catalog/entities/sellerTaxonomy.js';
-
-const toArray = (value) => {
-  if (Array.isArray(value)) return value;
-  if (typeof value === 'string' && value.trim()) return [value.trim()];
-  return [];
-};
-
-const splitToValues = (value) => {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => splitToValues(item));
-  }
-
-  if (typeof value === 'string') {
-    return value
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-
-  return [];
-};
+import { normalizeTaxonomyValues } from '../../../shared/utils/taxonomyHelper.js';
 
 const normalizeKey = (value) =>
   String(value || '')
@@ -34,13 +11,13 @@ const normalizeKey = (value) =>
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
 
-const CATEGORY_ALIASES = {
+const CATEGORIES_ALIASES = {
   individual: 'individual_retail',
   company: 'business_seller',
   services: 'local_service'
 };
 
-const SUBCATEGORY_ALIASES = {
+const SUBCATEGORIES_ALIASES = {
   'fashion_&_apparel': 'fashion',
   'electronics_&_gadgets': 'electronics',
   'home_&_decor': 'home_decor',
@@ -64,7 +41,7 @@ const SUBCATEGORY_ALIASES = {
 };
 
 const normalizeMultiValues = (value, aliases, fallbackValue = null) => {
-  const values = splitToValues(value)
+  const values = normalizeTaxonomyValues(value)
     .map((item) => {
       const normalized = normalizeKey(item);
       return aliases[normalized] || fallbackValue || normalized;
@@ -72,14 +49,6 @@ const normalizeMultiValues = (value, aliases, fallbackValue = null) => {
     .filter(Boolean);
 
   return Array.from(new Set(values));
-};
-
-const addInvalidValueIssue = (ctx, path, allowedLabel) => {
-  ctx.addIssue({
-    code: z.ZodIssueCode.custom,
-    path,
-    message: `Invalid value in ${allowedLabel}`
-  });
 };
 
 const spaceTypeSchema = z.preprocess(
@@ -144,42 +113,28 @@ const phonePreprocessor = z.preprocess(
   z.string().min(8).optional()
 );
 
-export const registerSchema = z.preprocess(
-  (raw) => {
-    if (!raw || typeof raw !== 'object') return raw;
-    const seller_space_categories =
-      raw.seller_space_categories ?? raw.categories ?? raw.category ?? [];
-    const seller_space_subcategories =
-      raw.seller_space_subcategories ?? raw.subcategories ?? raw.subcategory ?? [];
-    return {
-      ...raw,
-      seller_space_categories,
-      seller_space_subcategories
-    };
-  },
-  z.object({
-    seller_full_name: z.string().min(2, 'Full name must be at least 2 characters'),
-    seller_email: emailValidation,
-    seller_phone_number: phonePreprocessor,
-    seller_password: passwordSchema,
-    shop_name: z.string().min(2, 'Shop name is required (minimum 2 characters)'),
-    shop_type: spaceTypeSchema.default('goods'),
-    seller_space_categories: z
-      .preprocess((value) => normalizeMultiValues(value, CATEGORY_ALIASES), z.array(z.string()))
-      .refine((val) => val.length > 0, 'At least one category is required')
-      .refine(
-        (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
-        'Each category must be between 2 and 100 characters'
-      ),
-    seller_space_subcategories: z
-      .preprocess((value) => normalizeMultiValues(value, SUBCATEGORY_ALIASES), z.array(z.string()))
-      .default([])
-      .refine(
-        (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
-        'Each subcategory must be between 2 and 100 characters'
-      )
-  })
-);
+export const registerSchema = z.object({
+  seller_full_name: z.string().min(2, 'Full name must be at least 2 characters'),
+  seller_email: emailValidation,
+  seller_phone_number: phonePreprocessor,
+  seller_password: passwordSchema,
+  shop_name: z.string().min(2, 'Shop name is required (minimum 2 characters)'),
+  shop_type: spaceTypeSchema.default('goods'),
+  categories: z
+    .preprocess((value) => normalizeMultiValues(value, CATEGORIES_ALIASES), z.array(z.string()))
+    .refine((val) => val.length > 0, 'At least one entry in categories is required')
+    .refine(
+      (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
+      'Each entry in categories must be between 2 and 100 characters'
+    ),
+  subcategories: z
+    .preprocess((value) => normalizeMultiValues(value, SUBCATEGORIES_ALIASES), z.array(z.string()))
+    .default([])
+    .refine(
+      (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
+      'Each entry in subcategories must be between 2 and 100 characters'
+    )
+});
 
 export const loginSchema = z.object({
   emailOrPhone: z.string().min(1).optional(),

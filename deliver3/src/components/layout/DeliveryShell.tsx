@@ -9,6 +9,7 @@ import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
 import { isDeliveryActiveStatus } from "@/constants/delivery";
 import { deliveryNavigation } from "@/constants/navigation";
 import { useDeliverySession } from "@/hooks/useDeliverySession";
+import { normalizeCategories, normalizeSubcategories } from "@/lib/taxonomy";
 import { useAuthStore } from "@/store/authStore";
 import { useDeliveryStore } from "@/store/deliveryStore";
 
@@ -52,7 +53,8 @@ export default function DeliveryShell({ children }: { children: ReactNode }) {
     () =>
       notifications.map((item) => ({
         id: item.id,
-        category: item.category,
+        categories: normalizeCategories(item.categories),
+        subcategories: normalizeSubcategories(item.subcategories),
         title: item.title,
         location: item.body,
         time: item.createdAt,

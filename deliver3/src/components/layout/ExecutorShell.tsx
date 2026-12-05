@@ -9,6 +9,7 @@ import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
 import { executorNavigation } from "@/constants/navigation";
 import { notifications as fallbackNotifications } from "@/features/notifications/data";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
+import { normalizeCategories, normalizeSubcategories } from "@/lib/taxonomy";
 import { useAuthStore } from "@/store/authStore";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
@@ -56,7 +57,8 @@ export default function ExecutorShell({ children }: { children: ReactNode }) {
         .filter((item) => !item.role || item.role === "service-executor")
         .map((item) => ({
           id: item.id,
-          category: item.category,
+          categories: normalizeCategories(item.categories),
+          subcategories: normalizeSubcategories(item.subcategories),
           title: item.title,
           location: item.body,
           time: item.createdAt,
@@ -67,7 +69,8 @@ export default function ExecutorShell({ children }: { children: ReactNode }) {
       .filter((item) => item.role === "service-executor")
       .map((item) => ({
         id: item.id,
-        category: item.category,
+        categories: normalizeCategories(item.categories),
+        subcategories: normalizeSubcategories(item.subcategories),
         title: item.title,
         location: item.location,
         time: item.time,

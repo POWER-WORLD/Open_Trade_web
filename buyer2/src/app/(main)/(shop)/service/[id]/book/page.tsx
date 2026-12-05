@@ -215,8 +215,8 @@ export default function BookServicePage() {
 
                   <div>
                     <h4 className="text-sm font-bold text-slate-900 leading-tight">{serviceTitle}</h4>
-                    {service?.category && (
-                      <p className="mt-1 text-xs text-slate-500">{service.category}</p>
+                    {service?.categories && service.categories.length > 0 && (
+                      <p className="mt-1 text-xs text-slate-500">{service.categories.join(", ")}</p>
                     )}
                   </div>
 

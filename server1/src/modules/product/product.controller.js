@@ -45,8 +45,8 @@ export class ProductController {
       shop_id,
       filters: {
         status: req.query.product_status,
-        category: req.query.product_category_id,
-        subcategory: req.query.product_subcategory_id,
+        categories: req.query.categories,
+        subcategories: req.query.subcategories,
         search: req.query.search,
         page: req.query.page,
         limit: req.query.limit

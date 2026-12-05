@@ -4,6 +4,10 @@ import { asyncHandler } from '../shared/middleware/asyncHandler.js';
 import { SellerPortfolio } from '../modules/account/entities/SellerPortfolioEntity.js';
 import { sendWithETag } from '../utils/apiHelpers.js';
 import { delCached, withCache } from '../utils/cacheService.js';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../shared/utils/taxonomyHelper.js';
 
 const router = Router();
 
@@ -49,9 +53,12 @@ router.post(
   requireAuth,
   asyncHandler(async (req, res) => {
     const seller_id = getSellerId(req);
+    const { categories, subcategories, ...restBody } = req.body || {};
     const sampleData = {
       id: `sample_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      ...req.body
+      ...restBody,
+      categories: normalizeRequiredCategories(categories),
+      subcategories: normalizeSubcategories(subcategories)
     };
 
     let portfolio = await SellerPortfolio.findOne({ seller_id });
@@ -89,9 +96,13 @@ router.put(
       return res.status(404).json({ status: 'error', message: 'Work sample not found' });
     }
 
+    const { categories, subcategories, ...restBody } = req.body || {};
+    const existingItem = portfolio.workSamples[itemIndex].toObject();
     portfolio.workSamples[itemIndex] = {
-      ...portfolio.workSamples[itemIndex].toObject(),
-      ...req.body,
+      ...existingItem,
+      ...restBody,
+      categories: normalizeRequiredCategories(categories ?? existingItem.categories),
+      subcategories: normalizeSubcategories(subcategories ?? existingItem.subcategories),
       id
     };
     await portfolio.save();

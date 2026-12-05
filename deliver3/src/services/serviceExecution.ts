@@ -1,5 +1,6 @@
 import { getServiceBookingById, getServiceBookingSummaries, serviceNotifications, servicePerformanceStats } from "@/features/service-execution/data";
 import { ApiError, apiRequest } from "@/services/http";
+import { normalizeCategories, normalizeSubcategories, normalizeTaxonomyValues } from "@/lib/taxonomy";
 import { readSessionCookies } from "@/lib/session";
 import type {
   ServiceBookingDetail,
@@ -35,7 +36,8 @@ function getSessionToken() {
 function cloneBooking(booking: ServiceBookingDetail): ServiceBookingDetail {
   return {
     ...booking,
-    category: { ...booking.category },
+    categories: normalizeCategories(booking.categories),
+    subcategories: normalizeSubcategories(booking.subcategories),
     serviceAddress: { ...booking.serviceAddress },
     appointmentWindow: { ...booking.appointmentWindow },
     liveTracking: { ...booking.liveTracking },
@@ -72,13 +74,19 @@ function buildPagination(total: number, page = 1, limit = 10): ServicePagination
   };
 }
 
-function filterBookings(params: { status?: string; category?: string; search?: string }) {
+function filterBookings(params: { status?: string; categories?: string[]; subcategories?: string[]; search?: string }) {
+  const categoriesFilter = normalizeTaxonomyValues(params.categories).filter((item) => item !== "All Categories");
+  const subcategoriesFilter = normalizeTaxonomyValues(params.subcategories);
+
   return getServiceBookingSummaries().filter((booking) => {
     const matchesStatus = !params.status || booking.status === params.status;
-    const matchesCategory = !params.category || params.category === "All Categories" || booking.category.name === params.category;
+    const matchesCategories =
+      categoriesFilter.length === 0 || booking.categories.some((item) => categoriesFilter.includes(item));
+    const matchesSubcategories =
+      subcategoriesFilter.length === 0 || booking.subcategories.some((item) => subcategoriesFilter.includes(item));
     const searchValue = `${booking.bookingId} ${booking.customerName} ${booking.serviceName} ${booking.customerAddress}`.toLowerCase();
     const matchesSearch = !params.search || searchValue.includes(params.search.toLowerCase());
-    return matchesStatus && matchesCategory && matchesSearch;
+    return matchesStatus && matchesCategories && matchesSubcategories && matchesSearch;
   });
 }
 
@@ -130,7 +138,7 @@ export async function fetchServiceDashboard(
 }
 
 export async function fetchServiceBookings(
-  params: { status?: string; category?: string; search?: string; page?: number; limit?: number },
+  params: { status?: string; categories?: string[]; subcategories?: string[]; search?: string; page?: number; limit?: number },
   signal?: AbortSignal
 ) {
   const token = getSessionToken();
@@ -158,7 +166,10 @@ export async function fetchServiceBookings(
 
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
-  if (params.category) query.set("category", params.category);
+  const categoriesParam = normalizeTaxonomyValues(params.categories).filter((item) => item !== "All Categories");
+  if (categoriesParam.length > 0) query.set("categories", categoriesParam.join(","));
+  const subcategoriesParam = normalizeTaxonomyValues(params.subcategories);
+  if (subcategoriesParam.length > 0) query.set("subcategories", subcategoriesParam.join(","));
   if (params.search) query.set("search", params.search);
   query.set("page", String(page));
   query.set("limit", String(limit));

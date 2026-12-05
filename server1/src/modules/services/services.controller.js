@@ -46,8 +46,8 @@ export class ServicesController {
       provider_id,
       filters: {
         status: req.query.service_status,
-        category: req.query.service_category_id,
-        subcategory: req.query.service_subcategory_id,
+        categories: req.query.categories,
+        subcategories: req.query.subcategories,
         search: req.query.search,
         page: req.query.page,
         limit: req.query.limit

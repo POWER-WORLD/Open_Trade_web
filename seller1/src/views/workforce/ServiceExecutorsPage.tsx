@@ -113,11 +113,11 @@ function ExecutorDetailModal({
             </div>
           </div>
 
-          {executor.serviceCategories && executor.serviceCategories.length > 0 && (
+          {executor.categories && executor.categories.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Expertise & Service Domains</h3>
               <div className="flex flex-wrap gap-2">
-                {executor.serviceCategories.map((cat, i) => (
+                {executor.categories.map((cat, i) => (
                   <span key={i} className="px-3 py-1 rounded-xl bg-teal-50 text-teal-700 border border-teal-100 text-xs font-medium">
                     {cat}
                   </span>
@@ -189,10 +189,10 @@ function ExecutorCard({
           </div>
         </div>
 
-        {/* Category Pills */}
-        {executor.serviceCategories?.length > 0 && (
+        {/* Categories Pills */}
+        {executor.categories?.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1 relative z-10">
-            {executor.serviceCategories.slice(0, 3).map((cat, i) => (
+            {executor.categories.slice(0, 3).map((cat, i) => (
               <span key={i} className="text-[11px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-lg border border-teal-100 font-medium">
                 {cat}
               </span>

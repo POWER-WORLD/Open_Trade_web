@@ -18,6 +18,7 @@ import {
   XCircle as FiXCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatTaxonomyList, normalizeTaxonomyValues } from '@/lib/taxonomy';
 
 import {
   ActivityTimelineCard,
@@ -53,7 +54,8 @@ type RawBooking = {
   buyer_phone?: string;
   service_id?: string | number;
   service_name?: string;
-  service_category?: string;
+  categories?: string[] | string;
+  subcategories?: string[] | string;
   package_selected?: string;
   addons?: string;
   estimated_duration?: string | number;
@@ -65,7 +67,6 @@ type RawBooking = {
   executor_name?: string;
   executor_phone?: string;
   executor_status?: string;
-  expertise_category?: string;
   arrival_eta?: string;
   status?: string;
   notes?: string;
@@ -110,7 +111,8 @@ type Booking = {
   buyerPhone: string;
   service_id: string;
   serviceName: string;
-  serviceCategory: string;
+  categories: string[];
+  subcategories: string[];
   packageSelected: string;
   addons: string;
   serviceRequirements: string;
@@ -121,7 +123,6 @@ type Booking = {
   executorName: string;
   executorPhone: string;
   executorStatus: string;
-  expertiseCategory: string;
   arrivalEta: string;
   status: BookingStatus;
   notes: string;
@@ -280,7 +281,8 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     buyerPhone: asString(rawBooking.buyer_phone, '—'),
     service_id: asString(rawBooking.service_id),
     serviceName: asString(rawBooking.service_name, 'Service booking'),
-    serviceCategory: asString(rawBooking.service_category, '—'),
+    categories: normalizeTaxonomyValues(rawBooking.categories),
+    subcategories: normalizeTaxonomyValues(rawBooking.subcategories),
     packageSelected: asString(rawBooking.package_selected, '—'),
     addons: asString(rawBooking.addons, '—'),
     serviceRequirements: asString(rawBooking.service_requirements, '—'),
@@ -291,7 +293,6 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     executorName: asString(rawBooking.executor_name, 'Unassigned'),
     executorPhone: asString(rawBooking.executor_phone, '—'),
     executorStatus: asString(rawBooking.executor_status, 'unassigned'),
-    expertiseCategory: asString(rawBooking.expertise_category, '—'),
     arrivalEta: asString(rawBooking.arrival_eta, '—'),
     status: normalizeStatus(rawBooking.status),
     notes: asString(rawBooking.notes, ''),
@@ -653,7 +654,7 @@ export const BookingDetailsPage: React.FC = () => {
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <DetailItem label="Service name" value={booking.serviceName} />
-              <DetailItem label="Service category" value={booking.serviceCategory} />
+              <DetailItem label="Service categories" value={formatTaxonomyList(booking.categories)} />
               <DetailItem label="Selected package" value={booking.packageSelected} />
               <DetailItem label="Addons" value={booking.addons} />
               <DetailItem label="Estimated duration" value={booking.duration} />
@@ -757,7 +758,7 @@ export const BookingDetailsPage: React.FC = () => {
               { label: 'Assigned executor', value: booking.executorName },
               { label: 'Executor status', value: booking.executorStatus.replace(/_/g, ' ') },
               { label: 'Executor phone', value: booking.executorPhone },
-              { label: 'Expertise category', value: booking.expertiseCategory },
+              { label: 'Expertise subcategories', value: formatTaxonomyList(booking.subcategories) },
               { label: 'Arrival ETA', value: booking.arrivalEta },
             ]}
             actionLabel="Manage executor"

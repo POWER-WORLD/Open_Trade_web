@@ -384,7 +384,7 @@ export const CareersLayout = memo(function CareersLayout({ page }: { page: CmsPa
 export const ContactSupportLayout = memo(function ContactSupportLayout({ page }: { page: CmsPage }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [category, setCategory] = useState("General Inquiry");
+  const [inquiryCategories, setInquiryCategories] = useState<string[]>(["General Inquiry"]);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -393,7 +393,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
 
   const nameId = useId();
   const emailId = useId();
-  const categoryId = useId();
+  const inquiryCategoriesId = useId();
   const subjectId = useId();
   const messageId = useId();
 
@@ -425,7 +425,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
       } catch {
         existing = [];
       }
-      existing.push({ name, email, category, subject, message, date: new Date().toISOString() });
+      existing.push({ name, email, categories: inquiryCategories, subject, message, date: new Date().toISOString() });
       localStorage.setItem(storageKey, JSON.stringify(existing));
 
       setLoading(false);
@@ -435,7 +435,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
       setSubject("");
       setMessage("");
     }, 800);
-  }, [category, email, message, name, subject]);
+  }, [inquiryCategories, email, message, name, subject]);
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -527,13 +527,13 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
           </div>
 
           <div className="space-y-1">
-            <label htmlFor={categoryId} className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Query Category
+            <label htmlFor={inquiryCategoriesId} className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Query Categories
             </label>
             <select
-              id={categoryId}
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              id={inquiryCategoriesId}
+              value={inquiryCategories[0] ?? "General Inquiry"}
+              onChange={(e) => setInquiryCategories([e.target.value])}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-amber-500/20 transition-all cursor-pointer"
             >
               <option>General Inquiry</option>

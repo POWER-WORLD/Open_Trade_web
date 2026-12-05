@@ -4,6 +4,6 @@ export interface CmsPage {
   content: string;
   updatedAt?: string;
   lastUpdated?: string;
-  category?: string;
+  categories?: string[];
   summary?: string;
 }

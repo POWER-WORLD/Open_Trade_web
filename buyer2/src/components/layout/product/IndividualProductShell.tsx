@@ -371,7 +371,7 @@ const ProductDetailContent = memo(function ProductDetailContent({
               returnPolicySummary={returnPolicySummary}
               warrantyInfo={warrantyInfo}
               brand={product.brand}
-              category={product.product_category_id}
+              categories={product.categories}
             >
               {/* Product Variants Selector (integrated directly before CTAs) */}
               {variantGroups.length > 0 && (

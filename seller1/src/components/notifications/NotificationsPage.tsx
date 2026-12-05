@@ -24,7 +24,7 @@ import {
   markSingleNotificationRead
 } from '@/services/communicationService';
 
-type NotificationCategory = 'all' | 'order' | 'message' | 'inquiry' | 'system';
+type NotificationFilter = 'all' | 'order' | 'message' | 'inquiry' | 'system';
 
 const formatDateTime = (value: string | number | Date | null | undefined) => {
   if (!value) return '';
@@ -40,7 +40,7 @@ const formatDateTime = (value: string | number | Date | null | undefined) => {
   });
 };
 
-const CATEGORIES: Array<{ id: NotificationCategory; label: string; icon: React.ReactNode }> = [
+const NOTIFICATION_FILTERS: Array<{ id: NotificationFilter; label: string; icon: React.ReactNode }> = [
   { id: 'all', label: 'All Alerts', icon: <Bell size={13} /> },
   { id: 'order', label: 'Orders', icon: <ShoppingBag size={13} /> },
   { id: 'message', label: 'Chat Messages', icon: <MessageSquare size={13} /> },
@@ -57,7 +57,7 @@ export const NotificationsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
-  const [category, setCategory] = useState<NotificationCategory>('all');
+  const [activeFilter, setActiveFilter] = useState<NotificationFilter>('all');
   const [isReadFilter, setIsReadFilter] = useState<'all' | 'read' | 'unread'>('all');
 
   const normalizedReadFilter = useMemo(() => {
@@ -78,7 +78,7 @@ export const NotificationsPage: React.FC = () => {
           page: 1,
           limit: 100,
           isRead: normalizedReadFilter,
-          type: category === 'all' ? undefined : category
+          type: activeFilter === 'all' ? undefined : activeFilter
         }
       });
 
@@ -91,7 +91,7 @@ export const NotificationsPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [category, normalizedReadFilter, token]);
+  }, [activeFilter, normalizedReadFilter, token]);
 
   useEffect(() => {
     loadNotifications();
@@ -118,7 +118,7 @@ export const NotificationsPage: React.FC = () => {
 
     setIsMarkingAll(true);
     try {
-      await markAllNotificationsRead({ token, notification_type: category === 'all' ? undefined : category });
+      await markAllNotificationsRead({ token, notification_type: activeFilter === 'all' ? undefined : activeFilter });
       setNotifications((previous) => previous.map((notification) => ({ ...notification, is_read: true, isRead: true })));
       setUnreadCount(0);
       toast.success('All notifications marked as read');
@@ -161,16 +161,16 @@ export const NotificationsPage: React.FC = () => {
   };
 
   const filteredNotifications = useMemo(() => {
-    if (category === 'all') return notifications;
+    if (activeFilter === 'all') return notifications;
     return notifications.filter((n) => {
       const t = String(n.notification_type || n.type || '').toLowerCase();
       const e = String(n.entity_type || n.entityType || '').toLowerCase();
-      if (category === 'order') return t.includes('order') || e === 'order';
-      if (category === 'message') return t.includes('message') || e === 'conversation';
-      if (category === 'inquiry') return t.includes('inquiry') || e === 'inquiry';
+      if (activeFilter === 'order') return t.includes('order') || e === 'order';
+      if (activeFilter === 'message') return t.includes('message') || e === 'conversation';
+      if (activeFilter === 'inquiry') return t.includes('inquiry') || e === 'inquiry';
       return !t.includes('order') && !t.includes('message') && !t.includes('inquiry');
     });
-  }, [notifications, category]);
+  }, [notifications, activeFilter]);
 
   const getTheme = (type: string, entityType = '') => {
     const t = String(type || '').toLowerCase();
@@ -284,24 +284,24 @@ export const NotificationsPage: React.FC = () => {
       </nav>
 
       <div className="space-y-4 overflow-hidden rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        {/* Category Filters */}
+        {/* Type Filters */}
         <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
-          {CATEGORIES.map((cat) => {
-            const isActive = category === cat.id;
+          {NOTIFICATION_FILTERS.map((filterItem) => {
+            const isActive = activeFilter === filterItem.id;
             return (
               <button
-                key={cat.id}
+                key={filterItem.id}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setCategory(cat.id)}
+                onClick={() => setActiveFilter(filterItem.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
                   isActive
                     ? 'bg-foreground text-background shadow-xs'
                     : 'border border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
-                {cat.icon}
-                <span>{cat.label}</span>
+                {filterItem.icon}
+                <span>{filterItem.label}</span>
               </button>
             );
           })}

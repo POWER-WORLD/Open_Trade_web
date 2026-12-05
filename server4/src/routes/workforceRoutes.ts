@@ -7,6 +7,11 @@ import { adminAuth } from '../middleware/auth';
 import { hashPassword } from '../utils/password';
 import { adminSummaryCache, CACHE_KEYS, invalidateAdminSummaryCaches } from '../utils/cache';
 import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/query';
+import {
+  buildTaxonomyFilterClauses,
+  normalizeTaxonomyValues,
+  parseTaxonomyFilterParam,
+} from '../utils/taxonomy';
 
 const router = Router();
 
@@ -160,7 +165,8 @@ function publicApplication(document: any) {
     compensationRate: document.compensationRate || null,
     verifiedBy: document.verifiedBy || null,
     temporaryPassword: document.temporaryPassword || null,
-    serviceCategories: normalizeList(document.serviceCategories ?? draft.serviceCategories),
+    categories: normalizeTaxonomyValues(document.categories ?? draft.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(document.subcategories ?? draft.subcategories, []),
     experienceYears: Number(document.experienceYears ?? draft.experienceYears ?? draft.yearsOfExperience ?? 0),
     certifications: Array.isArray(document.certifications) ? document.certifications : Array.isArray(draft.certifications) ? draft.certifications : [],
     documents: Array.isArray(document.documents) ? document.documents : Array.isArray(draft.documents) ? draft.documents : [],
@@ -279,7 +285,8 @@ function serviceWorker(document: any, profile: any = {}) {
     experienceYears: provider_experience,
     expertiseLevel: String(profile.expertiseLevel || document.expertiseLevel || ''),
     supportedServiceTypes: normalizeList(profile.supportedServiceTypes || document.supportedServiceTypes),
-    serviceCategories: normalizeList(profile.serviceCategories || document.serviceCategories),
+    categories: normalizeTaxonomyValues(profile.categories ?? document.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(profile.subcategories ?? document.subcategories, []),
     assignedRegions: normalizeList(profile.assignedRegions || document.assignedRegions),
     completedServices: Number(profile.completedServices ?? document.completedServices ?? document.totalServices ?? 0),
     earnings: Number(profile.earnings ?? document.earnings ?? 0),
@@ -313,9 +320,19 @@ async function writeActivity(collectionName: string, payload: Record<string, unk
 async function writeNotification(collectionName: string, payload: Record<string, unknown>) {
   await getDb().collection(collectionName).insertOne({
     ...payload,
+    categories: normalizeTaxonomyValues(payload.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(payload.subcategories, []),
     isRead: false,
     createdAt: new Date().toISOString(),
   });
+}
+
+function formatWorkforceNotification(document: Record<string, unknown>) {
+  return {
+    ...document,
+    categories: normalizeTaxonomyValues(document?.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(document?.subcategories, []),
+  };
 }
 
 async function writeStatusLog(collectionName: string, payload: Record<string, unknown>) {
@@ -564,7 +581,18 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
   setIfDefined(updatePayload, 'address', body.address, clean);
   setIfDefined(updatePayload, 'profileImage', body.profileImage, clean);
   setIfDefined(updatePayload, 'emergencyContact', body.emergencyContact);
-  setIfDefined(updatePayload, 'serviceCategories', body.serviceCategories, normalizeList);
+  if (body.categories !== undefined) {
+    const normalizedCategories = normalizeTaxonomyValues(body.categories);
+    if (normalizedCategories.length === 0) {
+      const err = new Error('categories must contain at least one value.');
+      (err as any).statusCode = 400;
+      throw err;
+    }
+    updatePayload.categories = normalizedCategories;
+  }
+  if (body.subcategories !== undefined) {
+    updatePayload.subcategories = normalizeTaxonomyValues(body.subcategories, []);
+  }
   setIfDefined(updatePayload, 'assignedRegions', body.assignedRegions, normalizeList);
   setIfDefined(updatePayload, 'certifications', body.certifications);
   setIfDefined(updatePayload, 'documents', body.documents);
@@ -945,7 +973,8 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
 
   const skills = clean(body.skills || '');
   const experienceYears = Number(body.yearsOfExperience || body.provider_experience || 0);
-  const assignedCategories = normalizeList(body.assignedCategories || body.serviceCategories);
+  const categories = normalizeTaxonomyValues(body.categories, ['general']);
+  const subcategories = normalizeTaxonomyValues(body.subcategories, []);
   const assignedRegions = normalizeList(body.assignedRegions || body.assignedZones);
   const city = clean(body.city || '');
   const state = clean(body.state || '');
@@ -969,8 +998,8 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
     skills,
     provider_experience: experienceYears,
     yearsOfExperience: experienceYears,
-    assignedCategories,
-    serviceCategories: assignedCategories,
+    categories,
+    subcategories,
     assignedRegions,
     city,
     state,
@@ -1034,7 +1063,8 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
     phone,
     skills,
     yearsOfExperience: experienceYears,
-    assignedCategories,
+    categories,
+    subcategories,
     assignedRegions,
     temporaryPassword: rawPassword,
     mustChangePassword: mustChange,
@@ -1143,7 +1173,8 @@ async function createDeliveryAssignment(body: Record<string, unknown>, employeeI
       employeeId: document.employeeId,
       title: 'New assignment received',
       body: `Order ${document.order_id} is ready.`,
-      category: 'assignment',
+      categories: ['assignment'],
+      subcategories: [],
       severity: 'info',
       meta: document,
     }),
@@ -1204,7 +1235,8 @@ async function createServiceAssignment(body: Record<string, unknown>, employeeId
       employeeId: document.employeeId,
       title: 'New assignment received',
       body: `Service request ${document.requestId} is ready.`,
-      category: 'assignment',
+      categories: ['assignment'],
+      subcategories: [],
       severity: 'info',
       meta: document,
     }),
@@ -1546,7 +1578,14 @@ async function approveApplication(
 
   const now = new Date().toISOString();
   const regions = normalizeList(body.assignedRegions || body.assignedZones);
-  const categories = normalizeList(body.assignedCategories || body.serviceCategories);
+  const categories = normalizeTaxonomyValues(
+    body.categories ?? application.categories ?? application.draft?.categories,
+    ['general'],
+  );
+  const subcategories = normalizeTaxonomyValues(
+    body.subcategories ?? application.subcategories ?? application.draft?.subcategories,
+    [],
+  );
   const isDelivery = prismaModel === 'deliveryAgent';
   const resolvedVehicleType = (application.delivery_vehicle_type || application.draft?.delivery_vehicle_type) ?? null;
   const resolvedVehicleNumber = (application.delivery_vehicle_number || application.draft?.delivery_vehicle_number) ?? null;
@@ -1590,7 +1629,8 @@ async function approveApplication(
       isTemporaryPassword: true,
       tempPasswordUsedCount: 0,
       assignedRegions: regions,
-      serviceCategories: categories,
+      categories,
+      subcategories,
       completedDeliveries: 0,
       failedDeliveries: 0,
       customerRating: 0,
@@ -1625,13 +1665,14 @@ async function approveApplication(
       employeeId,
       action: 'application_approved',
       admin_id: String(body.admin_id || body.seller_id || 'admin'),
-      details: { assignedRegions: regions, serviceCategories: categories, compensationRate: body.compensationRate },
+      details: { assignedRegions: regions, categories, subcategories, compensationRate: body.compensationRate },
     }),
     writeNotification(rolePrefix === 'DLV' ? DELIVERY_NOTIFICATIONS : SERVICE_NOTIFICATIONS, {
       employeeId,
       title: 'Account approved',
       body: `Your workforce account has been activated. Employee ID: ${employeeId}`,
-      category: 'approval',
+      categories: ['approval'],
+      subcategories: [],
       severity: 'info',
       meta: { applicationId: application.applicationId },
     }),
@@ -2126,7 +2167,8 @@ router.get('/service/executors', async (req, res) => {
     const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 200 });
     const q = clean(req.query.q || req.query.search);
     const status = clean(req.query.status);
-    const category = clean(req.query.category);
+    const categoriesFilter = parseTaxonomyFilterParam(req.query.categories);
+    const subcategoriesFilter = parseTaxonomyFilterParam(req.query.subcategories);
     const shop_id = clean(req.query.shop_id);
 
     const andConditions: Record<string, unknown>[] = [];
@@ -2138,14 +2180,11 @@ router.get('/service/executors', async (req, res) => {
     if (status && status.toLowerCase() !== 'all') {
       andConditions.push({ $or: [{ provider_status: status }, { status }] });
     }
-    if (category) {
-      const catPattern = `^${escapeRegex(category)}$`;
-      andConditions.push({
-        $or: [
-          { serviceCategories: { $regex: catPattern, $options: 'i' } },
-          { assignedCategories: { $regex: catPattern, $options: 'i' } },
-        ],
-      });
+    if (categoriesFilter.length > 0) {
+      andConditions.push({ $or: buildTaxonomyFilterClauses('categories', categoriesFilter) });
+    }
+    if (subcategoriesFilter.length > 0) {
+      andConditions.push({ $or: buildTaxonomyFilterClauses('subcategories', subcategoriesFilter) });
     }
     if (q) {
       const rx = new RegExp(escapeRegex(q), 'i');
@@ -2202,8 +2241,9 @@ router.patch('/service/executors/:employeeId', async (req, res) => {
   try {
     const result = await updateServiceWorkerProfile(req.params.employeeId, req.body as Record<string, unknown>);
     res.json(toSuccess('Service executor updated.', result));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to update service executor.', data: null, error: String(error) });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: 'Failed to update service executor.', data: null, error: String(error) });
   }
 });
 
@@ -2400,7 +2440,8 @@ router.patch('/delivery/assignments/:assignmentId/reassign', async (req, res) =>
         employeeId: newEmployeeId,
         title: 'Delivery reassigned',
         body: `Order ${String(assignment.order_id || '')} was reassigned to you.`,
-        category: 'assignment',
+        categories: ['assignment'],
+        subcategories: [],
         severity: 'info',
         meta: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || '') },
       }),
@@ -2945,7 +2986,8 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
 
 router.get('/delivery/notifications', async (_req, res) => {
   try {
-    const notifications = await getDb().collection(DELIVERY_NOTIFICATIONS).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    const rows = await getDb().collection(DELIVERY_NOTIFICATIONS).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    const notifications = rows.map(formatWorkforceNotification);
     res.json(toSuccess('Delivery notifications fetched.', { notifications }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load delivery notifications.', data: null, error: String(error) });
@@ -2954,7 +2996,8 @@ router.get('/delivery/notifications', async (_req, res) => {
 
 router.get('/service/notifications', async (_req, res) => {
   try {
-    const notifications = await getDb().collection(SERVICE_NOTIFICATIONS).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    const rows = await getDb().collection(SERVICE_NOTIFICATIONS).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    const notifications = rows.map(formatWorkforceNotification);
     res.json(toSuccess('Service notifications fetched.', { notifications }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service notifications.', data: null, error: String(error) });

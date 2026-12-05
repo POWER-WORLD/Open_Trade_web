@@ -7,7 +7,7 @@ import { NavbarRowFour } from "@/components/layout/navbar/NavbarRowFour";
 import { NavbarAsSidebar } from "@/components/layout/navbar/NavbarAsSidebar";
 import { NavbarRowThree } from "@/components/layout/navbar/NavbarRowThree";
 import { NavbarRowTwo } from "@/components/layout/navbar/NavbarRowTwo";
-import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
+import { useMarketplaceCategories } from "@/store/marketplaceCategoriesContext";
 
 import type { ActiveTab, ViewType } from "@/types/navigation";
 
@@ -62,11 +62,11 @@ export const NavbarShell = memo(function NavbarShell({
   const headerRef = useRef<HTMLElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const {
-    setSelectedCategory,
+    setSelectedSection,
     selectedNavbarCategories,
-    setSelectedNavbarCategory,
+    setSelectedNavbarCategoriesValue,
     activeView,
-  } = useMarketplaceCategory();
+  } = useMarketplaceCategories();
   const pathname = usePathname();
   const normalizedPath = pathname ? pathname.replace(/\/+$/, "") || "/" : "";
 
@@ -102,24 +102,24 @@ export const NavbarShell = memo(function NavbarShell({
     }
 
     if (/^\/shop\/[^/]+\/[^/]+$/.test(normalizedPath) || normalizedPath === "/products" || normalizedPath.startsWith("/product/")) {
-      setSelectedCategory("products");
+      setSelectedSection("products");
       return;
     }
 
     if (normalizedPath === "/services" || normalizedPath.startsWith("/service/")) {
-      setSelectedCategory("services");
+      setSelectedSection("services");
       return;
     }
 
     if (normalizedPath === "/providers" || normalizedPath.startsWith("/provider/")) {
-      setSelectedCategory("providers");
+      setSelectedSection("providers");
       return;
     }
 
     if (normalizedPath === "/shops" || normalizedPath.startsWith("/shop/") || normalizedPath === "/") {
-      setSelectedCategory("shops");
+      setSelectedSection("shops");
     }
-  }, [normalizedPath, pathname, setSelectedCategory]);
+  }, [normalizedPath, pathname, setSelectedSection]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -178,23 +178,23 @@ export const NavbarShell = memo(function NavbarShell({
       setPendingTabState({ tab: nextView, fromPath: normalizedPath });
 
       if (nextView === "shops") {
-        setSelectedCategory("shops");
+        setSelectedSection("shops");
         return;
       }
 
       if (nextView === "products") {
-        setSelectedCategory("products");
+        setSelectedSection("products");
         return;
       }
 
       if (nextView === "serviceProviders") {
-        setSelectedCategory("providers");
+        setSelectedSection("providers");
         return;
       }
 
-      setSelectedCategory("services");
+      setSelectedSection("services");
     },
-    [normalizedPath, propsSetViewType, setSelectedCategory],
+    [normalizedPath, propsSetViewType, setSelectedSection],
   );
 
   const handleFeaturedClick = useCallback(() => {
@@ -209,11 +209,11 @@ export const NavbarShell = memo(function NavbarShell({
     setPendingTabState({ tab: "new", fromPath: normalizedPath });
   }, [normalizedPath]);
 
-  const handleCategoryChange = useCallback(
-    (category: string) => {
-      setSelectedNavbarCategory(effectiveViewType, category);
+  const handleNavbarCategoriesChange = useCallback(
+    (value: string) => {
+      setSelectedNavbarCategoriesValue(effectiveViewType, value);
     },
-    [effectiveViewType, setSelectedNavbarCategory],
+    [effectiveViewType, setSelectedNavbarCategoriesValue],
   );
 
   return (
@@ -233,8 +233,8 @@ export const NavbarShell = memo(function NavbarShell({
       {showNavbarRowFour ? (
         <NavbarRowFour
           viewType={effectiveViewType}
-          activeCategory={selectedNavbarCategories[effectiveViewType]}
-          onCategoryChange={handleCategoryChange}
+          activeCategoriesValue={selectedNavbarCategories[effectiveViewType]}
+          onCategoriesChange={handleNavbarCategoriesChange}
         />
       ) : null}
       {isMobileMenuOpen ? (

@@ -172,7 +172,7 @@ export const FeaturedSection = memo(function FeaturedSection({
           className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs sm:text-sm text-slate-500"
         >
           <AppIcon name="inbox" className="mb-2 text-2xl text-slate-400" aria-hidden="true" />
-          <p>No featured items currently available in this category.</p>
+          <p>No featured items currently available in these categories.</p>
         </div>
       )}
     </section>

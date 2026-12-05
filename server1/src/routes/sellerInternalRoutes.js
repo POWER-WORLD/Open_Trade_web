@@ -12,6 +12,10 @@ import { escapeRegex } from '../shared/utils/regexHelper.js';
 import { dispatchSyncEvent } from '../shared/utils/eventDispatcher.js';
 import { buildPaginationMeta, parsePaginationParams } from '../utils/apiHelpers.js';
 import { delByPrefix } from '../utils/cacheService.js';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../shared/utils/taxonomyHelper.js';
 
 const router = express.Router();
 
@@ -298,11 +302,11 @@ router.patch('/sellers/:id', async (req, res, next) => {
       const derivedShopStatus = rawStatus === 'active' ? 'active' : (rawStatus === 'suspended' ? 'suspended' : 'inactive');
       shopUpdate.shop_status = derivedShopStatus;
     }
-    if (Array.isArray(payload.seller_space_categories)) {
-      shopUpdate.seller_space_categories = payload.seller_space_categories;
+    if (payload.categories !== undefined) {
+      shopUpdate.categories = normalizeRequiredCategories(payload.categories);
     }
-    if (Array.isArray(payload.seller_space_subcategories)) {
-      shopUpdate.seller_space_subcategories = payload.seller_space_subcategories;
+    if (payload.subcategories !== undefined) {
+      shopUpdate.subcategories = normalizeSubcategories(payload.subcategories);
     }
 
     if (Object.keys(shopUpdate).length > 0) {

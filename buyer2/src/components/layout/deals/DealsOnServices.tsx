@@ -9,6 +9,7 @@ import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 export interface DealsOnServicesProps {
   servicesData: ServiceData[];
@@ -18,9 +19,6 @@ export interface DealsOnServicesProps {
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
 const DEALS_PAGE_SIZE = 20;
-
-const categoryKey = (value?: string) =>
-  (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 const getServiceDiscountPercent = (service: ServiceData) => {
   const rootDiscount = (service as ServiceData & { discountPercent?: number }).discountPercent;
@@ -64,7 +62,7 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
       }
 
       if (searchQuery) {
-        const haystack = `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${service.category || ""} ${service.subCategory || ""} ${(service.tags || []).join(" ")} ${(service.serviceAreas || []).join(" ")}`.toLowerCase();
+        const haystack = `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${normalizeTaxonomyValues(service.categories).join(" ")} ${normalizeTaxonomyValues(service.subcategories).join(" ")} ${(service.tags || []).join(" ")} ${(service.serviceAreas || []).join(" ")}`.toLowerCase();
 
         if (!haystack.includes(searchQuery)) {
           return false;
@@ -168,7 +166,8 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
                   href={getServiceDetailHref(service.service_id)}
                   actionLabel="View Service"
                   serviceTitle={service.service_name || service.name}
-                  serviceCategory={categoryKey(service.category)}
+                  categories={service.categories}
+                  subcategories={service.subcategories}
                   description={service.service_description || service.description}
                   price={discountedPrice}
                   currency={service.pricing?.currency || "INR"}

@@ -25,6 +25,8 @@ const toNumber = (value: any, fallback = 0) => {
   return Number.isFinite(next) ? next : fallback;
 };
 
+import { formatTaxonomyList } from '@/lib/taxonomy';
+
 interface ServicePackage {
   package_name: string;
   description: string;
@@ -37,7 +39,8 @@ interface ServicePackage {
 interface PricePolicyRow {
   service_id: string;
   service_name?: string;
-  service_category_id?: string;
+  categories?: string[];
+  subcategories?: string[];
   packages_count?: number;
   status?: string;
   packages?: ServicePackage[];
@@ -195,10 +198,10 @@ const ServicePackagesManagementPage: React.FC = () => {
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                aria-label="Search service packages by ID, name, or category"
+                aria-label="Search service packages by ID, name, or categories"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Search by service id, name, category"
+                placeholder="Search by service id, name, categories"
                 className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -232,7 +235,7 @@ const ServicePackagesManagementPage: React.FC = () => {
                 <thead className="bg-gray-50 border-b">
                   <tr>
                     <th className="text-left p-3 font-semibold text-gray-700">Service</th>
-                    <th className="text-left p-3 font-semibold text-gray-700">Category</th>
+                    <th className="text-left p-3 font-semibold text-gray-700">Categories</th>
                     <th className="text-left p-3 font-semibold text-gray-700">Packages</th>
                     <th className="text-left p-3 font-semibold text-gray-700">Status</th>
                     <th className="text-right p-3 font-semibold text-gray-700">Action</th>
@@ -245,7 +248,7 @@ const ServicePackagesManagementPage: React.FC = () => {
                         <p className="font-medium text-gray-900">{row.service_name || '-'}</p>
                         <p className="text-xs text-gray-500 mt-0.5">{row.service_id}</p>
                       </td>
-                      <td className="p-3">{row.service_category_id || '-'}</td>
+                      <td className="p-3">{formatTaxonomyList(row.categories, '-')}</td>
                       <td className="p-3">{row.packages_count || 0}</td>
                       <td className="p-3">
                         <span className="inline-flex px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">

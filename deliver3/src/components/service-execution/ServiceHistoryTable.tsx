@@ -5,6 +5,7 @@ import { ServiceStatusBadge } from "@/components/service-execution/ServiceStatus
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { ROUTES } from "@/constants/routes";
+import { formatTaxonomyList } from "@/lib/taxonomy";
 import { formatShortDate } from "@/lib/utils";
 
 interface ServiceHistoryTableProps {
@@ -23,8 +24,8 @@ function ServiceHistoryCard({ booking }: { booking: ServiceBookingDetail }) {
       </div>
       <div className="grid gap-2 text-xs font-medium text-slate-600 sm:grid-cols-2">
         <div>
-          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Category</p>
-          <p className="mt-0.5 text-slate-900 font-semibold">{booking.category.name}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Categories</p>
+          <p className="mt-0.5 text-slate-900 font-semibold">{formatTaxonomyList(booking.categories, "Service")}</p>
         </div>
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Updated</p>
@@ -68,7 +69,7 @@ export function ServiceHistoryTable({ bookings }: ServiceHistoryTableProps) {
             <thead className="bg-slate-100 text-xs font-bold uppercase tracking-[0.2em] text-slate-700">
               <tr>
                 <th className="px-5 py-4">Service</th>
-                <th className="px-5 py-4">Category</th>
+                <th className="px-5 py-4">Categories</th>
                 <th className="px-5 py-4">Duration</th>
                 <th className="px-5 py-4">Rating</th>
                 <th className="px-5 py-4">Updated</th>
@@ -86,7 +87,7 @@ export function ServiceHistoryTable({ bookings }: ServiceHistoryTableProps) {
                       <p className="text-xs font-medium text-slate-600">{booking.serviceName}</p>
                     </div>
                   </td>
-                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.category?.name ?? "Service"}</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{formatTaxonomyList(booking.categories, "Service")}</td>
                   <td className="px-5 py-4 font-semibold text-slate-800">{booking.workSession?.totalDurationMinutes ?? 0} min</td>
                   <td className="px-5 py-4 font-semibold text-slate-800">{booking.rating?.toFixed(1) ?? "--"}</td>
                   <td className="px-5 py-4 font-semibold text-slate-800">{formatShortDate(booking.updatedAt)}</td>

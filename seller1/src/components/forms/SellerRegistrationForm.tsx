@@ -40,7 +40,7 @@ interface PasswordStrength {
   color: string;
 }
 
-interface CategoryOption {
+interface CategoriesOption {
   value: string;
   label: string;
   description?: string;
@@ -140,25 +140,25 @@ const registrationSchema = z
     shop_type: z.enum(['goods', 'services', 'hybrid_seller'], {
       required_error: 'Please select space type',
     }),
-    categories: z.array(z.string()).min(1, 'Please select at least one category'),
-    subcategories: z.array(z.string()).min(1, 'Please select at least one specialty'),
+    categories: z.array(z.string()).min(1, 'Please select at least one entry in categories'),
+    subcategories: z.array(z.string()).min(1, 'Please select at least one entry in subcategories'),
   })
   .refine((data) => data.seller_password === data.confirmPassword, {
     message: "Passwords don't match",
     path: ['confirmPassword'],
   });
 
-const STEP_LABELS = ['Account', 'Space', 'Type', 'Categories', 'Specialties'];
+const STEP_LABELS = ['Account', 'Space', 'Type', 'Categories', 'Subcategories'];
 
 export const SellerRegistrationForm: React.FC = () => {
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
-  const [customCategories, setCustomCategories] = useState<CategoryOption[]>([]);
-  const [customSpecialties, setCustomSpecialties] = useState<CategoryOption[]>([]);
-  const [newCategoryInput, setNewCategoryInput] = useState('');
-  const [newSpecialtyInput, setNewSpecialtyInput] = useState('');
+  const [selectedSubcategories, setSelectedSubcategories] = useState<string[]>([]);
+  const [customCategories, setCustomCategories] = useState<CategoriesOption[]>([]);
+  const [customSubcategories, setCustomSubcategories] = useState<CategoriesOption[]>([]);
+  const [newCategoriesInput, setNewCategoriesInput] = useState('');
+  const [newSubcategoriesInput, setNewSubcategoriesInput] = useState('');
 
   const navigate = useNavigate();
   const { register: registerSeller } = useAuth();
@@ -203,58 +203,58 @@ export const SellerRegistrationForm: React.FC = () => {
     return { strength, label: 'Strong', color: 'bg-emerald-600' };
   }, [password]);
 
-  const baseCategories: CategoryOption[] = spaceType
+  const baseCategories: CategoriesOption[] = spaceType
     ? categoriesOptions[spaceType] ?? []
     : [];
 
-  const availableCategories: CategoryOption[] = useMemo(() => {
-    const map = new Map<string, CategoryOption>();
+  const availableCategories: CategoriesOption[] = useMemo(() => {
+    const map = new Map<string, CategoriesOption>();
     baseCategories.forEach((item) => map.set(item.value, item));
     customCategories.forEach((item) => map.set(item.value, item));
     return Array.from(map.values());
   }, [baseCategories, customCategories]);
 
-  const availableSpecialties: CategoryOption[] = useMemo(() => {
-    if (selectedCategories.length === 0) return customSpecialties;
+  const availableSubcategories: CategoriesOption[] = useMemo(() => {
+    if (selectedCategories.length === 0) return customSubcategories;
 
-    const merged = selectedCategories.reduce((acc: CategoryOption[], categoryValue: string) => {
+    const merged = selectedCategories.reduce((acc: CategoriesOption[], categoriesValue: string) => {
       const list =
-        subcategoriesOptions[categoryValue as keyof typeof subcategoriesOptions] ?? [];
+        subcategoriesOptions[categoriesValue as keyof typeof subcategoriesOptions] ?? [];
       return [...acc, ...list];
     }, []);
 
-    const combined = [...merged, ...customSpecialties];
+    const combined = [...merged, ...customSubcategories];
     return Array.from(new Map(combined.map((item) => [item.value, item])).values());
-  }, [selectedCategories, customSpecialties]);
+  }, [selectedCategories, customSubcategories]);
 
-  const handleCategoryToggle = (categoryValue: string) => {
-    const isSelected = selectedCategories.includes(categoryValue);
+  const handleCategoriesToggle = (categoriesValue: string) => {
+    const isSelected = selectedCategories.includes(categoriesValue);
     const updated = isSelected
-      ? selectedCategories.filter((category) => category !== categoryValue)
-      : [...selectedCategories, categoryValue];
+      ? selectedCategories.filter((item) => item !== categoriesValue)
+      : [...selectedCategories, categoriesValue];
 
     setSelectedCategories(updated);
     setValue('categories', updated, { shouldValidate: true });
 
-    const customSlugs = new Set(customSpecialties.map((s) => s.value));
-    const validRemainingSpecialties = selectedSpecialties.filter((spec) => {
-      if (customSlugs.has(spec)) return true;
+    const customSlugs = new Set(customSubcategories.map((s) => s.value));
+    const validRemainingSubcategories = selectedSubcategories.filter((subValue) => {
+      if (customSlugs.has(subValue)) return true;
       return updated.some((cat) => {
         const subList = subcategoriesOptions[cat as keyof typeof subcategoriesOptions] ?? [];
-        return subList.some((sub) => sub.value === spec);
+        return subList.some((sub) => sub.value === subValue);
       });
     });
 
-    setSelectedSpecialties(validRemainingSpecialties);
-    setValue('subcategories', validRemainingSpecialties, { shouldValidate: true });
+    setSelectedSubcategories(validRemainingSubcategories);
+    setValue('subcategories', validRemainingSubcategories, { shouldValidate: true });
   };
 
-  const handleSpecialtyToggle = (specialtyValue: string) => {
-    const updated = selectedSpecialties.includes(specialtyValue)
-      ? selectedSpecialties.filter((specialty) => specialty !== specialtyValue)
-      : [...selectedSpecialties, specialtyValue];
+  const handleSubcategoriesToggle = (subcategoriesValue: string) => {
+    const updated = selectedSubcategories.includes(subcategoriesValue)
+      ? selectedSubcategories.filter((item) => item !== subcategoriesValue)
+      : [...selectedSubcategories, subcategoriesValue];
 
-    setSelectedSpecialties(updated);
+    setSelectedSubcategories(updated);
     setValue('subcategories', updated, { shouldValidate: true });
   };
 
@@ -265,13 +265,13 @@ export const SellerRegistrationForm: React.FC = () => {
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
 
-  const handleAddCustomCategory = () => {
-    const trimmed = newCategoryInput.trim();
+  const handleAddCustomCategories = () => {
+    const trimmed = newCategoriesInput.trim();
     if (!trimmed) return;
     if (trimmed.length < 2) {
       toast({
-        title: 'Invalid Category Name',
-        description: 'Category name must be at least 2 characters long.',
+        title: 'Invalid Categories Name',
+        description: 'Name must be at least 2 characters long.',
         variant: 'destructive',
       });
       return;
@@ -286,39 +286,39 @@ export const SellerRegistrationForm: React.FC = () => {
       )
     ) {
       toast({
-        title: 'Category Already Exists',
-        description: 'This category already exists in the list.',
+        title: 'Already Exists',
+        description: 'This option already exists in the list.',
         variant: 'destructive',
       });
       return;
     }
 
-    const newOption: CategoryOption = { value: slug, label: trimmed };
+    const newOption: CategoriesOption = { value: slug, label: trimmed };
     setCustomCategories((prev) => [...prev, newOption]);
     const updated = [...selectedCategories, slug];
     setSelectedCategories(updated);
     setValue('categories', updated, { shouldValidate: true });
-    setNewCategoryInput('');
+    setNewCategoriesInput('');
     toast({
-      title: 'Custom Category Added',
+      title: 'Custom Categories Added',
       description: `"${trimmed}" was added and selected.`,
     });
   };
 
-  const handleRemoveCustomCategory = (slug: string) => {
+  const handleRemoveCustomCategories = (slug: string) => {
     setCustomCategories((prev) => prev.filter((c) => c.value !== slug));
     const updated = selectedCategories.filter((c) => c !== slug);
     setSelectedCategories(updated);
     setValue('categories', updated, { shouldValidate: true });
   };
 
-  const handleAddCustomSpecialty = () => {
-    const trimmed = newSpecialtyInput.trim();
+  const handleAddCustomSubcategories = () => {
+    const trimmed = newSubcategoriesInput.trim();
     if (!trimmed) return;
     if (trimmed.length < 2) {
       toast({
-        title: 'Invalid Specialty Name',
-        description: 'Specialty name must be at least 2 characters long.',
+        title: 'Invalid Subcategories Name',
+        description: 'Subcategories name must be at least 2 characters long.',
         variant: 'destructive',
       });
       return;
@@ -328,34 +328,34 @@ export const SellerRegistrationForm: React.FC = () => {
     if (!slug) return;
 
     if (
-      availableSpecialties.some(
+      availableSubcategories.some(
         (s) => s.value === slug || s.label.toLowerCase() === trimmed.toLowerCase()
       )
     ) {
       toast({
-        title: 'Specialty Already Exists',
-        description: 'This specialty already exists in the list.',
+        title: 'Subcategories Entry Already Exists',
+        description: 'This entry already exists in the list.',
         variant: 'destructive',
       });
       return;
     }
 
-    const newOption: CategoryOption = { value: slug, label: trimmed };
-    setCustomSpecialties((prev) => [...prev, newOption]);
-    const updated = [...selectedSpecialties, slug];
-    setSelectedSpecialties(updated);
+    const newOption: CategoriesOption = { value: slug, label: trimmed };
+    setCustomSubcategories((prev) => [...prev, newOption]);
+    const updated = [...selectedSubcategories, slug];
+    setSelectedSubcategories(updated);
     setValue('subcategories', updated, { shouldValidate: true });
-    setNewSpecialtyInput('');
+    setNewSubcategoriesInput('');
     toast({
-      title: 'Custom Specialty Added',
+      title: 'Custom Subcategories Added',
       description: `"${trimmed}" was added and selected.`,
     });
   };
 
-  const handleRemoveCustomSpecialty = (slug: string) => {
-    setCustomSpecialties((prev) => prev.filter((s) => s.value !== slug));
-    const updated = selectedSpecialties.filter((s) => s !== slug);
-    setSelectedSpecialties(updated);
+  const handleRemoveCustomSubcategories = (slug: string) => {
+    setCustomSubcategories((prev) => prev.filter((s) => s.value !== slug));
+    const updated = selectedSubcategories.filter((s) => s !== slug);
+    setSelectedSubcategories(updated);
     setValue('subcategories', updated, { shouldValidate: true });
   };
 
@@ -375,7 +375,7 @@ export const SellerRegistrationForm: React.FC = () => {
     } else if (step === 3) {
       fieldsToValidate = ['shop_type'];
       setSelectedCategories([]);
-      setSelectedSpecialties([]);
+      setSelectedSubcategories([]);
       setValue('categories', []);
       setValue('subcategories', []);
     } else if (step === 4) {
@@ -383,7 +383,7 @@ export const SellerRegistrationForm: React.FC = () => {
       if (selectedCategories.length === 0) {
         toast({
           title: 'Selection Required',
-          description: 'Please select at least one category',
+          description: 'Please select at least one entry in categories',
           variant: 'destructive',
         });
         return;
@@ -401,10 +401,10 @@ export const SellerRegistrationForm: React.FC = () => {
   };
 
   const onSubmit = async (data: RegistrationFormData) => {
-    if (selectedSpecialties.length === 0) {
+    if (selectedSubcategories.length === 0) {
       toast({
         title: 'Selection Required',
-        description: 'Please select at least one specialty',
+        description: 'Please select at least one entry in subcategories',
         variant: 'destructive',
       });
       return;
@@ -420,7 +420,7 @@ export const SellerRegistrationForm: React.FC = () => {
         shop_name: data.shop_name,
         shop_type: data.shop_type,
         categories: selectedCategories,
-        subcategories: selectedSpecialties,
+        subcategories: selectedSubcategories,
       });
 
       toast({
@@ -631,28 +631,28 @@ export const SellerRegistrationForm: React.FC = () => {
 
           <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
             <label
-              htmlFor="custom-category-input"
+              htmlFor="custom-categories-input"
               className="flex items-center gap-2 text-sm font-semibold text-foreground"
             >
               <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-              <span>Can&apos;t find your category? Add a custom one:</span>
+              <span>Can&apos;t find your categories? Add a custom one:</span>
             </label>
             <div className="flex gap-2">
               <input
-                id="custom-category-input"
+                id="custom-categories-input"
                 type="text"
-                value={newCategoryInput}
-                onChange={(e) => setNewCategoryInput(e.target.value)}
+                value={newCategoriesInput}
+                onChange={(e) => setNewCategoriesInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    handleAddCustomCategory();
+                    handleAddCustomCategories();
                   }
                 }}
-                placeholder="Enter custom category (e.g. Handmade Woodcraft, Organic Spices)"
+                placeholder="Enter custom categories (e.g. Handmade Woodcraft, Organic Spices)"
                 className="flex-1 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
-              <Button type="button" onClick={handleAddCustomCategory} size="sm">
+              <Button type="button" onClick={handleAddCustomCategories} size="sm">
                 <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Add
               </Button>
@@ -673,8 +673,8 @@ export const SellerRegistrationForm: React.FC = () => {
                       {c.label}
                       <button
                         type="button"
-                        onClick={() => handleRemoveCustomCategory(c.value)}
-                        aria-label={`Remove category ${c.label}`}
+                        onClick={() => handleRemoveCustomCategories(c.value)}
+                        aria-label={`Remove ${c.label}`}
                         className="ml-1 text-muted-foreground hover:text-destructive"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -687,12 +687,12 @@ export const SellerRegistrationForm: React.FC = () => {
           </div>
 
           <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
-            {availableCategories.map((category) => {
-              const isChecked = selectedCategories.includes(category.value);
-              const isCustom = customCategories.some((c) => c.value === category.value);
+            {availableCategories.map((catItem) => {
+              const isChecked = selectedCategories.includes(catItem.value);
+              const isCustom = customCategories.some((c) => c.value === catItem.value);
               return (
                 <label
-                  key={category.value}
+                  key={catItem.value}
                   className={cn(
                     'flex cursor-pointer items-center justify-between rounded-xl border-2 p-3.5 transition-all',
                     isChecked
@@ -704,10 +704,10 @@ export const SellerRegistrationForm: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleCategoryToggle(category.value)}
+                      onChange={() => handleCategoriesToggle(catItem.value)}
                       className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
                     />
-                    <span className="ml-3 text-sm font-medium text-foreground">{category.label}</span>
+                    <span className="ml-3 text-sm font-medium text-foreground">{catItem.label}</span>
                   </div>
                   {isCustom && (
                     <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
@@ -732,43 +732,43 @@ export const SellerRegistrationForm: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-2xl font-bold text-foreground">
-                Select Specialties &amp; Subcategories
+                Select Subcategories
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Refine your store offering with specific specialties or add custom ones.
+                Refine your store offering with specific subcategories or add custom ones.
               </p>
             </div>
             <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-              {selectedSpecialties.length} selected
+              {selectedSubcategories.length} selected
             </span>
           </div>
 
           <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
             <label
-              htmlFor="custom-specialty-input"
+              htmlFor="custom-subcategories-input"
               className="flex items-center gap-2 text-sm font-semibold text-foreground"
             >
               <Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <span>Add custom specialty / subcategory:</span>
+              <span>Add custom subcategories:</span>
             </label>
             <div className="flex gap-2">
               <input
-                id="custom-specialty-input"
+                id="custom-subcategories-input"
                 type="text"
-                value={newSpecialtyInput}
-                onChange={(e) => setNewSpecialtyInput(e.target.value)}
+                value={newSubcategoriesInput}
+                onChange={(e) => setNewSubcategoriesInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    handleAddCustomSpecialty();
+                    handleAddCustomSubcategories();
                   }
                 }}
-                placeholder="Enter custom specialty (e.g. Bespoke Tailoring, Emergency Plumbing)"
+                placeholder="Enter custom subcategories (e.g. Bespoke Tailoring, Emergency Plumbing)"
                 className="flex-1 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
               <Button
                 type="button"
-                onClick={handleAddCustomSpecialty}
+                onClick={handleAddCustomSubcategories}
                 size="sm"
                 className="bg-emerald-700 text-white hover:bg-emerald-800"
               >
@@ -777,13 +777,13 @@ export const SellerRegistrationForm: React.FC = () => {
               </Button>
             </div>
 
-            {customSpecialties.length > 0 && (
+            {customSubcategories.length > 0 && (
               <div className="pt-2">
                 <span className="mb-2 block text-xs font-medium text-muted-foreground">
-                  Custom Specialties Added:
+                  Custom Subcategories Added:
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {customSpecialties.map((s) => (
+                  {customSubcategories.map((s) => (
                     <span
                       key={s.value}
                       className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-card px-3 py-1 text-xs font-semibold text-emerald-800 shadow-sm"
@@ -792,8 +792,8 @@ export const SellerRegistrationForm: React.FC = () => {
                       {s.label}
                       <button
                         type="button"
-                        onClick={() => handleRemoveCustomSpecialty(s.value)}
-                        aria-label={`Remove specialty ${s.label}`}
+                        onClick={() => handleRemoveCustomSubcategories(s.value)}
+                        aria-label={`Remove ${s.label}`}
                         className="ml-1 text-muted-foreground hover:text-destructive"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -806,12 +806,12 @@ export const SellerRegistrationForm: React.FC = () => {
           </div>
 
           <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
-            {availableSpecialties.map((specialty) => {
-              const isChecked = selectedSpecialties.includes(specialty.value);
-              const isCustom = customSpecialties.some((s) => s.value === specialty.value);
+            {availableSubcategories.map((subItem) => {
+              const isChecked = selectedSubcategories.includes(subItem.value);
+              const isCustom = customSubcategories.some((s) => s.value === subItem.value);
               return (
                 <label
-                  key={specialty.value}
+                  key={subItem.value}
                   className={cn(
                     'flex cursor-pointer items-center justify-between rounded-xl border-2 p-3.5 transition-all',
                     isChecked
@@ -823,10 +823,10 @@ export const SellerRegistrationForm: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleSpecialtyToggle(specialty.value)}
+                      onChange={() => handleSubcategoriesToggle(subItem.value)}
                       className="h-4 w-4 rounded border-input text-emerald-700 focus:ring-emerald-600"
                     />
-                    <span className="ml-3 text-sm font-medium text-foreground">{specialty.label}</span>
+                    <span className="ml-3 text-sm font-medium text-foreground">{subItem.label}</span>
                   </div>
                   {isCustom && (
                     <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">

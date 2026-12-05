@@ -239,7 +239,7 @@ export const CardSkeleton = memo(function CardSkeleton({
       </div>
 
       <div className="flex flex-1 flex-col gap-2.5 p-4">
-        {/* 2. Seller / category line */}
+        {/* 2. Seller / categories line */}
         <SkeletonBlock shimmer={shimmer} className="h-3.5 w-24" rounded="md" />
 
         {/* 3. Title */}
@@ -287,7 +287,7 @@ export const ShopCardSkeleton = memo(function ShopCardSkeleton({ className = "" 
       <div className="flex flex-1 flex-col gap-2.5 p-4">
         {/* 2. Store name */}
         <SkeletonBlock shimmer className="h-4 w-3/4" rounded="md" />
-        {/* 3. Category + location */}
+        {/* 3. Categories + location */}
         <SkeletonBlock shimmer className="h-3.5 w-4/5" rounded="md" />
         {/* 4. Rating */}
         <SkeletonBlock shimmer className="h-3.5 w-24" rounded="md" />
@@ -319,7 +319,7 @@ export const ProviderCardSkeleton = memo(function ProviderCardSkeleton({ classNa
       <div className="flex flex-1 flex-col gap-2.5 p-4">
         {/* 2. Provider name */}
         <SkeletonBlock shimmer className="h-4 w-3/4" rounded="md" />
-        {/* 3. Category + location */}
+        {/* 3. Categories + location */}
         <SkeletonBlock shimmer className="h-3.5 w-4/5" rounded="md" />
         {/* 4. Rating */}
         <SkeletonBlock shimmer className="h-3.5 w-24" rounded="md" />
@@ -784,8 +784,8 @@ export const UserProfileSkeleton = memo(function UserProfileSkeleton() {
   );
 });
 
-/** CategorySkeleton — loading category bar. */
-export const CategorySkeleton = memo(function CategorySkeleton() {
+/** CategoriesSkeleton — loading categories bar. */
+export const CategoriesSkeleton = memo(function CategoriesSkeleton() {
   return (
     <div
       role="status"

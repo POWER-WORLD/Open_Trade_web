@@ -74,7 +74,8 @@ export interface ServiceExecutorApplicationDraft extends BaseApplicationDraft {
   skills: string;
   yearsOfExperience: string;
   certifications: string;
-  serviceCategories: string;
+  categories: string[];
+  subcategories: string[];
   preferredWorkingZones: string;
   previousCompanyDetails: string;
   portfolioNote: string;

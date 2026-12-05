@@ -81,13 +81,13 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const reviewsCount = typeof rawReviewsCount === "number" && !Number.isNaN(rawReviewsCount) && rawReviewsCount >= 0
     ? rawReviewsCount
     : (rawReviewsCount !== undefined && rawReviewsCount !== null && !Number.isNaN(Number(rawReviewsCount)) ? Number(rawReviewsCount) : 0);
-  const categories = (isShop ? shopEntity.seller_space_categories : providerEntity.seller_space_categories) ?? [];
+  const categories = (isShop ? shopEntity.categories : providerEntity.categories) ?? [];
   const tags = (isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name)) ?? [];
   const rawSellerName = isShop ? shopEntity.seller_full_name : providerEntity.provider_name;
   const ownerName = rawSellerName && rawSellerName.trim().length > 0
     ? rawSellerName.trim()
     : isShop ? "Shop Owner" : "Service Provider";
-  const ownerRole = (isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.seller_space_categories?.[0])) || "Professional Service";
+  const ownerRole = (isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.categories?.[0])) || "Professional Service";
   const rawOwnerAvatar = resolveImageSource(
     isShop ? shopEntity.seller_profile_image : (providerEntity.provider_logo_url || "")
   );
@@ -523,9 +523,9 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   Categories
                 </p>
                 <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
-                  {categories.map((category) => (
-                    <span key={category} className="whitespace-nowrap rounded-full border border-white/30 bg-transparent px-3 py-1 text-xs font-medium text-white shadow-xs transition hover:bg-white/15">
-                      {category}
+                  {categories.map((item) => (
+                    <span key={item} className="whitespace-nowrap rounded-full border border-white/30 bg-transparent px-3 py-1 text-xs font-medium text-white shadow-xs transition hover:bg-white/15">
+                      {item}
                     </span>
                   ))}
                 </div>

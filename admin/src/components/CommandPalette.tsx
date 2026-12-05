@@ -22,7 +22,7 @@ import {
 interface PaletteItem {
   id: string;
   title: string;
-  category: 'Navigation' | 'Quick Actions';
+  section: 'Navigation' | 'Quick Actions';
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   keywords?: string[];
@@ -31,21 +31,21 @@ interface PaletteItem {
 
 const PALETTE_ITEMS: PaletteItem[] = [
   // Navigation
-  { id: 'nav-dashboard', title: 'Dashboard & Telemetry', category: 'Navigation', href: '/', icon: LayoutDashboard, keywords: ['home', 'overview', 'stats', 'analytics', 'revenue'] },
-  { id: 'nav-users', title: 'User Management', category: 'Navigation', href: '/users', icon: Users, keywords: ['accounts', 'customers', 'members'] },
-  { id: 'nav-sellers', title: 'Seller Directory', category: 'Navigation', href: '/sellers', icon: Store, keywords: ['vendors', 'merchants', 'stores'] },
-  { id: 'nav-buyers', title: 'Buyer Directory', category: 'Navigation', href: '/buyers', icon: ShoppingBag, keywords: ['clients', 'consumers'] },
-  { id: 'nav-shops', title: 'Shops & Outlets', category: 'Navigation', href: '/shops', icon: Briefcase, keywords: ['marketplace', 'branches'] },
-  { id: 'nav-products', title: 'Product Catalog', category: 'Navigation', href: '/products', icon: Package, keywords: ['items', 'inventory', 'stock'] },
-  { id: 'nav-services', title: 'Services Catalog', category: 'Navigation', href: '/services', icon: Wrench, keywords: ['offerings', 'skills'] },
-  { id: 'nav-orders', title: 'Orders & Fulfillment', category: 'Navigation', href: '/orders', icon: ShoppingCart, keywords: ['sales', 'purchases', 'transactions'] },
-  { id: 'nav-bookings', title: 'Service Bookings', category: 'Navigation', href: '/bookings', icon: CalendarCheck, keywords: ['appointments', 'reservations'] },
-  { id: 'nav-reviews', title: 'Reviews & Feedback', category: 'Navigation', href: '/reviews', icon: Star, keywords: ['ratings', 'comments', 'testimonials'] },
-  { id: 'nav-cms', title: 'Pages & CMS', category: 'Navigation', href: '/cms', icon: FileText, keywords: ['content', 'terms', 'privacy', 'policy'] },
-  { id: 'nav-settings', title: 'Platform Settings', category: 'Navigation', href: '/settings', icon: Settings, keywords: ['configuration', 'preferences', 'system', 'api'] },
+  { id: 'nav-dashboard', title: 'Dashboard & Telemetry', section: 'Navigation', href: '/', icon: LayoutDashboard, keywords: ['home', 'overview', 'stats', 'analytics', 'revenue'] },
+  { id: 'nav-users', title: 'User Management', section: 'Navigation', href: '/users', icon: Users, keywords: ['accounts', 'customers', 'members'] },
+  { id: 'nav-sellers', title: 'Seller Directory', section: 'Navigation', href: '/sellers', icon: Store, keywords: ['vendors', 'merchants', 'stores'] },
+  { id: 'nav-buyers', title: 'Buyer Directory', section: 'Navigation', href: '/buyers', icon: ShoppingBag, keywords: ['clients', 'consumers'] },
+  { id: 'nav-shops', title: 'Shops & Outlets', section: 'Navigation', href: '/shops', icon: Briefcase, keywords: ['marketplace', 'branches'] },
+  { id: 'nav-products', title: 'Product Catalog', section: 'Navigation', href: '/products', icon: Package, keywords: ['items', 'inventory', 'stock'] },
+  { id: 'nav-services', title: 'Services Catalog', section: 'Navigation', href: '/services', icon: Wrench, keywords: ['offerings', 'skills'] },
+  { id: 'nav-orders', title: 'Orders & Fulfillment', section: 'Navigation', href: '/orders', icon: ShoppingCart, keywords: ['sales', 'purchases', 'transactions'] },
+  { id: 'nav-bookings', title: 'Service Bookings', section: 'Navigation', href: '/bookings', icon: CalendarCheck, keywords: ['appointments', 'reservations'] },
+  { id: 'nav-reviews', title: 'Reviews & Feedback', section: 'Navigation', href: '/reviews', icon: Star, keywords: ['ratings', 'comments', 'testimonials'] },
+  { id: 'nav-cms', title: 'Pages & CMS', section: 'Navigation', href: '/cms', icon: FileText, keywords: ['content', 'terms', 'privacy', 'policy'] },
+  { id: 'nav-settings', title: 'Platform Settings', section: 'Navigation', href: '/settings', icon: Settings, keywords: ['configuration', 'preferences', 'system', 'api'] },
 
   // Quick Actions
-  { id: 'act-sett-audit', title: 'Security & System Settings', category: 'Quick Actions', href: '/settings', icon: Settings, badge: 'Config' },
+  { id: 'act-sett-audit', title: 'Security & System Settings', section: 'Quick Actions', href: '/settings', icon: Settings, badge: 'Config' },
 ];
 
 export interface CommandPaletteProps {
@@ -79,9 +79,9 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     const q = query.toLowerCase().trim();
     return PALETTE_ITEMS.filter((item) => {
       const matchTitle = item.title.toLowerCase().includes(q);
-      const matchCategory = item.category.toLowerCase().includes(q);
+      const matchSection = item.section.toLowerCase().includes(q);
       const matchKeywords = item.keywords?.some((k) => k.toLowerCase().includes(q));
-      return matchTitle || matchCategory || matchKeywords;
+      return matchTitle || matchSection || matchKeywords;
     });
   }, [query]);
 
@@ -187,7 +187,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                           {item.title}
                         </p>
                         <p className={`text-[11px] truncate ${isSelected ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                          {item.category} • {item.href}
+                          {item.section} • {item.href}
                         </p>
                       </div>
                     </div>

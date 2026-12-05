@@ -23,7 +23,8 @@ export interface ServiceExecutorApplication {
   city?: string;
   state?: string;
   postalCode?: string;
-  serviceCategories: string[];
+  categories: string[];
+  subcategories: string[];
   experienceYears: number;
   certifications: UploadManifest[];
   documents: UploadManifest[]; // govt id, profile photo, etc.
@@ -54,7 +55,8 @@ export interface ServiceExecutor {
   status: ExecutorStatus;
   mustChangePassword?: boolean;
   isTemporaryPassword?: boolean;
-  serviceCategories: string[];
+  categories: string[];
+  subcategories: string[];
   assignedZones: string[];
   rating?: number;
   completedServices?: number;

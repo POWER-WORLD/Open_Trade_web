@@ -25,8 +25,8 @@ export interface ShopSettings {
   seller_id?: string;
   shop_name?: string;
   shop_type?: string;
-  seller_space_categories?: string[];
-  seller_space_subcategories?: string[];
+  categories?: string[];
+  subcategories?: string[];
   shop_logo_url?: string;
   shop_banner_url?: string;
   shop_images?: string[];

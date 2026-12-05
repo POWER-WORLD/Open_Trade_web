@@ -9,8 +9,23 @@ import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
 import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
 import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
+import {
+  normalizeQueryTaxonomyFilter,
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../shared/utils/taxonomyHelper.js';
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const mapServiceForResponse = (serviceLike) => {
+  const source = typeof serviceLike?.toObject === 'function' ? serviceLike.toObject() : serviceLike;
+  if (!source) return source;
+  return {
+    ...source,
+    categories: normalizeRequiredCategories(source.categories),
+    subcategories: normalizeSubcategories(source.subcategories)
+  };
+};
 
 const buildIdentifierFilter = (service_id) => {
   if (mongoose.Types.ObjectId.isValid(service_id)) {
@@ -61,8 +76,8 @@ export class ServicesService {
         const {
           service_name = '',
           service_description = '',
-          service_category_id = 'general',
-          service_subcategory_id = 'general',
+          categories = ['general'],
+          subcategories = [],
           service_price = 99,
           service_images = [],
           service_status = 'active',
@@ -88,8 +103,8 @@ export class ServicesService {
           seller_id: payload.seller_id || null,
           service_name,
           service_description,
-          service_category_id,
-          service_subcategory_id,
+          categories: normalizeRequiredCategories(categories),
+          subcategories: normalizeSubcategories(subcategories),
           service_price: Number(service_price),
           service_images: Array.isArray(service_images) ? service_images : [],
           service_status,
@@ -139,7 +154,7 @@ export class ServicesService {
 
     return {
       message: 'Service added successfully',
-      service
+      service: mapServiceForResponse(service)
     };
   }
 
@@ -148,13 +163,15 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
+    const categoriesFilter = normalizeQueryTaxonomyFilter(filters?.categories);
+    const subcategoriesFilter = normalizeQueryTaxonomyFilter(filters?.subcategories);
     const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
     const filterHash = crypto
       .createHash('sha1')
       .update(JSON.stringify({
         status: filters?.status || '',
-        category: filters?.category || '',
-        subcategory: filters?.subcategory || '',
+        categories: categoriesFilter,
+        subcategories: subcategoriesFilter,
         search: filters?.search || '',
         page: pagination.enabled ? pagination.page : 0,
         limit: pagination.enabled ? pagination.limit : 0
@@ -166,8 +183,8 @@ export class ServicesService {
       const andFilters = [{ provider_id }];
 
       if (filters?.status) andFilters.push({ service_status: filters.status });
-      if (filters?.category) andFilters.push({ service_category_id: filters.category });
-      if (filters?.subcategory) andFilters.push({ service_subcategory_id: filters.subcategory });
+      if (categoriesFilter.length > 0) andFilters.push({ categories: { $in: categoriesFilter } });
+      if (subcategoriesFilter.length > 0) andFilters.push({ subcategories: { $in: subcategoriesFilter } });
 
       if (filters?.search) {
         const escaped = escapeRegex(filters.search);
@@ -210,10 +227,11 @@ export class ServicesService {
         { $project: { pricePolicies: 0 } }
       );
 
-      const [services, total] = await Promise.all([
+      const [rawServices, total] = await Promise.all([
         Service.aggregate(pipeline),
         pagination.enabled ? Service.countDocuments(query) : Promise.resolve(null)
       ]);
+      const services = rawServices.map((item) => mapServiceForResponse(item));
 
       if (pagination.enabled) {
         return {
@@ -256,7 +274,7 @@ export class ServicesService {
     }
 
     const pricePolicy = await PricePoliciesManagement.findOne({ service_id: resolvedService.service_id }).lean();
-    const serviceObj = typeof resolvedService.toObject === 'function' ? resolvedService.toObject() : resolvedService;
+    const serviceObj = mapServiceForResponse(resolvedService);
 
     if (pricePolicy) {
       serviceObj.pricing = pricePolicy.pricing;
@@ -286,8 +304,8 @@ export class ServicesService {
     const {
       service_name,
       service_description,
-      service_category_id,
-      service_subcategory_id,
+      categories,
+      subcategories,
       service_price,
       service_images,
       service_status,
@@ -298,8 +316,8 @@ export class ServicesService {
 
     if (service_name !== undefined) resolvedService.service_name = service_name;
     if (service_description !== undefined) resolvedService.service_description = service_description;
-    if (service_category_id !== undefined) resolvedService.service_category_id = service_category_id;
-    if (service_subcategory_id !== undefined) resolvedService.service_subcategory_id = service_subcategory_id;
+    if (categories !== undefined) resolvedService.categories = normalizeRequiredCategories(categories);
+    if (subcategories !== undefined) resolvedService.subcategories = normalizeSubcategories(subcategories);
     if (service_price !== undefined) resolvedService.service_price = Number(service_price);
     if (service_images !== undefined) resolvedService.service_images = Array.isArray(service_images) ? service_images : [];
     if (service_status !== undefined) resolvedService.service_status = service_status;
@@ -314,7 +332,7 @@ export class ServicesService {
 
     return {
       message: 'Service updated successfully',
-      service: resolvedService
+      service: mapServiceForResponse(resolvedService)
     };
   }
 

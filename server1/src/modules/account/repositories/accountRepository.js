@@ -2,11 +2,12 @@
 
 import { pgPool } from '../../../config/postgres.js';
 import { delByPrefix, delCached, withCache } from '../../../utils/cacheService.js';
+import { SellerShop } from '../entities/SellerShopEntity.js';
 import {
-  SellerShop,
-  normalizeShopTaxonomyFields,
-  toUniqueStringArray
-} from '../entities/SellerShopEntity.js';
+  normalizeRequiredCategories,
+  normalizeSubcategories,
+  normalizeTaxonomyValues
+} from '../../../shared/utils/taxonomyHelper.js';
 
 const PROFILE_USER_COLUMNS =
   'user_id, seller_id, full_name, seller_full_name, email, seller_email, phone, seller_phone_number, email_verified, phone_verified, profile_photo_url, seller_profile_image, date_of_birth, gender, nationality, alternate_contact_number, short_bio, social_media_links, personal_address, seller_account_status, seller_verification_status, created_at, updated_at, seller_created_at, seller_updated_at';
@@ -432,8 +433,8 @@ export class AccountRepository {
     const location_type = payload.location_type;
     const shop_type = payload.shop_type;
     const shop_status = payload.shop_status;
-    const seller_space_categories = payload.seller_space_categories;
-    const seller_space_subcategories = payload.seller_space_subcategories;
+    const categories = payload.categories;
+    const subcategories = payload.subcategories;
     const store_address = payload.store_address;
     const operating_hours = payload.operating_hours;
 
@@ -470,7 +471,7 @@ export class AccountRepository {
     }
 
     if (shop_images !== undefined) {
-      setPayload.shop_images = Array.isArray(shop_images) ? toUniqueStringArray(shop_images) : [];
+      setPayload.shop_images = Array.isArray(shop_images) ? normalizeTaxonomyValues(shop_images) : [];
     }
 
     if (shop_description !== undefined) {
@@ -543,18 +544,11 @@ export class AccountRepository {
       };
     }
 
-    if (seller_space_categories !== undefined || seller_space_subcategories !== undefined) {
-      const normalizedTaxonomy = normalizeShopTaxonomyFields({
-        seller_space_categories,
-        seller_space_subcategories
-      });
-
-      if (seller_space_categories !== undefined) {
-        setPayload.seller_space_categories = normalizedTaxonomy.seller_space_categories;
-      }
-      if (seller_space_subcategories !== undefined) {
-        setPayload.seller_space_subcategories = normalizedTaxonomy.seller_space_subcategories;
-      }
+    if (categories !== undefined) {
+      setPayload.categories = normalizeRequiredCategories(categories);
+    }
+    if (subcategories !== undefined) {
+      setPayload.subcategories = normalizeSubcategories(subcategories);
     }
 
     if (operating_hours?.holiday_mode !== undefined && typeof operating_hours.holiday_mode === 'boolean') {

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { apiRequest, clearApiCache, setUnauthorizedHandler } from '@/services/apiClient';
+import { normalizeRequiredCategories, normalizeSubcategories, normalizeTaxonomyValues } from '@/lib/taxonomy';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -36,8 +37,6 @@ export interface SellerProfile {
   user_id?: string | number;
   categories?: string[];
   subcategories?: string[];
-  seller_space_categories?: string[];
-  seller_space_subcategories?: string[];
   date_of_birth?: string;
   account_status?: string;
   subscription_tier?: string;
@@ -140,23 +139,6 @@ const normalizeSpaceTypeValue = (value: unknown): SpaceType => {
   return 'goods';
 };
 
-const normalizeToArray = (value: unknown): string[] => {
-  if (Array.isArray(value)) {
-    return (value as unknown[])
-      .flatMap((item) => normalizeToArray(item))
-      .filter(Boolean) as string[];
-  }
-
-  if (typeof value === 'string') {
-    return value
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-
-  return [];
-};
-
 const normalizeKey = (value: unknown): string =>
   String(value || '')
     .trim()
@@ -171,7 +153,7 @@ const normalizeRegistrationList = (value: unknown): string[] => {
   const result: string[] = [];
   const seen = new Set<string>();
 
-  normalizeToArray(value).forEach((item) => {
+  normalizeTaxonomyValues(value).forEach((item) => {
     const normalized = normalizeKey(item);
     if (!normalized || seen.has(normalized)) {
       return;
@@ -184,8 +166,6 @@ const normalizeRegistrationList = (value: unknown): string[] => {
   return result;
 };
 
-const normalizeTaxonomyList = (...values: unknown[]): string[] => normalizeRegistrationList(values);
-
 const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerProfile | null => {
   if (!seller) return null;
 
@@ -194,8 +174,8 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     seller.space_type ||
     seller.seller_type;
   const fallbackSpaceType = normalizeSpaceTypeValue(rawSpaceType || 'goods');
-  const normalizedCategories = normalizeTaxonomyList(seller.categories, seller.seller_space_categories, (seller as any)?.category);
-  const normalizedSubcategories = normalizeTaxonomyList(seller.subcategories, seller.seller_space_subcategories, (seller as any)?.subcategory);
+  const normalizedCategories = normalizeRequiredCategories(normalizeRegistrationList(seller.categories));
+  const normalizedSubcategories = normalizeSubcategories(normalizeRegistrationList(seller.subcategories));
 
   const resolvedShopName = String(
     seller.shop_name ||
@@ -247,8 +227,6 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     space_type: fallbackSpaceType,
     categories: normalizedCategories,
     subcategories: normalizedSubcategories,
-    seller_space_categories: normalizedCategories,
-    seller_space_subcategories: normalizedSubcategories,
     account_status: accountStatus,
     seller_account_status: accountStatus,
     subscription_tier: String(seller.subscription_tier || 'basic'),
@@ -301,8 +279,8 @@ const mapProfileShopToSeller = (
   profile: ProfileResponse['profile'],
   shop: ShopResponse['shop']
 ): Partial<SellerProfile> => {
-  const categories = normalizeTaxonomyList(shop?.categories, (shop as any)?.category);
-  const subcategories = normalizeTaxonomyList(shop?.subcategories, (shop as any)?.subcategory);
+  const categories = normalizeRequiredCategories(normalizeRegistrationList(shop?.categories));
+  const subcategories = normalizeSubcategories(normalizeRegistrationList(shop?.subcategories));
   const seller_id = profile.seller_id ?? shop?.seller_id ?? profile.user_id ?? '';
   const seller_full_name = profile.seller_full_name ?? '';
   const seller_email = profile.seller_email ?? '';
@@ -330,8 +308,6 @@ const mapProfileShopToSeller = (
     shop_type,
     categories,
     subcategories,
-    seller_space_categories: categories,
-    seller_space_subcategories: subcategories,
     business_info: {
       business_name: shop_name,
       description: shop?.shop_description ?? '',
@@ -510,8 +486,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, [clearAuthState]);
 
   const register = useCallback(async (data: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const normalizedCategory = normalizeRegistrationList(data.categories);
-    const normalizedSubcategory = normalizeRegistrationList(data.subcategories);
+    const normalizedCategories = normalizeRequiredCategories(normalizeRegistrationList(data.categories));
+    const normalizedSubcategories = normalizeSubcategories(normalizeRegistrationList(data.subcategories));
 
     const rawPassword = String(data.seller_password || data.password || '').trim();
     const resolvedShopName = String(data.shop_name || '').trim();
@@ -529,10 +505,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         seller_password: rawPassword,
         shop_name: resolvedShopName,
         shop_type: resolvedType,
-        categories: normalizedCategory,
-        subcategories: normalizedSubcategory,
-        seller_space_categories: normalizedCategory,
-        seller_space_subcategories: normalizedSubcategory
+        categories: normalizedCategories,
+        subcategories: normalizedSubcategories
       }
     }) as Promise<Record<string, unknown>>;
   }, []);

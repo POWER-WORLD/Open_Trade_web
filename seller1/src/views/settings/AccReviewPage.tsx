@@ -77,8 +77,8 @@ interface ProfileData {
 interface ShopData {
   shop_name?: string;
   shop_type?: string;
-  seller_space_categories?: string | string[];
-  seller_space_subcategories?: string | string[];
+  categories?: string | string[];
+  subcategories?: string | string[];
   established_year?: string;
   business_email?: string;
   business_phone?: string;
@@ -92,7 +92,8 @@ interface ShopData {
 
 interface BusinessSharedData {
   country?: string;
-  sellerCategory?: string | string[];
+  categories?: string | string[];
+  subcategories?: string | string[];
   seller_full_name?: string;
   fullName?: string;
   legalFullName?: string;
@@ -366,8 +367,8 @@ const AccReviewPage: React.FC = () => {
               <div className="bg-gray-50 rounded-lg p-4 space-y-1">
                 <InfoRow icon={Store} label="Shop Name" value={shop?.shop_name} />
                 <InfoRow icon={Building2} label="Shop Type" value={shop?.shop_type} />
-                <InfoRow icon={Building2} label="Categories" value={shop?.seller_space_categories} />
-                <InfoRow icon={Building2} label="Subcategories" value={shop?.seller_space_subcategories} />
+                <InfoRow icon={Building2} label="Categories" value={shop?.categories} />
+                <InfoRow icon={Building2} label="Subcategories" value={shop?.subcategories} />
                 <InfoRow icon={Calendar} label="Established Year" value={shop?.established_year} />
                 <InfoRow icon={Mail} label="Business Email" value={shop?.business_email} />
                 <InfoRow icon={Phone} label="Business Phone" value={shop?.business_phone} />
@@ -418,7 +419,7 @@ const AccReviewPage: React.FC = () => {
                   <InfoRow icon={Building} label="Country" value={businessSharedData?.country} isLast />
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
-                  <InfoRow icon={Building2} label="Seller Category" value={businessSharedData?.sellerCategory} isLast />
+                  <InfoRow icon={Building2} label="Seller Categories" value={businessSharedData?.categories} isLast />
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
                   <InfoRow icon={User} label="Legal Full Name" value={businessSharedData?.seller_full_name || businessSharedData?.fullName || businessSharedData?.legalFullName} isLast />

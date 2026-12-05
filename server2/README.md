@@ -25,7 +25,7 @@ Buyer-facing Express + TypeScript microservice for authentication, marketplace c
 ### 2. Public Catalog Pagination & Compact Payloads
 - `GET /api/shops`, `GET /api/products`, `GET /api/services`, and `GET /api/providers` support optional query parameters:
   - `page`, `limit` (capped at `100`)
-  - `q` / `search`, `category`, `subCategory`, `shop` / `shop_id`, `provider` / `provider_id`, `sort` (`newest`, `price_asc`, `price_desc`, `rating`, `popular`)
+  - `q` / `search`, `categories`, `subcategories`, `shop` / `shop_id`, `provider` / `provider_id`, `sort` (`newest`, `price_asc`, `price_desc`, `rating`, `popular`)
   - `compact=1` (strips heavy detail blocks & extra gallery images for listing cards)
 - Structured/paginated requests return `{ success: true, message, data: { items, total, page, limit, totalPages }, error: null }` without duplicating response arrays. Omitting structured params preserves the legacy array-keyed shape.
 

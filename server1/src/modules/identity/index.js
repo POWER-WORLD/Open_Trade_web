@@ -1,5 +1,5 @@
 import { createSellerId, createShopId, createUserId } from '../../shared/utils/idGenerator.js';
-import { SELLER_CATEGORY_SET, SELLER_SUBCATEGORY_SET } from '../catalog/entities/sellerTaxonomy.js';
+import { SELLER_CATEGORIES_SET, SELLER_SUBCATEGORIES_SET } from '../catalog/entities/sellerTaxonomy.js';
 import { OtpCode } from './entities/OtpCodeEntity.js';
 import { IdentityRepository } from './repositories/identityRepository.js';
 import { TokenService } from './services/tokenService.js';
@@ -20,8 +20,8 @@ const authService = new AuthService({
   tokenService,
   emailService,
   idGenerator: { createUserId, createSellerId, createShopId },
-  sellerCategorySet: SELLER_CATEGORY_SET,
-  sellerSubcategorySet: SELLER_SUBCATEGORY_SET
+  sellerCategoriesSet: SELLER_CATEGORIES_SET,
+  sellerSubcategoriesSet: SELLER_SUBCATEGORIES_SET
 });
 
 const authController = new AuthController({ authService });

@@ -1,4 +1,4 @@
-import { FormSection } from './subcategoryFields';
+import { FormSection } from './subcategoriesFields';
 
 export interface ProductTypeConfig {
   label: string;

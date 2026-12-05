@@ -1,5 +1,6 @@
 import { query, queryOne, safeReadOne, safeReadQuery, withTransaction } from '../../db/pool';
 import { AppError } from '../../utils/appError';
+import { normalizeCategories, normalizeSubcategories, parseTaxonomyQueryParam } from '../../utils/taxonomy';
 
 type BookingRow = {
   booking_id: string;
@@ -67,14 +68,23 @@ function normalizeServiceAddress(raw: Record<string, unknown> | string | null | 
 }
 
 export const serviceExecutorService = {
-  async listBookings(executorDbId: string | number, params: { status?: string; search?: string; page: number; limit: number }) {
+  async listBookings(
+    executorDbId: string | number,
+    params: { status?: string; categories?: string | string[]; subcategories?: string | string[]; search?: string; page: number; limit: number },
+  ) {
     const offset = (params.page - 1) * params.limit;
     const filters: string[] = ['b.assigned_executor_id = $1'];
-    const values: Array<string | number> = [executorDbId];
+    const values: Array<string | number | string[]> = [executorDbId];
 
     if (params.status) {
       values.push(params.status);
       filters.push(`b.service_status = $${values.length}`);
+    }
+
+    const categoriesFilter = parseTaxonomyQueryParam(params.categories).filter((item) => item !== 'All Categories');
+    if (categoriesFilter.length > 0) {
+      values.push(categoriesFilter);
+      filters.push(`b.service_id = ANY($${values.length}::text[])`);
     }
 
     if (params.search) {
@@ -113,7 +123,8 @@ export const serviceExecutorService = {
           customerName: r.customer_name ?? 'Customer',
           customerPhone: r.customer_phone,
           serviceName: r.service_id,
-          category: { name: r.service_id },
+          categories: normalizeCategories(r.service_id, ['general']),
+          subcategories: [],
           appointmentTime: r.booking_date,
           appointmentWindow: { start: r.time_slot, end: r.time_slot },
           customerAddress: normalizedAddr.address,
@@ -160,7 +171,8 @@ export const serviceExecutorService = {
       customerPhone: row.customer_phone,
       customerEmail: row.customer_email,
       serviceName: row.service_id,
-      category: { name: row.service_id },
+      categories: normalizeCategories(row.service_id, ['general']),
+      subcategories: [],
       appointmentTime: row.booking_date,
       appointmentWindow: { start: row.time_slot, end: row.time_slot },
       customerAddress: normalizedAddr.address,
@@ -323,11 +335,31 @@ export const serviceExecutorService = {
   },
 
   async getNotifications(executorDbId: string | number) {
-    const rows = await safeReadQuery<{ id: number; title: string; body: string; category: string; severity: string; is_read: boolean; created_at: string }>(
-      'SELECT id, title, body, category, severity, is_read, created_at FROM service_notifications WHERE executor_id = $1 ORDER BY created_at DESC LIMIT 50',
+    const rows = await safeReadQuery<{
+      id: number;
+      title: string;
+      body: string;
+      categories: string[] | null;
+      subcategories: string[] | null;
+      severity: string;
+      is_read: boolean;
+      created_at: string;
+    }>(
+      'SELECT id, title, body, categories, subcategories, severity, is_read, created_at FROM service_notifications WHERE executor_id = $1 ORDER BY created_at DESC LIMIT 50',
       [executorDbId],
     );
-    return { notifications: rows.map((r) => ({ id: String(r.id), title: r.title, body: r.body, category: r.category, severity: r.severity, createdAt: r.created_at, isRead: r.is_read })) };
+    return {
+      notifications: rows.map((r) => ({
+        id: String(r.id),
+        title: r.title,
+        body: r.body,
+        categories: normalizeCategories(r.categories, ['general']),
+        subcategories: normalizeSubcategories(r.subcategories, []),
+        severity: r.severity,
+        createdAt: r.created_at,
+        isRead: r.is_read,
+      })),
+    };
   },
 
   async getEarnings(executorDbId: string | number) {

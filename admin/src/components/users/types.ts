@@ -59,8 +59,8 @@ export interface UserRecord {
   shop_type?: string;
   shopType?: string;
   shop_status?: string;
-  seller_space_categories?: string[];
-  seller_space_subcategories?: string[];
+  categories?: string[];
+  subcategories?: string[];
   buyer_created_at?: string;
   seller_created_at?: string;
   created_at?: string;
@@ -83,10 +83,10 @@ export interface UserFormData {
   shopName: string;
   shopType: string;
   shopStatus: string;
-  seller_space_categories: string[];
-  seller_space_subcategories: string[];
-  newCategoryInput: string;
-  newSubcategoryInput: string;
+  categories: string[];
+  subcategories: string[];
+  pendingCategoriesInput: string;
+  pendingSubcategoriesInput: string;
 }
 
 export type UpdateUserFieldFn = <K extends keyof UserFormData>(

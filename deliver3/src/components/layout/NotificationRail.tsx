@@ -5,11 +5,13 @@ import { Clock, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Divider } from "@/components/ui/Divider";
+import { formatTaxonomyList } from "@/lib/taxonomy";
 import { formatTime } from "@/lib/utils";
 
 export interface NotificationRailItem {
   id: string;
-  category: string;
+  categories: string[];
+  subcategories: string[];
   title: string;
   location: string;
   time: string;
@@ -36,7 +38,7 @@ export default function NotificationRail({ title, items }: NotificationRailProps
           <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition-all duration-200 hover:border-slate-300">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
               <ShieldCheck className="h-4 w-4 text-slate-900" />
-              <span>{item.category}</span>
+              <span>{formatTaxonomyList(item.categories, "General")}</span>
             </div>
             <p className="mt-2 text-sm font-bold text-slate-900">{item.title}</p>
             <div className="mt-3 flex items-center justify-between text-xs text-slate-500">

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeSubcategories, normalizeTaxonomyValues } from '../../utils/taxonomy';
 
 const uploadManifestSchema = z.object({
   type: z.enum(['profile_photo', 'government_id', 'driving_license', 'certification', 'portfolio', 'work_image']),
@@ -41,7 +42,15 @@ export const serviceExecutorApplicationSchema = baseApplicationSchema.extend({
   skills: z.string().trim().min(2),
   yearsOfExperience: z.string().trim().min(1),
   certifications: z.string().trim().min(2),
-  serviceCategories: z.string().trim().min(2),
+  categories: z
+    .union([z.string(), z.array(z.string())])
+    .transform((value) => normalizeTaxonomyValues(value))
+    .refine((values) => values.length >= 1, 'At least one category is required'),
+  subcategories: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .default([])
+    .transform((value) => normalizeSubcategories(value, [])),
   preferredWorkingZones: z.string().trim().min(2),
   previousCompanyDetails: z.string().trim().min(2),
   portfolioNote: z.string().trim().min(2),

@@ -67,8 +67,9 @@ export type ShopCardProps = {
   sellerName?: string;
   seller_name?: string;
   seller_full_name?: string;
-  sellerCategory?: string;
-  seller_category?: string;
+  sellerRole?: string;
+  categories?: string[];
+  subcategories?: string[];
   shopType?: string;
   shop_type?: string;
   discountBadge?: string;
@@ -118,8 +119,8 @@ export const ShopCard = memo(function ShopCard({
   sellerName,
   seller_name,
   seller_full_name,
-  sellerCategory,
-  seller_category,
+  sellerRole,
+  categories,
   shopType,
   shop_type,
   locationText,
@@ -155,8 +156,8 @@ export const ShopCard = memo(function ShopCard({
     sellerType ||
     shop_type ||
     shopType ||
-    seller_category ||
-    sellerCategory ||
+    sellerRole ||
+    categories?.[0] ||
     ""
   ).trim();
   const normalizedType = rawSellerType.toLowerCase();

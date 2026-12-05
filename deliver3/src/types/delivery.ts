@@ -160,7 +160,8 @@ export interface DeliveryNotification {
   id: string;
   title: string;
   body: string;
-  category: string;
+  categories: string[];
+  subcategories: string[];
   severity: "info" | "warning" | "urgent";
   createdAt: string;
   isRead: boolean;

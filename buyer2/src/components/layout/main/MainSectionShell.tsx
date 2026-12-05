@@ -4,7 +4,7 @@ import { MainSectionCards } from "@/components/layout/main/MainSectionCards";
 import { MainSectionFooter } from "@/components/layout/main/MainSectionFooter";
 import { MainSectionHeader } from "@/components/layout/main/MainSectionHeader";
 import { MAIN_SECTION_SHELL_MAX_WIDTH_CLASS } from "@/constants/cardLayout";
-import type { MainSectionCategoryOption, MainSectionSortOption, MainSectionType } from "@/hooks/useMainSection";
+import type { MainSectionCategoriesOption, MainSectionSortOption, MainSectionType } from "@/hooks/useMainSection";
 import { useMainSection } from "@/hooks/useMainSection";
 import { AppIcon } from "@/components/ui/AppIcon";
 
@@ -18,8 +18,8 @@ export interface MainSectionShellProps<T = unknown> {
   activeType?: MainSectionType;
   dataList?: T[];
   renderCard?: (item: T, index: number) => ReactNode;
-  supportsCategoryFilter?: boolean;
-  categoryOptions?: MainSectionCategoryOption[];
+  supportsCategoriesFilter?: boolean;
+  categoriesOptions?: MainSectionCategoriesOption[];
   supportsPriceFilter?: boolean;
   supportsAvailabilityFilter?: boolean;
   sortOptions?: MainSectionSortOption[];
@@ -27,7 +27,7 @@ export interface MainSectionShellProps<T = unknown> {
   itemsPerPageOptions?: number[];
   getItemKey?: (item: T, index: number) => string | number;
   getSearchText?: (item: T) => string;
-  getCategory?: (item: T) => string | undefined;
+  getCategories?: (item: T) => string[] | string | undefined;
   getPrice?: (item: T) => number | undefined;
   getRating?: (item: T) => number | undefined;
   getAvailability?: (item: T) => boolean | undefined;
@@ -37,7 +37,7 @@ export interface MainSectionShellProps<T = unknown> {
   titleOverride?: string;
   breadcrumbsOverride?: string[];
   nounLabelOverride?: string;
-  showCategoryFilter?: boolean;
+  showCategoriesFilter?: boolean;
   showRatingFilter?: boolean;
   showAvailabilityFilter?: boolean;
   headerContext?: ReactNode;
@@ -92,8 +92,8 @@ function MainSectionShellBase<T = unknown>({
   activeType,
   dataList,
   renderCard,
-  supportsCategoryFilter = false,
-  categoryOptions,
+  supportsCategoriesFilter = false,
+  categoriesOptions,
   supportsPriceFilter = false,
   supportsAvailabilityFilter = false,
   sortOptions,
@@ -101,7 +101,7 @@ function MainSectionShellBase<T = unknown>({
   itemsPerPageOptions = [20, 50, 100],
   getItemKey,
   getSearchText,
-  getCategory,
+  getCategories,
   getPrice,
   getRating,
   getAvailability,
@@ -111,7 +111,7 @@ function MainSectionShellBase<T = unknown>({
   titleOverride,
   breadcrumbsOverride,
   nounLabelOverride,
-  showCategoryFilter = false,
+  showCategoriesFilter = false,
   showRatingFilter = true,
   showAvailabilityFilter = false,
   headerContext,
@@ -128,12 +128,12 @@ function MainSectionShellBase<T = unknown>({
     dataList: dataList ?? [],
     defaultItemsPerPage,
     sortOptions,
-    categoryOptions,
-    supportsCategoryFilter,
+    categoriesOptions,
+    supportsCategoriesFilter,
     supportsPriceFilter,
     supportsAvailabilityFilter,
     getSearchText,
-    getCategory,
+    getCategories,
     getPrice,
     getRating,
     getAvailability,
@@ -143,7 +143,7 @@ function MainSectionShellBase<T = unknown>({
     setSearchQuery,
     setCurrentPage,
     setSortBy,
-    setActiveCategory,
+    setActiveCategories,
     setMinRating,
     setAvailableOnly,
     setPriceMin,
@@ -162,10 +162,10 @@ function MainSectionShellBase<T = unknown>({
     setCurrentPage(1);
   }, [setSortBy, setCurrentPage]);
 
-  const handleActiveCategoryChange = useCallback((value: string) => {
-    setActiveCategory(value);
+  const handleActiveCategoriesChange = useCallback((values: string[]) => {
+    setActiveCategories(values);
     setCurrentPage(1);
-  }, [setActiveCategory, setCurrentPage]);
+  }, [setActiveCategories, setCurrentPage]);
 
   const handleMinRatingChange = useCallback((value: number) => {
     setMinRating(value);
@@ -195,7 +195,7 @@ function MainSectionShellBase<T = unknown>({
   const handleResetFilters = useCallback(() => {
     setSearchQuery("");
     setSortBy(currentSortOptions[0]?.value ?? "relevance");
-    setActiveCategory("all");
+    setActiveCategories([]);
     setMinRating(0);
     setPriceMin(0);
     setPriceMax(0);
@@ -205,7 +205,7 @@ function MainSectionShellBase<T = unknown>({
     setSearchQuery,
     setSortBy,
     currentSortOptions,
-    setActiveCategory,
+    setActiveCategories,
     setMinRating,
     setPriceMin,
     setPriceMax,
@@ -261,10 +261,10 @@ function MainSectionShellBase<T = unknown>({
             sortBy={universalSection.sortBy}
             onSortByChange={handleSortByChange}
             sortOptions={universalSection.sortOptions}
-            showCategoryFilter={showCategoryFilter}
-            activeCategory={universalSection.activeCategory}
-            categoryOptions={universalSection.categoryOptions}
-            onActiveCategoryChange={handleActiveCategoryChange}
+            showCategoriesFilter={showCategoriesFilter}
+            activeCategories={universalSection.activeCategories}
+            categoriesOptions={universalSection.categoriesOptions}
+            onActiveCategoriesChange={handleActiveCategoriesChange}
             minRating={universalSection.minRating}
             onMinRatingChange={handleMinRatingChange}
             showRatingFilter={showRatingFilter}

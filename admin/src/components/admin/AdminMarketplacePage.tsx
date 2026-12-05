@@ -12,6 +12,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { resolveImageSource } from '@/utils/imageSource';
+import { normalizeTaxonomyValues, summarizeTaxonomyValues } from '@/utils/taxonomy';
 
 type MarketplaceScope = 'shops' | 'providers';
 
@@ -42,8 +43,8 @@ interface MarketplaceRecord {
   seller_email?: string;
   seller_phone_number?: string;
   seller_type_label?: string;
-  seller_space_categories?: unknown;
-  seller_space_subcategories?: unknown;
+  categories?: string[];
+  subcategories?: string[];
   tagline?: string;
   description?: string;
   status?: string;
@@ -116,14 +117,6 @@ function getSellerTypeLabel(item: MarketplaceRecord) {
   return toText(item.seller_type_label, 'Goods seller');
 }
 
-function summarizeList(values?: string[]) {
-  if (!Array.isArray(values) || values.length === 0) {
-    return 'None';
-  }
-
-  return values.slice(0, 2).join(', ') + (values.length > 2 ? ` +${values.length - 2}` : '');
-}
-
 function getStatusClass(status?: string) {
   if (!status) {
     return STATUS_CLASSES.active;
@@ -157,11 +150,11 @@ function getSellerName(item: MarketplaceRecord) {
 }
 
 function getCategories(item: MarketplaceRecord) {
-  return toArray(item.seller_space_categories);
+  return normalizeTaxonomyValues(item.categories, ['general']);
 }
 
 function getSubcategories(item: MarketplaceRecord) {
-  return toArray(item.seller_space_subcategories);
+  return normalizeTaxonomyValues(item.subcategories);
 }
 
 function getContactEmail(item: MarketplaceRecord) {
@@ -502,8 +495,8 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs text-zinc-700">
-                            <div className="truncate max-w-[150px]">{summarizeList(categories)}</div>
-                            <div className="mt-0.5 text-[11px] text-zinc-500 truncate max-w-[150px]">{summarizeList(subcategories)}</div>
+                            <div className="truncate max-w-[150px]">{summarizeTaxonomyValues(categories)}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-500 truncate max-w-[150px]">{summarizeTaxonomyValues(subcategories)}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-wrap gap-1.5 max-w-[180px]">
@@ -578,8 +571,8 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs text-zinc-700">
-                            <div className="truncate max-w-[150px]">{summarizeList(categories)}</div>
-                            <div className="mt-0.5 text-[11px] text-zinc-500 truncate max-w-[150px]">{summarizeList(subcategories)}</div>
+                            <div className="truncate max-w-[150px]">{summarizeTaxonomyValues(categories)}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-500 truncate max-w-[150px]">{summarizeTaxonomyValues(subcategories)}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-wrap gap-1.5 max-w-[180px]">
@@ -590,7 +583,7 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                               ))}
                             </div>
                             <div className="mt-1.5 text-[10px] text-zinc-500">
-                              {toArray(item.serviceAreas).length ? `Areas: ${summarizeList(toArray(item.serviceAreas))}` : item.pricing?.pricingType || 'Service provider'}
+                              {toArray(item.serviceAreas).length ? `Areas: ${summarizeTaxonomyValues(toArray(item.serviceAreas))}` : item.pricing?.pricingType || 'Service provider'}
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">

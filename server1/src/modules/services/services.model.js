@@ -1,4 +1,8 @@
 import mongoose from 'mongoose';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../shared/utils/taxonomyHelper.js';
 
 const servicesSchema = new mongoose.Schema(
   {
@@ -47,16 +51,16 @@ const servicesSchema = new mongoose.Schema(
       required: true,
       min: 0
     },
-    service_category_id: {
-      type: String,
-      default: 'general',
-      trim: true,
+    categories: {
+      type: [String],
+      required: true,
+      default: ['general'],
       index: true
     },
-    service_subcategory_id: {
-      type: String,
-      default: 'general',
-      trim: true,
+    subcategories: {
+      type: [String],
+      required: true,
+      default: [],
       index: true
     },
     service_status: {
@@ -100,6 +104,8 @@ servicesSchema.pre('save', function (next) {
   if (!this.service_visibility) {
     this.service_visibility = 'public';
   }
+  this.categories = normalizeRequiredCategories(this.categories);
+  this.subcategories = normalizeSubcategories(this.subcategories);
   next();
 });
 

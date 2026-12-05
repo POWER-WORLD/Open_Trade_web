@@ -9,6 +9,7 @@ import {
   deleteWorkSample
 } from '@/services/portfolioService';
 import { WorkSample, WorkSampleInput } from '@/types/portfolio';
+import { normalizeTaxonomyValues } from '@/lib/taxonomy';
 import { WorkSampleCard } from '@/components/portfolio/WorkSampleCard';
 import { WorkSampleModal } from '@/components/portfolio/WorkSampleModal';
 import { Plus, Search, Filter, FolderOpen, Sparkles } from 'lucide-react';
@@ -21,7 +22,7 @@ const PortfolioSamplesPage: React.FC = () => {
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [categoriesFilter, setCategoriesFilter] = useState('all');
   const [featuredFilter, setFeaturedFilter] = useState<'all' | 'featured' | 'standard'>('all');
 
   // Modal & Edit State
@@ -71,7 +72,7 @@ const PortfolioSamplesPage: React.FC = () => {
   // Categories list derived dynamically
   const categoriesList = useMemo(() => {
     const set = new Set<string>();
-    samples.forEach((s) => s.category && set.add(s.category));
+    samples.forEach((s) => normalizeTaxonomyValues(s.categories).forEach((cat) => set.add(cat)));
     return ['all', ...Array.from(set)];
   }, [samples]);
 
@@ -85,16 +86,17 @@ const PortfolioSamplesPage: React.FC = () => {
         (sample.clientName && sample.clientName.toLowerCase().includes(searchQuery.toLowerCase())) ||
         sample.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
 
-      const matchesCategory = categoryFilter === 'all' || sample.category === categoryFilter;
+      const matchesCategories =
+        categoriesFilter === 'all' || normalizeTaxonomyValues(sample.categories).includes(categoriesFilter);
 
       const matchesFeatured =
         featuredFilter === 'all' ||
         (featuredFilter === 'featured' && sample.isFeatured) ||
         (featuredFilter === 'standard' && !sample.isFeatured);
 
-      return matchesSearch && matchesCategory && matchesFeatured;
+      return matchesSearch && matchesCategories && matchesFeatured;
     });
-  }, [samples, searchQuery, categoryFilter, featuredFilter]);
+  }, [samples, searchQuery, categoriesFilter, featuredFilter]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-12">
@@ -135,14 +137,14 @@ const PortfolioSamplesPage: React.FC = () => {
           />
         </div>
 
-        {/* Category & Featured Filter Dropdowns */}
+        {/* Categories & Featured Filter Dropdowns */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-            <Filter className="h-4 w-4 text-slate-400" /> Category:
+            <Filter className="h-4 w-4 text-slate-400" /> Categories:
           </div>
           <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            value={categoriesFilter}
+            onChange={(e) => setCategoriesFilter(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
           >
             {categoriesList.map((cat) => (
@@ -172,7 +174,7 @@ const PortfolioSamplesPage: React.FC = () => {
           <FolderOpen className="mx-auto h-12 w-12 text-slate-300" />
           <h3 className="mt-3 text-base font-bold text-slate-800">No Work Samples Found</h3>
           <p className="mt-1 text-xs text-slate-500">
-            {searchQuery || categoryFilter !== 'all' || featuredFilter !== 'all'
+            {searchQuery || categoriesFilter !== 'all' || featuredFilter !== 'all'
               ? 'Try adjusting your search terms or filters.'
               : 'Add your first project sample to highlight your services to prospective clients.'}
           </p>

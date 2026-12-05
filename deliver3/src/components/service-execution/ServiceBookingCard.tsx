@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { ServiceStatusBadge } from "@/components/service-execution/ServiceStatusBadge";
 import { SERVICE_PRIORITY_TONES } from "@/constants/serviceExecution";
+import { formatTaxonomyList } from "@/lib/taxonomy";
 
 interface ServiceBookingCardProps {
   booking: ServiceBookingSummary;
@@ -30,7 +31,7 @@ export function ServiceBookingCard({ booking }: ServiceBookingCardProps) {
         </div>
         <div className="flex items-center gap-2">
           <Route className="h-4 w-4 text-slate-900" />
-          <span>{booking.category.name}</span>
+          <span>{formatTaxonomyList(booking.categories, "Service")}</span>
         </div>
         <div className="flex items-center gap-2">
           <Clock3 className="h-4 w-4 text-slate-900" />

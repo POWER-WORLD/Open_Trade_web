@@ -1,4 +1,8 @@
 import mongoose from 'mongoose';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../shared/utils/taxonomyHelper.js';
 
 const productSchema = new mongoose.Schema(
   {
@@ -47,16 +51,16 @@ const productSchema = new mongoose.Schema(
       default: 0,
       min: 0
     },
-    product_category_id: {
-      type: String,
-      default: 'general',
-      trim: true,
+    categories: {
+      type: [String],
+      required: true,
+      default: ['general'],
       index: true
     },
-    product_subcategory_id: {
-      type: String,
-      default: 'general',
-      trim: true,
+    subcategories: {
+      type: [String],
+      required: true,
+      default: [],
       index: true
     },
     product_brand_id: {
@@ -106,6 +110,8 @@ productSchema.pre('save', function (next) {
   if (!this.product_visibility) {
     this.product_visibility = 'public';
   }
+  this.categories = normalizeRequiredCategories(this.categories);
+  this.subcategories = normalizeSubcategories(this.subcategories);
   next();
 });
 

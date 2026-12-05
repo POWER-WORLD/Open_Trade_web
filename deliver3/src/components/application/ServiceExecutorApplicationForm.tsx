@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import UploadField from "@/components/application/UploadField";
+import { normalizeTaxonomyValues } from "@/lib/taxonomy";
 import type { ApplicationDocumentDraft, ServiceExecutorApplicationDraft, ShopOption } from "@/types/application";
 
 interface ServiceExecutorApplicationFormProps {
@@ -36,7 +37,8 @@ const serviceDefaults: ServiceExecutorApplicationDraft = {
   skills: "",
   yearsOfExperience: "",
   certifications: "",
-  serviceCategories: "",
+  categories: [],
+  subcategories: [],
   preferredWorkingZones: "",
   previousCompanyDetails: "",
   portfolioNote: ""
@@ -57,6 +59,8 @@ export default function ServiceExecutorApplicationForm({
 }: ServiceExecutorApplicationFormProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [form, setForm] = useState<ServiceExecutorApplicationDraft>({ ...serviceDefaults, ...initialDraft });
+  const [categoriesInput, setCategoriesInput] = useState(() => (initialDraft?.categories ?? []).join(", "));
+  const [subcategoriesInput, setSubcategoriesInput] = useState(() => (initialDraft?.subcategories ?? []).join(", "));
   const [profilePhoto, setProfilePhoto] = useState<File[]>([]);
   const [governmentId, setGovernmentId] = useState<File[]>([]);
   const [certifications, setCertifications] = useState<File[]>([]);
@@ -70,6 +74,22 @@ export default function ServiceExecutorApplicationForm({
     setValidationError(null);
     setForm((state) => {
       const next = { ...state, [key]: value };
+      onDraftChange?.(next);
+      return next;
+    });
+  }
+
+  function updateTaxonomyField(key: "categories" | "subcategories", rawValue: string) {
+    setValidationError(null);
+    if (key === "categories") {
+      setCategoriesInput(rawValue);
+    } else {
+      setSubcategoriesInput(rawValue);
+    }
+
+    const parsed = normalizeTaxonomyValues(rawValue);
+    setForm((state) => {
+      const next = { ...state, [key]: parsed };
       onDraftChange?.(next);
       return next;
     });
@@ -128,8 +148,8 @@ export default function ServiceExecutorApplicationForm({
 
     // Step 3 validation: Skills & Experience
     if (currentStep === 3) {
-      if (!form.skills.trim() || !form.serviceCategories.trim()) {
-        setValidationError("Please specify your professional skills and service categories.");
+      if (!form.skills.trim() || form.categories.length === 0) {
+        setValidationError("Please specify your professional skills and at least one category.");
         return;
       }
       setCurrentStep(4);
@@ -368,13 +388,22 @@ export default function ServiceExecutorApplicationForm({
                 />
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Service Categories *</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Categories *</label>
                 <Input
-                  value={form.serviceCategories}
-                  onChange={(event) => updateField("serviceCategories", event.target.value)}
+                  value={categoriesInput}
+                  onChange={(event) => updateTaxonomyField("categories", event.target.value)}
                   className="mt-1.5"
-                  placeholder="e.g. Home Appliance, Installation, Wiring"
+                  placeholder="e.g. Home Appliance, Installation, Electrical"
                   required
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Subcategories</label>
+                <Input
+                  value={subcategoriesInput}
+                  onChange={(event) => updateTaxonomyField("subcategories", event.target.value)}
+                  className="mt-1.5"
+                  placeholder="e.g. AC Servicing, Circuit Diagnostics, Wiring"
                 />
               </div>
               <div>

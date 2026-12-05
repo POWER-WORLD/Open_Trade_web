@@ -26,8 +26,8 @@ interface SpaceShopFormData {
   shop_name: string;
   shop_id: string;
   spaceType: string;
-  seller_space_categories: string;
-  seller_space_subcategories: string;
+  categories: string;
+  subcategories: string;
   shop_logo_url: string | null;
   shop_banner_url: string | null;
   shopImages: string[];
@@ -83,8 +83,8 @@ const SpaceShopinfo: React.FC = () => {
     shop_name: '',
     shop_id: '',
     spaceType: '',
-    seller_space_categories: '',
-    seller_space_subcategories: '',
+    categories: '',
+    subcategories: '',
     shop_logo_url: null,
     shop_banner_url: null,
     shopImages: [],
@@ -175,11 +175,11 @@ const SpaceShopinfo: React.FC = () => {
     const operatingHours = shop.operating_hours || {};
     const workingDaysValue = operatingHours.working_days;
     const isCustomWorkingDays = Array.isArray(workingDaysValue);
-    const categoryValues = Array.isArray(shop.seller_space_categories)
-      ? shop.seller_space_categories.filter(Boolean)
+    const categoriesValues = Array.isArray(shop.categories)
+      ? shop.categories.filter(Boolean)
       : [];
-    const subcategoryValues = Array.isArray(shop.seller_space_subcategories)
-      ? shop.seller_space_subcategories.filter(Boolean)
+    const subcategoriesValues = Array.isArray(shop.subcategories)
+      ? shop.subcategories.filter(Boolean)
       : [];
 
     // Translate server workingDays enum/array to UI-friendly values
@@ -199,8 +199,8 @@ const SpaceShopinfo: React.FC = () => {
       shop_name: resolvedShopName,
       shop_id: resolvedShopId,
       spaceType: shop.shop_type || currentUser?.shop_type || '',
-      seller_space_categories: categoryValues.join(', '),
-      seller_space_subcategories: subcategoryValues.join(', '),
+      categories: categoriesValues.join(', '),
+      subcategories: subcategoriesValues.join(', '),
       shop_logo_url: shop.shop_logo_url || null,
       shop_banner_url: shop.shop_banner_url || null,
       shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
@@ -472,7 +472,7 @@ const SpaceShopinfo: React.FC = () => {
         shop_banner_url: formData.shop_banner_url,
         shop_description: formData.shop_description,
         established_year: formData.establishedYear ? Number(formData.establishedYear) : undefined,
-        seller_space_subcategories: formData.seller_space_subcategories
+        subcategories: formData.subcategories
           .split(',')
           .map((item) => item.trim())
           .filter(Boolean)
@@ -576,6 +576,8 @@ const SpaceShopinfo: React.FC = () => {
         shop_id: updatedShop.shop_id,
         shop_name: updatedShop.shop_name,
         shop_type: updatedShop.shop_type,
+        categories: updatedShop.categories,
+        subcategories: updatedShop.subcategories,
         business_info: {
           ...(currentUser?.business_info || {}),
           description: updatedShop.shop_description,
@@ -695,7 +697,7 @@ const SpaceShopinfo: React.FC = () => {
               />
             </div>
             <FormInput label="Established Year" value={formData.establishedYear} onChange={setField('establishedYear')} disabled={loading} />
-            <FormInput label="Subcategories (comma separated)" value={formData.seller_space_subcategories} onChange={setField('seller_space_subcategories')} disabled={loading} />
+            <FormInput label="Subcategories (comma separated)" value={formData.subcategories} onChange={setField('subcategories')} disabled={loading} />
           </div>
 
           <RichTextEditor label="Shop Description" value={formData.shop_description} onChange={setRichField('shop_description')} />

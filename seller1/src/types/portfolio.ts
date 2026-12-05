@@ -2,7 +2,8 @@ export interface WorkSample {
   id: string;
   title: string;
   description: string;
-  category: string;
+  categories: string[];
+  subcategories: string[];
   clientName?: string;
   completionDate?: string;
   projectUrl?: string;

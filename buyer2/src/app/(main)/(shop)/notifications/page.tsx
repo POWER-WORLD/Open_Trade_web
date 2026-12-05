@@ -11,7 +11,7 @@ import { communicationService } from '@/services/communicationService';
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Pagination } from "@/components/shared/Pagination";
 
-type NotificationCategory = 'all' | 'order' | 'message' | 'inquiry' | 'system';
+type NotificationFilterKind = 'all' | 'order' | 'message' | 'inquiry' | 'system';
 
 interface NotificationItem {
   id: string;
@@ -26,7 +26,7 @@ interface NotificationItem {
   metadata?: Record<string, unknown>;
 }
 
-interface CategoryTheme {
+interface NotificationThemeConfig {
   badge: string;
   badgeClass: string;
   icon: string;
@@ -35,7 +35,7 @@ interface CategoryTheme {
   actionIcon: string;
 }
 
-const CATEGORIES: Array<{ id: NotificationCategory; label: string; icon: string }> = [
+const NOTIFICATION_FILTERS: Array<{ id: NotificationFilterKind; label: string; icon: string }> = [
   { id: 'all', label: 'All Alerts', icon: 'fa-solid fa-list-ul' },
   { id: 'order', label: 'Orders', icon: 'fa-solid fa-bag-shopping' },
   { id: 'message', label: 'Live Chat', icon: 'fa-solid fa-comments' },
@@ -43,7 +43,7 @@ const CATEGORIES: Array<{ id: NotificationCategory; label: string; icon: string 
   { id: 'system', label: 'System', icon: 'fa-solid fa-bell' },
 ];
 
-function getCategoryTheme(type: string, entityType = ''): CategoryTheme {
+function getNotificationTheme(type: string, entityType = ''): NotificationThemeConfig {
   const normalizedType = type.toLowerCase();
   const normalizedEntity = entityType.toLowerCase();
 
@@ -98,7 +98,7 @@ const NotificationItemRow = React.memo(function NotificationItemRow({
   onActionClick,
   onMarkRead,
 }: NotificationItemRowProps) {
-  const theme = useMemo(() => getCategoryTheme(item.type, item.entityType), [item.type, item.entityType]);
+  const theme = useMemo(() => getNotificationTheme(item.type, item.entityType), [item.type, item.entityType]);
 
   const formattedDate = useMemo(() => {
     return new Date(item.createdAt).toLocaleString([], {
@@ -193,7 +193,7 @@ const NotificationItemRow = React.memo(function NotificationItemRow({
 export default function NotificationsPage() {
   const router = useRouter();
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [category, setCategory] = useState<NotificationCategory>('all');
+  const [filterKind, setFilterKind] = useState<NotificationFilterKind>('all');
   const [readFilter, setReadFilter] = useState<'all' | 'read' | 'unread'>('all');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -231,7 +231,7 @@ export default function NotificationsPage() {
           limit: 100,
           isRead: readFilter === 'all' ? undefined : readFilter === 'read',
           search: debouncedSearch || undefined,
-          type: category === 'all' ? undefined : category,
+          type: filterKind === 'all' ? undefined : filterKind,
         });
 
         if (!controller.signal.aborted && isMounted) {
@@ -275,7 +275,7 @@ export default function NotificationsPage() {
       isMounted = false;
       controller.abort();
     };
-  }, [category, readFilter, debouncedSearch, refreshTrigger]);
+  }, [filterKind, readFilter, debouncedSearch, refreshTrigger]);
 
   const handleRefresh = useCallback(() => {
     setRefreshTrigger((prev) => prev + 1);
@@ -348,16 +348,16 @@ export default function NotificationsPage() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const filteredItems = useMemo(() => {
-    if (category === 'all') return items;
+    if (filterKind === 'all') return items;
     return items.filter((item) => {
       const t = item.type.toLowerCase();
       const e = (item.entityType || '').toLowerCase();
-      if (category === 'order') return t.includes('order') || e === 'order';
-      if (category === 'message') return t.includes('message') || e === 'conversation';
-      if (category === 'inquiry') return t.includes('inquiry') || e === 'inquiry';
+      if (filterKind === 'order') return t.includes('order') || e === 'order';
+      if (filterKind === 'message') return t.includes('message') || e === 'conversation';
+      if (filterKind === 'inquiry') return t.includes('inquiry') || e === 'inquiry';
       return !t.includes('order') && !t.includes('message') && !t.includes('inquiry');
     });
-  }, [items, category]);
+  }, [items, filterKind]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -417,24 +417,24 @@ export default function NotificationsPage() {
             </div>
           </header>
 
-          {/* Category Pills & Read Filters */}
+          {/* Filter Pills & Read Filters */}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {CATEGORIES.map((cat) => {
-                const isActive = category === cat.id;
+              {NOTIFICATION_FILTERS.map((filterOption) => {
+                const isActive = filterKind === filterOption.id;
                 return (
                   <button
-                    key={cat.id}
+                    key={filterOption.id}
                     type="button"
-                    onClick={() => setCategory(cat.id)}
+                    onClick={() => setFilterKind(filterOption.id)}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
                       isActive
                         ? 'bg-slate-900 text-white shadow-xs'
                         : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100'
                     }`}
                   >
-                    <AppIcon name={cat.icon} />
-                    <span>{cat.label}</span>
+                    <AppIcon name={filterOption.icon} />
+                    <span>{filterOption.label}</span>
                   </button>
                 );
               })}

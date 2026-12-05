@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeTaxonomyValues } from '../../../shared/utils/taxonomyHelper.js';
 
 const MAX_GALLERY_IMAGES = 12;
 
@@ -44,33 +45,7 @@ const normalizeTaxonomyInput = (value) => {
   if (value === undefined || value === null) {
     return undefined;
   }
-
-  if (Array.isArray(value)) {
-    return Array.from(
-      new Set(
-        value
-          .map((item) => String(item || '').trim())
-          .filter(Boolean)
-      )
-    );
-  }
-
-  if (typeof value === 'string') {
-    if (!value.trim()) {
-      return [];
-    }
-
-    return Array.from(
-      new Set(
-        value
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean)
-      )
-    );
-  }
-
-  return undefined;
+  return normalizeTaxonomyValues(value);
 };
 
 export const updateShopSchema = z.object({
@@ -95,8 +70,8 @@ export const updateShopSchema = z.object({
     .max(MAX_GALLERY_IMAGES, `Maximum ${MAX_GALLERY_IMAGES} shop images are allowed`)
     .optional(),
   location_type: z.enum(['online_only', 'physical_store', 'both']).optional(),
-  seller_space_categories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
-  seller_space_subcategories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
+  categories: z.preprocess(normalizeTaxonomyInput, z.array(z.string()).min(1, 'At least one entry in categories is required')).optional(),
+  subcategories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
   store_address: z
     .object({
       country: z.string().optional(),

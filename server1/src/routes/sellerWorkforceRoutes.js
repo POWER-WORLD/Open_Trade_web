@@ -185,8 +185,8 @@ router.get('/delivery/analytics', async (req, res) => {
 router.get('/service/executors', async (req, res) => {
   try {
     const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, q, status, category } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/service/executors', 'GET', { page, limit, q, status, category, shop_id });
+    const { page, limit, q, status, categories } = req.query;
+    const { status: s, data } = await proxyToAdminBackend('/admin/service/executors', 'GET', { page, limit, q, status, categories, shop_id });
     return res.status(s).json(data);
   } catch (e) {
     return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service executors.', data: null, error: String(e?.message || e) });

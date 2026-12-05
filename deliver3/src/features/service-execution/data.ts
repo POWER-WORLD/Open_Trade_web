@@ -13,7 +13,8 @@ export const serviceBookings: ServiceBookingDetail[] = [
     customerPhone: "+1 555-0142",
     customerEmail: "facility@cobalt.example",
     serviceName: "HVAC maintenance visit",
-    category: { name: "HVAC", subCategory: "Maintenance" },
+    categories: ["HVAC"],
+    subcategories: ["Maintenance"],
     appointmentTime: "Today, 13:30",
     appointmentWindow: { start: "13:00", end: "14:30" },
     customerAddress: "Tower A, Central Business District",
@@ -52,7 +53,8 @@ export const serviceBookings: ServiceBookingDetail[] = [
     customerPhone: "+1 555-0109",
     customerEmail: "ops@openedtrade.example",
     serviceName: "IT infrastructure audit",
-    category: { name: "IT", subCategory: "Infrastructure" },
+    categories: ["IT"],
+    subcategories: ["Infrastructure"],
     appointmentTime: "Today, 10:00",
     appointmentWindow: { start: "09:30", end: "11:30" },
     customerAddress: "Tech Park, Building 3",
@@ -91,7 +93,8 @@ export const serviceBookings: ServiceBookingDetail[] = [
     customerPhone: "+1 555-0118",
     customerEmail: "studio@marketplace.example",
     serviceName: "Retail display setup",
-    category: { name: "Retail", subCategory: "Merchandising" },
+    categories: ["Retail"],
+    subcategories: ["Merchandising"],
     appointmentTime: "Tomorrow, 09:00",
     appointmentWindow: { start: "08:30", end: "10:30" },
     customerAddress: "Phase 5, Dock 3",
@@ -147,9 +150,9 @@ export const servicePerformanceStats: ServicePerformanceStats = {
 };
 
 export const serviceNotifications: ServiceNotification[] = [
-  { id: "notif-service-1", role: "service-executor", category: "New booking", title: "BKG-51081 assigned for HVAC maintenance", body: "Please review access instructions before leaving for site.", severity: "urgent", createdAt: "2026-05-12T08:18:00Z", isRead: false },
-  { id: "notif-service-2", role: "service-executor", category: "Customer note", title: "Reception has your access badge ready", body: "Use the south entrance when you arrive.", severity: "info", createdAt: "2026-05-12T08:28:00Z", isRead: false },
-  { id: "notif-service-3", role: "service-executor", category: "Service reminder", title: "BKG-50710 can be rescheduled if travel is delayed", body: "Use the reschedule action and leave an internal note.", severity: "warning", createdAt: "2026-05-12T08:45:00Z", isRead: true }
+  { id: "notif-service-1", role: "service-executor", categories: ["New booking"], subcategories: [], title: "BKG-51081 assigned for HVAC maintenance", body: "Please review access instructions before leaving for site.", severity: "urgent", createdAt: "2026-05-12T08:18:00Z", isRead: false },
+  { id: "notif-service-2", role: "service-executor", categories: ["Customer note"], subcategories: [], title: "Reception has your access badge ready", body: "Use the south entrance when you arrive.", severity: "info", createdAt: "2026-05-12T08:28:00Z", isRead: false },
+  { id: "notif-service-3", role: "service-executor", categories: ["Service reminder"], subcategories: [], title: "BKG-50710 can be rescheduled if travel is delayed", body: "Use the reschedule action and leave an internal note.", severity: "warning", createdAt: "2026-05-12T08:45:00Z", isRead: true }
 ];
 
 export function getServiceBookingById(bookingId: string) {
@@ -167,7 +170,8 @@ export function getServiceBookingSummaries(): ServiceBookingSummary[] {
     bookingId: booking.bookingId,
     customerName: booking.customerName,
     serviceName: booking.serviceName,
-    category: booking.category,
+    categories: [...booking.categories],
+    subcategories: [...booking.subcategories],
     appointmentTime: booking.appointmentTime,
     customerAddress: booking.customerAddress,
     status: booking.status,

@@ -13,6 +13,7 @@ import { getProducts } from '@/services/productService';
 import { getServices } from '@/services/serviceService';
 import { bookingService } from '@/services/bookingService';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
+import { formatTaxonomyList } from '@/lib/taxonomy';
 
 type ReportType = 'sales' | 'inventory' | 'services' | 'retention';
 type DateRange = '7d' | '30d' | '90d' | 'custom';
@@ -58,7 +59,7 @@ const ReportsPage: React.FC = () => {
         rows = products.map((p: any) => ({
           'Product Name': p.product_name || 'Product',
           'SKU': p.sku || p.product_id,
-          'Category': p.product_category_id || 'General',
+          'Categories': formatTaxonomyList(p.categories, 'General'),
           'Price': formatCurrency(p.price || p.selling_price || 0),
           'Available Stock': p.stock_quantity ?? p.stockQuantity ?? 0,
           'Status': p.product_status || p.status || 'active'
@@ -69,7 +70,7 @@ const ReportsPage: React.FC = () => {
         rows = services.map((s: any) => ({
           'Service Name': s.service_name || 'Service',
           'Service Code': s.service_code || s.service_id,
-          'Category': s.service_category_id || 'General',
+          'Categories': formatTaxonomyList(s.categories, 'General'),
           'Unit Price': formatCurrency(s.service_price || s.price || 0),
           'Status': s.service_status || s.status || 'active'
         }));

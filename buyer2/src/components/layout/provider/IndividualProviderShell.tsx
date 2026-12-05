@@ -14,6 +14,7 @@ import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ServiceData } from "@/lib/serviceData";
 import type { ServiceProviderData } from "@/types/provider";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
+import { formatTaxonomyLabel, normalizeTaxonomyValues, toTaxonomyKey } from "@/utils/taxonomy";
 
 type IndividualProviderShellProps = {
   provider: ServiceProviderData;
@@ -22,12 +23,10 @@ type IndividualProviderShellProps = {
   onSelectService: (service: ServiceData) => void;
 };
 
-const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-
 const getSearchText = (service: ServiceData) =>
-  `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${service.category || ""} ${service.subCategory || ""}`;
+  `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${normalizeTaxonomyValues(service.categories).join(" ")} ${normalizeTaxonomyValues(service.subcategories).join(" ")}`;
 
-const getCategory = (service: ServiceData) => categoryKey(service.category);
+const getCategories = (service: ServiceData) => normalizeTaxonomyValues(service.categories);
 
 const getRating = (service: ServiceData) => service.rating ?? 0;
 
@@ -70,9 +69,16 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
   }, [provider.provider_id, provider.id, provider.seller_id, servicesData]);
 
   const providerServiceCategories = useMemo(
-    () => Array.from(new Set(providerScopedServices.map((service) => categoryKey(service.category))))
-      .filter(Boolean)
-      .map((value) => ({ value, label: value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) })),
+    () =>
+      Array.from(
+        new Set(
+          providerScopedServices
+            .flatMap((service) => normalizeTaxonomyValues(service.categories))
+            .map(toTaxonomyKey),
+        ),
+      )
+        .filter(Boolean)
+        .map((value) => ({ value, label: formatTaxonomyLabel(value) })),
     [providerScopedServices],
   );
 
@@ -93,7 +99,8 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
         onBook={() => onSelectService(service)}
         actionLabel="View Service"
         serviceTitle={service.service_name || service.name}
-        serviceCategory={categoryKey(service.category)}
+        categories={service.categories}
+        subcategories={service.subcategories}
         description={service.service_description || service.description}
         price={service.service_price || service.pricing?.basePrice || 0}
         currency={service.pricing?.currency || "INR"}
@@ -129,11 +136,11 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
           activeType="services"
           dataList={providerScopedServices}
           cardsClassName={SERVICE_CARD_GRID_CLASS}
-          supportsCategoryFilter
-          categoryOptions={providerServiceCategories}
+          supportsCategoriesFilter
+          categoriesOptions={providerServiceCategories}
           supportsPriceFilter
           supportsAvailabilityFilter
-          showCategoryFilter={providerServiceCategories.length > 0}
+          showCategoriesFilter={providerServiceCategories.length > 0}
           showRatingFilter
           showAvailabilityFilter
           titleOverride={`Services by ${provider.provider_name}`}
@@ -143,7 +150,7 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
           sidebarToggleLabel="Provider Overview"
           onToggleSidebar={handleOpenMobileSidebar}
           getSearchText={getSearchText}
-          getCategory={getCategory}
+          getCategories={getCategories}
           getRating={getRating}
           getPrice={getPrice}
           getAvailability={getAvailability}

@@ -111,8 +111,8 @@ export type ServiceProviderData = {
   reviewsCount?: number;
   followersCount?: number;
   bookingCount?: number;
-  seller_space_categories?: string[];
-  seller_space_subcategories?: string[];
+  categories: string[];
+  subcategories: string[];
   tags?: ProviderTag[];
   provider?: ProviderProfile;
   stats?: ProviderStats;

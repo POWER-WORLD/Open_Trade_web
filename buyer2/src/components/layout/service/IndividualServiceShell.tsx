@@ -101,7 +101,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
     return detail.plans.find((plan) => plan.id === selectedPlanId) ?? detail.plans[0] ?? null;
   }, [detail.plans, selectedPlanId]);
 
-  const categoryLabel = (service.category || service.service_category_id || "Service").replace(/[_-]+/g, " ");
+  const categoriesList = service.categories?.length ? service.categories : ["Service"];
   const isBookable = service.status === "active";
   const selectedPlanPrice = selectedPlan?.price ?? service.service_price ?? service.pricing?.basePrice ?? 0;
 
@@ -304,8 +304,10 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
             {/* Coverage & Verification Highlights */}
             <div className="grid grid-cols-2 gap-3">
               <article className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Service Category</p>
-                <p className="mt-1 text-sm font-bold text-slate-900">{categoryLabel}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Service Categories</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">
+                  {categoriesList.map((entry) => entry.replace(/[_-]+/g, " ")).join(", ")}
+                </p>
               </article>
               <article className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Local Coverage</p>
@@ -333,7 +335,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
               availabilityStatus={detail.availabilityLabel}
               cancellationSummary={detail.cancellationPolicy}
               realtimeAvailability={detail.realtimeAvailability}
-              category={categoryLabel}
+              categories={categoriesList.map((entry) => entry.replace(/[_-]+/g, " "))}
             >
               {/* Package Tier Picker */}
               <div className="pt-2">
@@ -440,7 +442,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
               <div className="mb-4 flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 sm:text-lg">Similar Services</h3>
-                  <p className="text-xs text-slate-500">Explore comparable offerings from this category</p>
+                  <p className="text-xs text-slate-500">Explore comparable offerings in these categories</p>
                 </div>
               </div>
 

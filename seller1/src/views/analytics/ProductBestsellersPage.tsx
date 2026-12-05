@@ -7,6 +7,7 @@ import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { getProducts } from '@/services/productService';
+import { formatTaxonomyList, normalizeRequiredCategories } from '@/lib/taxonomy';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
@@ -22,7 +23,7 @@ interface ProductRecord {
   id: string;
   name: string;
   sku: string;
-  category: string;
+  categories: string[];
   price: number;
   quantitySold: number;
   totalRevenue: number;
@@ -36,7 +37,7 @@ const ProductBestsellersPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [productList, setProductList] = useState<any[]>([]);
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
+  const [selectedCategories, setSelectedCategories] = useState('all');
   const [page, setPage] = useState(1);
 
   const fetchCatalogProducts = useCallback(async () => {
@@ -69,7 +70,7 @@ const ProductBestsellersPage: React.FC = () => {
     return productList.map((p: any, idx: number) => {
       const id = String(p.product_id || p._id || p.id || `prd_${idx + 1}`);
       const name = String(p.product_name || p.name || p.title || 'Product Item');
-      const cat = String(p.product_category_id || p.category || p.attributes?.category || 'General');
+      const productCategories = normalizeRequiredCategories(p.categories, ['General']);
       const price = Number(p.price || p.sellingPrice || p.attributes?.price || p.pricing?.salePrice || 0);
       const stock = Number(p.stockQuantity || p.attributes?.stockQuantity || p.inventory?.inventory_available_quantity || 0);
       const qtySold = Number(p.quantitySold || p.salesCount || 0);
@@ -81,7 +82,7 @@ const ProductBestsellersPage: React.FC = () => {
         id,
         name,
         sku: String(p.sku || p.attributes?.sku || id.toUpperCase()),
-        category: cat,
+        categories: productCategories,
         price,
         quantitySold: qtySold,
         totalRevenue: totalRev,
@@ -96,14 +97,16 @@ const ProductBestsellersPage: React.FC = () => {
       const matchesSearch =
         p.name.toLowerCase().includes(search.toLowerCase()) ||
         p.sku.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = category === 'all' || p.category.toLowerCase() === category.toLowerCase();
-      return matchesSearch && matchesCategory;
+      const matchesCategories =
+        selectedCategories === 'all' ||
+        p.categories.some((item) => item.toLowerCase() === selectedCategories.toLowerCase());
+      return matchesSearch && matchesCategories;
     });
-  }, [products, search, category]);
+  }, [products, search, selectedCategories]);
 
   // Categories list for dropdown
   const categoriesList = useMemo(() => {
-    const list = new Set(products.map((p) => p.category));
+    const list = new Set(products.flatMap((p) => p.categories));
     return ['all', ...Array.from(list)];
   }, [products]);
 
@@ -140,7 +143,12 @@ const ProductBestsellersPage: React.FC = () => {
     },
     { key: 'name', label: 'Product Name', sortable: true },
     { key: 'sku', label: 'SKU' },
-    { key: 'category', label: 'Category', sortable: true },
+    {
+      key: 'categories',
+      label: 'Categories',
+      sortable: true,
+      render: (row: ProductRecord) => <span>{formatTaxonomyList(row.categories, 'General')}</span>
+    },
     { 
       key: 'price', 
       label: 'Price', 
@@ -200,9 +208,9 @@ const ProductBestsellersPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <select
-            aria-label="Filter bestsellers by category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            aria-label="Filter bestsellers by categories"
+            value={selectedCategories}
+            onChange={(e) => setSelectedCategories(e.target.value)}
             className="rounded-xl border border-input bg-background py-2 px-3 text-xs font-semibold text-foreground outline-none cursor-pointer"
           >
             {categoriesList.map((cat) => (
@@ -244,7 +252,7 @@ const ProductBestsellersPage: React.FC = () => {
                       #{idx + 1}
                     </span>
                     <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      {product.category}
+                      {formatTaxonomyList(product.categories, 'General')}
                     </span>
                   </CardHeader>
                   <CardContent className="space-y-3">

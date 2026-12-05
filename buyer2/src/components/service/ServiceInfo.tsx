@@ -2,6 +2,7 @@
 
 import { memo, type ReactNode } from "react";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 type ServiceInfoProps = {
   serviceName: string;
@@ -18,7 +19,7 @@ type ServiceInfoProps = {
   availabilityStatus: string;
   cancellationSummary: string;
   realtimeAvailability: string;
-  category?: string;
+  categories?: string[];
   children?: ReactNode;
 };
 
@@ -37,17 +38,18 @@ export const ServiceInfo = memo(function ServiceInfo({
   availabilityStatus,
   cancellationSummary,
   realtimeAvailability,
-  category,
+  categories,
   children,
 }: ServiceInfoProps) {
   const isActive = statusLabel.toLowerCase() === "active";
+  const categoriesLabel = normalizeTaxonomyValues(categories).join(", ");
 
   return (
     <section
       aria-label="Service details and booking"
       className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
     >
-      {/* Category / Status Eyebrow */}
+      {/* Categories / Status Eyebrow */}
       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
@@ -59,9 +61,9 @@ export const ServiceInfo = memo(function ServiceInfo({
           <span className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
           {statusLabel}
         </span>
-        {category && (
+        {categoriesLabel && (
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
-            {category}
+            {categoriesLabel}
           </span>
         )}
         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-700 border border-blue-200/60">

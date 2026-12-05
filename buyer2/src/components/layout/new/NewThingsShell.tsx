@@ -86,7 +86,7 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
             {/* Tab Controls */}
             <div
               role="tablist"
-              aria-label="New Arrivals Category Tabs"
+              aria-label="New Arrivals Section Tabs"
               className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 shadow-2xs"
             >
               <button
@@ -145,8 +145,8 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
                   onChange={handleSearchChange}
                   placeholder={
                     activeTab === "products"
-                      ? "Search new products by title or category..."
-                      : "Search new services by name or specialty..."
+                      ? "Search new products by title or categories..."
+                      : "Search new services by name or subcategories..."
                   }
                   className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-8 text-xs sm:text-sm text-slate-700 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-400/30"
                 />

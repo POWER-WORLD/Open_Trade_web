@@ -261,10 +261,10 @@ const ServicePricingPoliciesPage: React.FC = () => {
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                aria-label="Search services by ID, name, or category"
+                aria-label="Search services by ID, name, or categories"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Search by service id, service name, category"
+                placeholder="Search by service id, service name, categories"
                 className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>

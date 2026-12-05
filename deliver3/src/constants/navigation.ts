@@ -40,12 +40,12 @@ export const executorNavigation: NavItem[] = [
   { label: "Profile & Availability", href: ROUTES.executor.profile, icon: UserCircle }
 ];
 
-export const navCategoryLabel = {
+export const navRoleLabel = {
   "delivery-agent": "Delivery Ops",
   "service-executor": "Service Ops"
 } as const;
 
-export const navCategoryIcon = {
+export const navRoleIcon = {
   "delivery-agent": Package,
   "service-executor": Wrench
 } as const;

@@ -6,8 +6,9 @@ import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
 import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatTaxonomyLabel } from "@/utils/taxonomy";
 
-type ServicesCategoryGroup = {
+type ServicesCategoriesGroup = {
   group: string;
   categories: string[];
 };
@@ -15,8 +16,8 @@ type ServicesCategoryGroup = {
 type ServicesSidebarProps = {
   searchQuery: string;
   setSearchQuery: Dispatch<SetStateAction<string>>;
-  activeCategory: string;
-  setActiveCategory: Dispatch<SetStateAction<string>>;
+  activeCategories: string[];
+  setActiveCategories: Dispatch<SetStateAction<string[]>>;
   sortBy: string;
   setSortBy: Dispatch<SetStateAction<string>>;
   minRating: number;
@@ -34,26 +35,24 @@ type ServicesSidebarProps = {
   selectedLocations?: string[];
   setSelectedLocations?: Dispatch<SetStateAction<string[]>>;
   locationOptions?: string[];
-  categoryGroups?: ServicesCategoryGroup[];
+  categoriesGroups?: ServicesCategoriesGroup[];
   embedded?: boolean;
 };
 
-const SERVICES_CATEGORY_GROUPS: ServicesCategoryGroup[] = [
+const SERVICES_CATEGORIES_GROUPS: ServicesCategoriesGroup[] = [
   { group: "Home & Local", categories: ["home_services", "personal_services", "automotive", "salon_spa", "print_shop"] },
   { group: "Professional", categories: ["virtual_assistance", "legal", "healthcare", "seo_specialist"] },
   { group: "Digital & Creative", categories: ["web_development", "graphic_design", "video_editing", "content_writing", "digital_marketing"] },
   { group: "Business", categories: ["event_management", "business_consulting", "startup_consulting", "cloud_services"] },
 ];
 
-const categoryLabel = (cat: string) => (cat ? cat.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : cat);
-
 const DEFAULT_LOCATION_OPTIONS = ["Toronto", "Mississauga", "Brampton", "Scarborough", "Seattle", "Bellevue"];
 
 export function ServicesSidebar({
   searchQuery,
   setSearchQuery,
-  activeCategory,
-  setActiveCategory,
+  activeCategories,
+  setActiveCategories,
   sortBy,
   setSortBy,
   minRating,
@@ -71,7 +70,7 @@ export function ServicesSidebar({
   selectedLocations = [],
   setSelectedLocations,
   locationOptions = DEFAULT_LOCATION_OPTIONS,
-  categoryGroups = SERVICES_CATEGORY_GROUPS,
+  categoriesGroups = SERVICES_CATEGORIES_GROUPS,
   embedded = false,
 }: ServicesSidebarProps) {
   const resolvedMobileOpen = isOpen ?? mobileOpen ?? false;
@@ -79,7 +78,7 @@ export function ServicesSidebar({
 
   const hasFilters =
     Boolean(searchQuery) ||
-    activeCategory !== "all" ||
+    activeCategories.length > 0 ||
     minRating > 0 ||
     priceRange[0] > 0 ||
     priceRange[1] < 100000 ||
@@ -90,13 +89,19 @@ export function ServicesSidebar({
 
   const clearAll = () => {
     setSearchQuery("");
-    setActiveCategory("all");
+    setActiveCategories([]);
     setSortBy("relevance");
     setMinRating(0);
     setPriceRange([0, 100000]);
     setAvailableOnly(false);
     setPopularOnly(false);
     setSelectedLocations?.([]);
+  };
+
+  const toggleCategoriesItem = (value: string) => {
+    setActiveCategories((current) =>
+      current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+    );
   };
 
   const toggleLocation = (location: string) => {
@@ -111,12 +116,12 @@ export function ServicesSidebar({
     <>
       {hasFilters && (
         <div className="flex flex-wrap gap-1.5 pb-1">
-          {activeCategory !== "all" && (
-            <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
-              {categoryLabel(activeCategory)}
-              <button onClick={() => setActiveCategory("all")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
+          {activeCategories.map((selectedItem) => (
+            <span key={selectedItem} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
+              {formatTaxonomyLabel(selectedItem)}
+              <button onClick={() => toggleCategoriesItem(selectedItem)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
-          )}
+          ))}
           {searchQuery && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               &quot;{searchQuery}&quot;
@@ -188,30 +193,33 @@ export function ServicesSidebar({
         </div>
       </SidebarSection>
 
-      <SidebarSection title="Service Category" icon="fa-solid fa-th-large">
+      <SidebarSection title="Service Categories" icon="fa-solid fa-th-large">
         <button
-          onClick={() => setActiveCategory("all")}
-          className={`w-full text-left text-xs px-2.5 py-1.5 rounded-lg mb-2 font-medium transition-all ${activeCategory === "all" ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs" : "bg-gray-100 text-gray-700 hover:bg-amber-50/70"}`}
+          onClick={() => setActiveCategories([])}
+          className={`w-full text-left text-xs px-2.5 py-1.5 rounded-lg mb-2 font-medium transition-all ${activeCategories.length === 0 ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs" : "bg-gray-100 text-gray-700 hover:bg-amber-50/70"}`}
           type="button"
         >
           <AppIcon name="th-large" className="mr-2 text-xs" />
           All Categories
         </button>
 
-        {categoryGroups.map((group) => (
+        {categoriesGroups.map((group) => (
           <div key={group.group} className="mb-3">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">{group.group}</p>
             <div className="flex flex-wrap gap-1">
-              {group.categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setActiveCategory(activeCategory === cat ? "all" : cat)}
-                  className={`text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all ${activeCategory === cat ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold border-transparent shadow-xs" : "bg-white text-gray-600 border-gray-200 hover:border-amber-400 hover:text-amber-800"}`}
-                  type="button"
-                >
-                  {categoryLabel(cat)}
-                </button>
-              ))}
+              {group.categories.map((cat) => {
+                const isSelected = activeCategories.includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    onClick={() => toggleCategoriesItem(cat)}
+                    className={`text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all ${isSelected ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold border-transparent shadow-xs" : "bg-white text-gray-600 border-gray-200 hover:border-amber-400 hover:text-amber-800"}`}
+                    type="button"
+                  >
+                    {formatTaxonomyLabel(cat)}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ))}

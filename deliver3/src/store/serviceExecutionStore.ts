@@ -23,7 +23,8 @@ import { registerSessionResetter } from "@/store/authStore";
 
 interface ServiceFilters {
   status: string;
-  category: string;
+  categories: string[];
+  subcategories: string[];
   search: string;
 }
 
@@ -116,7 +117,7 @@ function mergeActiveBooking(
 }
 
 const initialPagination: ServicePagination = { page: 1, limit: 10, total: 0, totalPages: 1 };
-const initialFilters: ServiceFilters = { status: "", category: "All Categories", search: "" };
+const initialFilters: ServiceFilters = { status: "", categories: [], subcategories: [], search: "" };
 
 export const useServiceExecutionStore = create<ServiceExecutionState>((set, get) => ({
   bookings: [],
@@ -170,7 +171,7 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
   },
   fetchBookings: async (options) => {
     const { filters, pagination, lastBookingsQueryKey, lastFetched } = get();
-    const queryKey = `${filters.status}|${filters.category}|${filters.search}|${pagination.page}|${pagination.limit}`;
+    const queryKey = `${filters.status}|${filters.categories.join(",")}|${filters.subcategories.join(",")}|${filters.search}|${pagination.page}|${pagination.limit}`;
 
     if (lastBookingsQueryKey === queryKey && isFresh(lastFetched, "bookings", options?.force)) {
       return;
@@ -196,7 +197,8 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
       const response = await fetchServiceBookings(
         {
           status: filters.status || undefined,
-          category: filters.category,
+          categories: filters.categories,
+          subcategories: filters.subcategories,
           search: filters.search || undefined,
           page: pagination.page,
           limit: pagination.limit

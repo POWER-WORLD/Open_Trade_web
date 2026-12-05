@@ -26,11 +26,6 @@ export interface ServiceLocation {
   longitude?: number;
 }
 
-export interface ServiceCategoryInfo {
-  name: string;
-  subCategory?: string;
-}
-
 export interface ServiceTimelineStep {
   status: ServiceBookingStatus;
   label: string;
@@ -69,7 +64,8 @@ export interface ServiceBookingSummary {
   bookingId: string;
   customerName: string;
   serviceName: string;
-  category: ServiceCategoryInfo;
+  categories: string[];
+  subcategories: string[];
   appointmentTime: string;
   customerAddress: string;
   status: ServiceBookingStatus;
@@ -129,7 +125,8 @@ export interface ServiceNotification {
   id: string;
   title: string;
   body: string;
-  category: string;
+  categories: string[];
+  subcategories: string[];
   severity: "info" | "warning" | "urgent";
   createdAt: string;
   isRead: boolean;

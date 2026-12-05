@@ -150,8 +150,8 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
       (draft.preferredWorkingZones as string) ||
       `${application.city || 'Central Zone'}, 5km radius`
   );
-  const [assignedCategories, setAssignedCategories] = useState<string>(
-    (serviceApp?.serviceCategories || []).join(', ') || (draft.serviceCategories as string) || 'General Service'
+  const [categoriesInput, setCategoriesInput] = useState<string>(
+    (serviceApp?.categories || []).join(', ') || (draft.categories as string) || 'General Service'
   );
   const [compensationRate, setCompensationRate] = useState<string>(
     isDelivery ? '₹45 per completed delivery' : '85% payout to executor (15% platform fee)'
@@ -225,7 +225,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
         tempPassword: cleanPassword,
         reviewNotes: sellerNotes || 'Approved by shop owner after verified document audit.',
         assignedRegions: assignedRegions.split(',').map((r) => r.trim()).filter(Boolean),
-        assignedCategories: assignedCategories.split(',').map((c) => c.trim()).filter(Boolean),
+        categories: categoriesInput.split(',').map((c) => c.trim()).filter(Boolean),
         compensationRate,
         verificationChecklist: {
           idVerified: checklist.identityVerified,
@@ -568,7 +568,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
 
                   <div className="bg-white p-4 rounded-xl border border-teal-200/60 space-y-2 text-xs">
                     <div>
-                      <span className="font-semibold text-slate-700 block mb-1">Core Skills & Specialties:</span>
+                      <span className="font-semibold text-slate-700 block mb-1">Core Skills & Subcategories:</span>
                       <p className="text-slate-800 font-medium">{draft.skills || 'General Installation and Maintenance'}</p>
                     </div>
                     {draft.certifications && (
@@ -793,8 +793,8 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                       <label className="font-semibold text-slate-700 block mb-1">Assigned Service Categories</label>
                       <input
                         type="text"
-                        value={assignedCategories}
-                        onChange={(e) => setAssignedCategories(e.target.value)}
+                        value={categoriesInput}
+                        onChange={(e) => setCategoriesInput(e.target.value)}
                         placeholder="e.g. AC Repair, Electrical, Plumbing"
                         className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white text-slate-900"
                       />
@@ -1012,7 +1012,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Reason Category</label>
+                <label className="font-semibold text-slate-700 block mb-1">Reason Categories</label>
                 <select
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}

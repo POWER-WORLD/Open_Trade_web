@@ -2,18 +2,18 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type NavbarCategory,
-  seller_space_categories,
+  type NavbarCategoriesItem,
+  shopCategories,
   productCategories,
   serviceCategories,
   serviceProviderCategories,
-  populateCategoryCounts,
-  resolveShopCategoryCounts,
-  resolveProductCategoryCounts,
-  resolveServiceCategoryCounts,
-  resolveServiceProviderCategoryCounts,
-} from "@/components/layout/navbar/navbarCategoryData";
-import { useMarketplaceCatalogSafe } from "@/store/marketplaceCategoryContext";
+  populateCategoriesCounts,
+  resolveShopCategoriesCounts,
+  resolveProductCategoriesCounts,
+  resolveServiceCategoriesCounts,
+  resolveServiceProviderCategoriesCounts,
+} from "@/components/layout/navbar/navbarCategoriesData";
+import { useMarketplaceCatalogSafe } from "@/store/marketplaceCategoriesContext";
 import type { ViewType } from "@/types/navigation";
 import type { ShopData } from "@/types/shop";
 import type { ProductData } from "@/types/product";
@@ -23,9 +23,9 @@ import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NavbarRowFourProps {
   viewType: ViewType;
-  activeCategory: string;
-  onCategoryChange: (category: string) => void;
-  categoryCounts?: Record<string, number>;
+  activeCategoriesValue: string;
+  onCategoriesChange: (value: string) => void;
+  categoriesCounts?: Record<string, number>;
   shopsData?: ShopData[];
   productsData?: ProductData[];
   servicesData?: ServiceData[];
@@ -34,9 +34,9 @@ export interface NavbarRowFourProps {
 
 export const NavbarRowFour = memo(function NavbarRowFour({
   viewType,
-  activeCategory,
-  onCategoryChange,
-  categoryCounts: propCategoryCounts,
+  activeCategoriesValue,
+  onCategoriesChange,
+  categoriesCounts: propCategoriesCounts,
   shopsData,
   productsData,
   servicesData,
@@ -46,59 +46,59 @@ export const NavbarRowFour = memo(function NavbarRowFour({
   const contextCatalogData = catalogContext?.catalogData;
   const contextCatalogCounts = catalogContext?.catalogCounts;
 
-  const [fetchedCategoryCounts, setFetchedCategoryCounts] = useState<Record<string, number> | null>(null);
+  const [fetchedCategoriesCounts, setFetchedCategoriesCounts] = useState<Record<string, number> | null>(null);
 
-  // Dynamically resolve category counts from props or context
-  const resolvedCategoryCounts = useMemo<Record<string, number> | undefined>(() => {
-    if (propCategoryCounts) {
-      return propCategoryCounts;
+  // Dynamically resolve categories counts from props or context
+  const resolvedCategoriesCounts = useMemo<Record<string, number> | undefined>(() => {
+    if (propCategoriesCounts) {
+      return propCategoriesCounts;
     }
 
     if (viewType === "shops") {
       if (shopsData && shopsData.length > 0) {
-        return resolveShopCategoryCounts(shopsData);
+        return resolveShopCategoriesCounts(shopsData);
       }
       if (contextCatalogCounts?.shops) {
         return contextCatalogCounts.shops;
       }
       if (contextCatalogData?.shops && contextCatalogData.shops.length > 0) {
-        return resolveShopCategoryCounts(contextCatalogData.shops);
+        return resolveShopCategoriesCounts(contextCatalogData.shops);
       }
     } else if (viewType === "products") {
       if (productsData && productsData.length > 0) {
-        return resolveProductCategoryCounts(productsData);
+        return resolveProductCategoriesCounts(productsData);
       }
       if (contextCatalogCounts?.products) {
         return contextCatalogCounts.products;
       }
       if (contextCatalogData?.products && contextCatalogData.products.length > 0) {
-        return resolveProductCategoryCounts(contextCatalogData.products);
+        return resolveProductCategoriesCounts(contextCatalogData.products);
       }
     } else if (viewType === "serviceProviders") {
       if (providersData && providersData.length > 0) {
-        return resolveServiceProviderCategoryCounts(providersData);
+        return resolveServiceProviderCategoriesCounts(providersData);
       }
       if (contextCatalogCounts?.serviceProviders) {
         return contextCatalogCounts.serviceProviders;
       }
       if (contextCatalogData?.providers && contextCatalogData.providers.length > 0) {
-        return resolveServiceProviderCategoryCounts(contextCatalogData.providers);
+        return resolveServiceProviderCategoriesCounts(contextCatalogData.providers);
       }
     } else if (viewType === "allServices") {
       if (servicesData && servicesData.length > 0) {
-        return resolveServiceCategoryCounts(servicesData);
+        return resolveServiceCategoriesCounts(servicesData);
       }
       if (contextCatalogCounts?.allServices) {
         return contextCatalogCounts.allServices;
       }
       if (contextCatalogData?.services && contextCatalogData.services.length > 0) {
-        return resolveServiceCategoryCounts(contextCatalogData.services);
+        return resolveServiceCategoriesCounts(contextCatalogData.services);
       }
     }
 
     return undefined;
   }, [
-    propCategoryCounts,
+    propCategoriesCounts,
     viewType,
     shopsData,
     productsData,
@@ -110,10 +110,10 @@ export const NavbarRowFour = memo(function NavbarRowFour({
 
   // Fetch /api/categories if counts are not yet resolved from props or context
   useEffect(() => {
-    if (resolvedCategoryCounts) return;
+    if (resolvedCategoriesCounts) return;
 
     let isMounted = true;
-    const fetchDynamicCategoryCounts = async () => {
+    const fetchDynamicCategoriesCounts = async () => {
       try {
         const response = await fetch("/api/categories");
         if (!response.ok) return;
@@ -123,13 +123,13 @@ export const NavbarRowFour = memo(function NavbarRowFour({
         const data = result?.data;
         if (data) {
           if (viewType === "shops" && data.shopCounts) {
-            setFetchedCategoryCounts(data.shopCounts);
+            setFetchedCategoriesCounts(data.shopCounts);
           } else if (viewType === "products" && data.productCounts) {
-            setFetchedCategoryCounts(data.productCounts);
+            setFetchedCategoriesCounts(data.productCounts);
           } else if (viewType === "allServices" && data.serviceCounts) {
-            setFetchedCategoryCounts(data.serviceCounts);
+            setFetchedCategoriesCounts(data.serviceCounts);
           } else if (viewType === "serviceProviders" && data.providerCounts) {
-            setFetchedCategoryCounts(data.providerCounts);
+            setFetchedCategoriesCounts(data.providerCounts);
           }
         }
       } catch {
@@ -137,66 +137,66 @@ export const NavbarRowFour = memo(function NavbarRowFour({
       }
     };
 
-    fetchDynamicCategoryCounts();
+    fetchDynamicCategoriesCounts();
 
     return () => {
       isMounted = false;
     };
-  }, [resolvedCategoryCounts, viewType]);
+  }, [resolvedCategoriesCounts, viewType]);
 
-  const effectiveCounts = resolvedCategoryCounts ?? fetchedCategoryCounts ?? null;
+  const effectiveCounts = resolvedCategoriesCounts ?? fetchedCategoriesCounts ?? null;
 
   return (
     <>
       {viewType === "shops" && (
-        <NavbarCategoryNav
-          categories={seller_space_categories}
+        <NavbarCategoriesNav
+          categories={shopCategories}
           countsMap={effectiveCounts}
           labelSuffix="Shops"
-          activeCategory={activeCategory}
-          onCategoryChange={onCategoryChange}
+          activeCategoriesValue={activeCategoriesValue}
+          onCategoriesChange={onCategoriesChange}
         />
       )}
       {viewType === "products" && (
-        <NavbarCategoryNav
+        <NavbarCategoriesNav
           categories={productCategories}
           countsMap={effectiveCounts}
           labelSuffix="Products"
-          activeCategory={activeCategory}
-          onCategoryChange={onCategoryChange}
+          activeCategoriesValue={activeCategoriesValue}
+          onCategoriesChange={onCategoriesChange}
         />
       )}
       {viewType === "serviceProviders" && (
-        <NavbarCategoryNav
+        <NavbarCategoriesNav
           categories={serviceProviderCategories}
           countsMap={effectiveCounts}
           labelSuffix="Providers"
-          activeCategory={activeCategory}
-          onCategoryChange={onCategoryChange}
+          activeCategoriesValue={activeCategoriesValue}
+          onCategoriesChange={onCategoriesChange}
         />
       )}
       {viewType === "allServices" && (
-        <NavbarCategoryNav
+        <NavbarCategoriesNav
           categories={serviceCategories}
           countsMap={effectiveCounts}
           labelSuffix="Services"
-          activeCategory={activeCategory}
-          onCategoryChange={onCategoryChange}
+          activeCategoriesValue={activeCategoriesValue}
+          onCategoriesChange={onCategoriesChange}
         />
       )}
     </>
   );
 });
 
-interface NavbarCategoryNavProps {
-  categories: NavbarCategory[];
+interface NavbarCategoriesNavProps {
+  categories: NavbarCategoriesItem[];
   countsMap?: Record<string, number> | null;
   labelSuffix: string;
-  activeCategory: string;
-  onCategoryChange: (category: string) => void;
+  activeCategoriesValue: string;
+  onCategoriesChange: (value: string) => void;
 }
 
-function getFormattedCategorySuffix(suffix: string, countString?: string | null): string {
+function getFormattedCategoriesSuffix(suffix: string, countString?: string | null): string {
   if (countString === "1") {
     if (suffix === "Shops") return "Shop";
     if (suffix === "Products") return "Product";
@@ -206,15 +206,15 @@ function getFormattedCategorySuffix(suffix: string, countString?: string | null)
   return suffix;
 }
 
-const NavbarCategoryNav = memo(function NavbarCategoryNav({
+const NavbarCategoriesNav = memo(function NavbarCategoriesNav({
   categories,
   countsMap,
   labelSuffix,
-  activeCategory,
-  onCategoryChange,
-}: NavbarCategoryNavProps) {
+  activeCategoriesValue,
+  onCategoriesChange,
+}: NavbarCategoriesNavProps) {
   const dynamicCategories = useMemo(() => {
-    return populateCategoryCounts(categories, countsMap);
+    return populateCategoriesCounts(categories, countsMap);
   }, [categories, countsMap]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -278,15 +278,15 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
           {dynamicCategories.map((cat) => {
             const bgGradient = cat.bgFrom ? `bg-gradient-to-br ${cat.bgFrom} ${cat.bgTo}` : "bg-amber-50";
             const iconColor = cat.iconBg ? cat.iconBg.replace("bg-", "text-") : "text-amber-600";
-            const isActive = activeCategory === cat.name;
+            const isActive = activeCategoriesValue === cat.name;
 
             return (
               <button
                 key={cat.name}
                 type="button"
-                onClick={() => onCategoryChange(cat.name)}
+                onClick={() => onCategoriesChange(cat.name)}
                 aria-pressed={isActive}
-                aria-label={`${cat.name} category`}
+                aria-label={`${cat.name} filter`}
                 className={`flex items-center space-x-2 sm:space-x-2.5 pr-3.5 pl-1.5 sm:pr-4 sm:pl-2 py-1 sm:py-1.5 rounded-full transition-all whitespace-nowrap border cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-95 ${
                   isActive
                     ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs border-transparent"
@@ -306,7 +306,7 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
                     <span
                       className={`text-[10px] font-normal ${isActive ? "text-slate-900/80" : "text-slate-400"}`}
                     >
-                      {cat.count} {getFormattedCategorySuffix(labelSuffix, cat.count)}
+                      {cat.count} {getFormattedCategoriesSuffix(labelSuffix, cat.count)}
                     </span>
                   )}
                 </div>

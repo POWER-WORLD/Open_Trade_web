@@ -1,6 +1,7 @@
 import { ServiceExecutorApplication, ServiceExecutor, ServiceAssignment, ServiceActivityLog } from '../../../types/serviceExecutor';
 import { getMongoDb } from '../../../database/mongodb';
 import { hashPassword } from '../../../utils/password';
+import { normalizeCategories, normalizeSubcategories, parseTaxonomyQueryParam } from '../../../utils/taxonomy';
 
 const COLLECTION_APPLICATIONS = 'service_executor_applications';
 const COLLECTION_EXECUTORS = 'service_executors';
@@ -11,13 +12,16 @@ function getDb() {
   return getMongoDb();
 }
 
-export async function listPendingApplications({ q, city, state, category, page = 1, limit = 20 }: any) {
+export async function listPendingApplications({ q, city, state, categories, subcategories, page = 1, limit = 20 }: any) {
   const db = getDb();
   const filter: any = { status: 'pending' };
   if (q) filter.$text = { $search: q };
   if (city) filter.city = city;
   if (state) filter.state = state;
-  if (category) filter.serviceCategories = category;
+  const parsedCategories = parseTaxonomyQueryParam(categories);
+  if (parsedCategories.length > 0) filter.categories = { $in: parsedCategories };
+  const parsedSubcategories = parseTaxonomyQueryParam(subcategories);
+  if (parsedSubcategories.length > 0) filter.subcategories = { $in: parsedSubcategories };
 
   const skip = (page - 1) * limit;
   const total = await db.collection(COLLECTION_APPLICATIONS).countDocuments(filter);
@@ -58,7 +62,7 @@ async function generateUniqueEmployeeId() {
   return `SRV-${year}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
 }
 
-export async function approveApplication(applicationId: string, { password, tempPassword, assignedZones, assignedCategories }: any, admin_id?: string) {
+export async function approveApplication(applicationId: string, { password, tempPassword, assignedZones, categories, subcategories }: any, admin_id?: string) {
   const db = getDb();
   const app = await getApplicationById(applicationId);
   if (!app) throw new Error('Application not found');
@@ -67,6 +71,15 @@ export async function approveApplication(applicationId: string, { password, temp
   const employeeId = await generateUniqueEmployeeId();
   const finalPassword = tempPassword || password || 'openedtrade@123';
   const passwordHash = await hashPassword(finalPassword);
+
+  const resolvedCategories = normalizeCategories(
+    categories?.length ? categories : (app.categories ?? (app as any).draft?.categories),
+    ['general']
+  );
+  const resolvedSubcategories = normalizeSubcategories(
+    subcategories !== undefined ? subcategories : (app.subcategories ?? (app as any).draft?.subcategories),
+    []
+  );
 
   const executor: ServiceExecutor = {
     employeeId,
@@ -81,7 +94,8 @@ export async function approveApplication(applicationId: string, { password, temp
     status: 'active',
     mustChangePassword: true,
     isTemporaryPassword: true,
-    serviceCategories: assignedCategories,
+    categories: resolvedCategories,
+    subcategories: resolvedSubcategories,
     assignedZones,
     rating: 5,
     completedServices: 0,
@@ -125,11 +139,15 @@ export async function rejectApplication(applicationId: string, { reason, resubmi
   return { success: true };
 }
 
-export async function listExecutors({ region, status, q, page = 1, limit = 20 }: any) {
+export async function listExecutors({ region, status, categories, subcategories, q, page = 1, limit = 20 }: any) {
   const db = getDb();
   const filter: any = {};
   if (region) filter.assignedZones = region;
   if (status) filter.status = status;
+  const parsedCategories = parseTaxonomyQueryParam(categories);
+  if (parsedCategories.length > 0) filter.categories = { $in: parsedCategories };
+  const parsedSubcategories = parseTaxonomyQueryParam(subcategories);
+  if (parsedSubcategories.length > 0) filter.subcategories = { $in: parsedSubcategories };
   if (q) filter.$text = { $search: q };
   const skip = (page - 1) * limit;
   const total = await db.collection(COLLECTION_EXECUTORS).countDocuments(filter);

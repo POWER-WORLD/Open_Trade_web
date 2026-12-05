@@ -1,3 +1,5 @@
+import { normalizeTaxonomyValues } from '@/lib/taxonomy';
+
 export const GROUP_KEYS = {
   A: 'A', // Individual / Solo
   B: 'B', // Registered Business
@@ -11,7 +13,7 @@ export const GROUP_KEYS = {
   16 Seller Types Mapping
 */
 
-export const CATEGORY_TO_GROUP = {
+export const CATEGORIES_TO_GROUP = {
   // GROUP A
   individual_retail: GROUP_KEYS.A,
   freelancer: GROUP_KEYS.A,
@@ -118,7 +120,7 @@ export const GROUP_REQUIRED_FIELDS = {
     'registeredOfficeAddress',
     'teamSize',
     'yearsInOperation',
-    'primaryServiceCategory',
+    'primaryServiceCategories',
     'authorizedSignatoryName'
   ]
 };
@@ -163,24 +165,15 @@ export const GROUP_DOCUMENTS = {
   Utility Functions
 */
 
-export const normalizeCategory = (category) => {
-  if (!category) return '';
-  return category;
-};
-
 export const getCategoriesFromSeller = (sellerProfile) => {
   if (!sellerProfile) return [];
 
-  if (Array.isArray(sellerProfile.seller_space_categories) && sellerProfile.seller_space_categories.length > 0) {
-    return sellerProfile.seller_space_categories.map(normalizeCategory);
-  }
-
-  return [];
+  return normalizeTaxonomyValues(sellerProfile.categories);
 };
 
 export const getActiveGroupsFromCategories = (categories = []) => {
-  const groups = categories
-    .map((category) => CATEGORY_TO_GROUP[category])
+  const groups = normalizeTaxonomyValues(categories)
+    .map((entry) => CATEGORIES_TO_GROUP[entry])
     .filter(Boolean);
 
   return Array.from(new Set(groups));

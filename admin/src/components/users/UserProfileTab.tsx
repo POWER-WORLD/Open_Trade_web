@@ -36,7 +36,7 @@ function getUserPermissionMatrix(
       allowed: isActive
         ? [
             { title: 'Seller Portal Login', desc: 'Can authenticate to Seller1 dashboard and manage business operations.' },
-            { title: 'Catalog & Storefront Visibility', desc: 'Shop and all published products/services appear in buyer search and category feeds.' },
+            { title: 'Catalog & Storefront Visibility', desc: 'Shop and all published products/services appear in buyer search and marketplace feeds.' },
             { title: 'Inventory & Listings Management', desc: 'Can create, update, price, and publish new products and service packages.' },
             { title: 'Receive & Fulfill Customer Orders', desc: 'Can receive new customer orders, dispatch parcels, and process merchant payouts.' },
           ]

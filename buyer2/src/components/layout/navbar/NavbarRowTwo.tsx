@@ -336,7 +336,7 @@ const NavbarSearch = memo(function NavbarSearch() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [category, setCategory] = useState("all");
+  const [searchScope, setSearchScope] = useState("all");
   const [isSearching, setIsSearching] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
 
@@ -393,11 +393,11 @@ const NavbarSearch = memo(function NavbarSearch() {
 
     setIsSearching(true);
     let target = `/products?q=${encodeURIComponent(query)}`;
-    if (category === "shops") {
+    if (searchScope === "shops") {
       target = `/shops?q=${encodeURIComponent(query)}`;
-    } else if (category === "services") {
+    } else if (searchScope === "services") {
       target = `/services?q=${encodeURIComponent(query)}`;
-    } else if (category === "providers") {
+    } else if (searchScope === "providers") {
       target = `/providers?q=${encodeURIComponent(query)}`;
     }
 
@@ -408,7 +408,7 @@ const NavbarSearch = memo(function NavbarSearch() {
     searchTimeoutRef.current = setTimeout(() => {
       setIsSearching(false);
     }, 1200);
-  }, [category, router, searchTerm]);
+  }, [searchScope, router, searchTerm]);
 
   return (
     <form
@@ -424,12 +424,12 @@ const NavbarSearch = memo(function NavbarSearch() {
             : "border-slate-300 hover:border-slate-400"
         }`}
       >
-        {/* Category selector */}
+        {/* Scope selector */}
         <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          value={searchScope}
+          onChange={(e) => setSearchScope(e.target.value)}
           className="hidden min-w-[125px] cursor-pointer border-r border-slate-200 bg-slate-50/90 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50/50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 focus:bg-amber-50/30 sm:block transition-colors"
-          aria-label="Search category filter"
+          aria-label="Search scope filter"
         >
           <option value="all">All Categories</option>
           <option value="products">Products</option>

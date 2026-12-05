@@ -9,13 +9,87 @@ export type CatalogQueryParams = {
   page?: number | undefined;
   limit?: number | undefined;
   q?: string | undefined;
-  category?: string | undefined;
-  subCategory?: string | undefined;
+  categories?: string[] | undefined;
+  subcategories?: string[] | undefined;
   shop?: string | undefined;
   provider?: string | undefined;
   sort?: string | undefined;
   compact?: boolean | undefined;
 };
+
+/**
+ * Normalizes single strings, comma-separated strings, JSON array strings, or arrays
+ * into a deduplicated, trimmed, non-null string array.
+ */
+export function normalizeTaxonomyValues(
+  value: unknown,
+  fallback: string[] = [],
+): string[] {
+  const collected: string[] = [];
+
+  const pushTokens = (input: unknown): void => {
+    if (input === null || input === undefined) {
+      return;
+    }
+
+    if (Array.isArray(input)) {
+      for (const entry of input) {
+        pushTokens(entry);
+      }
+      return;
+    }
+
+    if (typeof input === 'string') {
+      const trimmed = input.trim();
+      if (!trimmed) {
+        return;
+      }
+
+      if (trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            pushTokens(parsed);
+            return;
+          }
+        } catch {
+          // Fall through to comma splitting
+        }
+      }
+
+      for (const part of trimmed.split(',')) {
+        const cleanPart = part.trim();
+        if (cleanPart) {
+          collected.push(cleanPart);
+        }
+      }
+      return;
+    }
+
+    const asText = String(input).trim();
+    if (asText && asText !== '[object Object]') {
+      collected.push(asText);
+    }
+  };
+
+  pushTokens(value);
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const item of collected) {
+    const key = item.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(item);
+    }
+  }
+
+  return unique.length > 0 ? unique : [...fallback];
+}
+
+export function parseTaxonomyQueryParam(value: unknown): string[] {
+  return normalizeTaxonomyValues(value, []);
+}
 
 export type PaginatedResult<T> = {
   items: T[];
@@ -119,8 +193,8 @@ export function filterAndPaginateItems<T>(
   params: CatalogQueryParams,
   accessors: {
     searchFields: (item: T) => Array<unknown>;
-    category?: (item: T) => Array<string>;
-    subCategory?: (item: T) => Array<string>;
+    categories?: (item: T) => Array<string>;
+    subcategories?: (item: T) => Array<string>;
     shopId?: (item: T) => string;
     providerId?: (item: T) => string;
     price?: (item: T) => number;
@@ -136,21 +210,27 @@ export function filterAndPaginateItems<T>(
     result = result.filter((item) => matchesSearch(accessors.searchFields(item), query));
   }
 
-  if (params.category && accessors.category) {
-    const cat = normalizeText(params.category);
-    if (cat && cat !== 'all') {
-      result = result.filter((item) =>
-        accessors.category!(item).some((c) => normalizeText(c) === cat),
-      );
+  if (params.categories && params.categories.length > 0 && accessors.categories) {
+    const requestedCategories = params.categories
+      .map((entry) => normalizeText(entry))
+      .filter((entry) => entry && entry !== 'all');
+    if (requestedCategories.length > 0) {
+      result = result.filter((item) => {
+        const itemCategories = accessors.categories!(item).map(normalizeText);
+        return requestedCategories.some((requested) => itemCategories.includes(requested));
+      });
     }
   }
 
-  if (params.subCategory && accessors.subCategory) {
-    const subCat = normalizeText(params.subCategory);
-    if (subCat && subCat !== 'all') {
-      result = result.filter((item) =>
-        accessors.subCategory!(item).some((c) => normalizeText(c) === subCat),
-      );
+  if (params.subcategories && params.subcategories.length > 0 && accessors.subcategories) {
+    const requestedSubcategories = params.subcategories
+      .map((entry) => normalizeText(entry))
+      .filter((entry) => entry && entry !== 'all');
+    if (requestedSubcategories.length > 0) {
+      result = result.filter((item) => {
+        const itemSubcategories = accessors.subcategories!(item).map(normalizeText);
+        return requestedSubcategories.some((requested) => itemSubcategories.includes(requested));
+      });
     }
   }
 
@@ -246,8 +326,8 @@ export function toCompactShop(shop: ShopData): Partial<ShopData> {
     rating: shop.rating,
     reviewsCount: shop.reviewsCount,
     followersCount: shop.followersCount,
-    seller_space_categories: shop.seller_space_categories,
-    seller_space_subcategories: shop.seller_space_subcategories,
+    categories: normalizeTaxonomyValues(shop.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(shop.subcategories, []),
     tags: shop.tags,
     stats: {
       productsCount: shop.stats.productsCount,
@@ -277,10 +357,8 @@ export function toCompactProduct(product: ProductData): Partial<ProductData> {
     product_slug: product.product_slug ?? product.slug,
     slug: product.slug,
     brand: product.brand,
-    category: product.category,
-    subCategory: product.subCategory,
-    product_category_id: product.product_category_id ?? product.category,
-    product_subcategory_id: product.product_subcategory_id ?? product.subCategory,
+    categories: normalizeTaxonomyValues(product.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(product.subcategories, []),
     product_price: product.product_price ?? product.pricing.price,
     product_discount_price: product.product_discount_price ?? product.pricing.discountPrice,
     product_stock_quantity: product.product_stock_quantity ?? product.stock.quantity,
@@ -317,10 +395,8 @@ export function toCompactService(service: ServiceData): Partial<ServiceData> {
     service_description: service.service_description ?? service.description,
     description: service.description,
     service_price: service.service_price ?? service.pricing.basePrice,
-    service_category_id: service.service_category_id ?? service.category,
-    service_subcategory_id: service.service_subcategory_id ?? service.subCategory,
-    category: service.category,
-    subCategory: service.subCategory,
+    categories: normalizeTaxonomyValues(service.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(service.subcategories, []),
     service_status: service.service_status ?? service.status,
     status: service.status,
     service_images: service.service_images?.slice(0, 1) ?? [],
@@ -372,8 +448,8 @@ export function toCompactProvider(provider: ServiceProviderData): Partial<Servic
       logoImage: provider.media.logoImage,
       gallery: [],
     },
-    seller_space_categories: provider.seller_space_categories,
-    seller_space_subcategories: provider.seller_space_subcategories,
+    categories: normalizeTaxonomyValues(provider.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(provider.subcategories, []),
     tags: provider.tags,
     stats: provider.stats,
     serviceAreas: provider.serviceAreas,

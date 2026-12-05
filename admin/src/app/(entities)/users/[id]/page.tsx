@@ -24,6 +24,7 @@ import {
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { DetailSkeleton } from '@/components/ui/LoadingSkeleton';
 import { adminFetchJson } from '@/lib/adminClient';
+import { formatTaxonomySlug, normalizeTaxonomyValues } from '@/utils/taxonomy';
 import { UserProfileTab } from '@/components/users/UserProfileTab';
 import { UserStorefrontTab } from '@/components/users/UserStorefrontTab';
 import { UserOrdersTab } from '@/components/users/UserOrdersTab';
@@ -61,10 +62,10 @@ const INITIAL_FORM_DATA: UserFormData = {
   shopName: '',
   shopType: 'goods',
   shopStatus: 'active',
-  seller_space_categories: [],
-  seller_space_subcategories: [],
-  newCategoryInput: '',
-  newSubcategoryInput: '',
+  categories: [],
+  subcategories: [],
+  pendingCategoriesInput: '',
+  pendingSubcategoriesInput: '',
 };
 
 function mapUserToFormData(user: UserRecord): UserFormData {
@@ -91,10 +92,10 @@ function mapUserToFormData(user: UserRecord): UserFormData {
     shopName: user.shop_name || user.shopName || '',
     shopType: user.shop_type || user.shopType || 'goods',
     shopStatus: user.shop_status || 'active',
-    seller_space_categories: Array.isArray(user.seller_space_categories) ? user.seller_space_categories : [],
-    seller_space_subcategories: Array.isArray(user.seller_space_subcategories) ? user.seller_space_subcategories : [],
-    newCategoryInput: '',
-    newSubcategoryInput: '',
+    categories: normalizeTaxonomyValues(user.categories),
+    subcategories: normalizeTaxonomyValues(user.subcategories),
+    pendingCategoriesInput: '',
+    pendingSubcategoriesInput: '',
   };
 }
 
@@ -215,35 +216,40 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
     setSuccessMessage('');
   }, []);
 
-  const handleAddCategory = () => {
-    const trimmed = formData.newCategoryInput.trim().toLowerCase().replace(/\s+/g, '_');
-    if (trimmed && !formData.seller_space_categories.includes(trimmed)) {
-      updateField('seller_space_categories', [...formData.seller_space_categories, trimmed]);
-      updateField('newCategoryInput', '');
-    }
-  };
+  const appendTaxonomyEntries = useCallback(
+    (
+      targetField: 'categories' | 'subcategories',
+      inputField: 'pendingCategoriesInput' | 'pendingSubcategoriesInput',
+    ) => {
+      const incoming = normalizeTaxonomyValues(formData[inputField])
+        .map(formatTaxonomySlug)
+        .filter(Boolean);
+      if (incoming.length === 0) return;
 
-  const handleRemoveCategory = (catToRemove: string) => {
-    updateField(
-      'seller_space_categories',
-      formData.seller_space_categories.filter((c) => c !== catToRemove)
-    );
-  };
+      const merged = normalizeTaxonomyValues([...formData[targetField], ...incoming]);
+      updateField(targetField, merged);
+      updateField(inputField, '');
+    },
+    [formData, updateField]
+  );
 
-  const handleAddSubcategory = () => {
-    const trimmed = formData.newSubcategoryInput.trim().toLowerCase().replace(/\s+/g, '_');
-    if (trimmed && !formData.seller_space_subcategories.includes(trimmed)) {
-      updateField('seller_space_subcategories', [...formData.seller_space_subcategories, trimmed]);
-      updateField('newSubcategoryInput', '');
-    }
-  };
+  const removeTaxonomyEntry = useCallback(
+    (targetField: 'categories' | 'subcategories', valueToRemove: string) => {
+      updateField(
+        targetField,
+        formData[targetField].filter((entry) => entry !== valueToRemove)
+      );
+    },
+    [formData, updateField]
+  );
 
-  const handleRemoveSubcategory = (subcatToRemove: string) => {
-    updateField(
-      'seller_space_subcategories',
-      formData.seller_space_subcategories.filter((s) => s !== subcatToRemove)
-    );
-  };
+  const handleAddCategories = () => appendTaxonomyEntries('categories', 'pendingCategoriesInput');
+  const handleRemoveCategoriesValue = (valueToRemove: string) =>
+    removeTaxonomyEntry('categories', valueToRemove);
+
+  const handleAddSubcategories = () => appendTaxonomyEntries('subcategories', 'pendingSubcategoriesInput');
+  const handleRemoveSubcategoriesValue = (valueToRemove: string) =>
+    removeTaxonomyEntry('subcategories', valueToRemove);
 
   const handleSaveChanges = async () => {
     setIsSaving(true);
@@ -276,8 +282,8 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
         updatePayload.shop_name = formData.shopName;
         updatePayload.shop_type = formData.shopType;
         updatePayload.shop_status = formData.shopStatus;
-        updatePayload.seller_space_categories = formData.seller_space_categories;
-        updatePayload.seller_space_subcategories = formData.seller_space_subcategories;
+        updatePayload.categories = normalizeTaxonomyValues(formData.categories, ['general']);
+        updatePayload.subcategories = normalizeTaxonomyValues(formData.subcategories);
       }
 
       await adminFetchJson(`/api/admin/users/${encodeURIComponent(id)}?type=${userRole}`, {
@@ -658,10 +664,10 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
         <UserStorefrontTab
           formData={formData}
           onUpdateField={updateField}
-          onAddCategory={handleAddCategory}
-          onRemoveCategory={handleRemoveCategory}
-          onAddSubcategory={handleAddSubcategory}
-          onRemoveSubcategory={handleRemoveSubcategory}
+          onAddCategories={handleAddCategories}
+          onRemoveCategoriesValue={handleRemoveCategoriesValue}
+          onAddSubcategories={handleAddSubcategories}
+          onRemoveSubcategoriesValue={handleRemoveSubcategoriesValue}
         />
       )}
 

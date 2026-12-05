@@ -8,6 +8,7 @@ import { AppError } from '../../utils/appError';
 import {
   buildCatalogLookupMaps,
   filterAndPaginateItems,
+  normalizeTaxonomyValues,
   toCompactProduct,
   toCompactProvider,
   toCompactService,
@@ -61,8 +62,8 @@ export type ShopData = {
   reviewsCount: number;
   followersCount: number;
   wishlistCount: number;
-  seller_space_categories: string[];
-  seller_space_subcategories: string[];
+  categories: string[];
+  subcategories: string[];
   tags: ShopTag[];
   seller: {
     avatar: string;
@@ -125,8 +126,8 @@ export type ProductData = {
   product_description?: string;
   product_price?: number;
   product_discount_price?: number;
-  product_category_id?: string;
-  product_subcategory_id?: string;
+  categories: string[];
+  subcategories: string[];
   product_brand_id?: string;
   product_status?: string;
   product_visibility?: string;
@@ -141,8 +142,6 @@ export type ProductData = {
   name: string;
   slug: string;
   brand: string;
-  category: string;
-  subCategory: string;
   description: string;
   media: {
     thumbnail: string;
@@ -186,8 +185,8 @@ export type ServiceData = {
   service_name?: string;
   service_description?: string;
   service_price?: number;
-  service_category_id?: string;
-  service_subcategory_id?: string;
+  categories: string[];
+  subcategories: string[];
   service_status?: string;
   service_visibility?: string;
   service_images?: string[];
@@ -199,8 +198,6 @@ export type ServiceData = {
   sellerUserId: string;
   name: string;
   slug: string;
-  category: string;
-  subCategory: string;
   description: string;
   media: {
     thumbnail: string;
@@ -270,8 +267,8 @@ export type ServiceProviderData = {
   reviewsCount: number;
   followersCount: number;
   bookingCount: number;
-  seller_space_categories: string[];
-  seller_space_subcategories: string[];
+  categories: string[];
+  subcategories: string[];
   tags: Array<{ name: string; color: string }>;
   provider: {
     avatar: string;
@@ -802,9 +799,9 @@ function mapStatus(rawStatus: unknown, defaultStatus = 'draft'): string {
   return defaultStatus;
 }
 
-function buildTagSet(seller_space_categories: string[]): Array<{ name: string; color: string }> {
-  return seller_space_categories.slice(0, 5).map((category, index) => ({
-    name: titleCase(category),
+function buildTagSet(categories: string[]): Array<{ name: string; color: string }> {
+  return categories.slice(0, 5).map((entry, index) => ({
+    name: titleCase(entry),
     color: TAG_COLORS[index % TAG_COLORS.length] ?? 'gray',
   }));
 }
@@ -834,8 +831,8 @@ function buildMarketplaceProduct(
   const productName = asString(productDoc.product_name || productDoc.productName || productDoc.name).trim();
   if (!productName) errors.push('Product Name is required.');
 
-  const category = asString(productDoc.product_category_id || productDoc.categoryId || productDoc.category, 'general');
-  const subCategory = asString(productDoc.product_subcategory_id || productDoc.subcategoryId || productDoc.subcategory, '');
+  const categories = normalizeTaxonomyValues(productDoc.categories, ['general']);
+  const subcategories = normalizeTaxonomyValues(productDoc.subcategories, []);
 
   const imageList = asImageArray(productDoc.product_images);
   const thumbnail = imageList[0] || shopDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
@@ -926,8 +923,8 @@ function buildMarketplaceProduct(
     product_description: resolvedDescription,
     product_price: roundPrice(basePrice),
     product_discount_price: roundPrice(discountPrice),
-    product_category_id: category,
-    product_subcategory_id: subCategory,
+    categories,
+    subcategories,
     product_brand_id: resolvedBrand,
     product_status: resolvedStatus,
     product_visibility: resolvedVisibility,
@@ -940,8 +937,6 @@ function buildMarketplaceProduct(
     name: productName || `Product ${id.slice(-6)}`,
     slug: resolvedSlug,
     brand: resolvedBrand,
-    category,
-    subCategory,
     description: resolvedDescription,
     media: {
       thumbnail,
@@ -969,7 +964,7 @@ function buildMarketplaceProduct(
       estimatedDays: asString(attributes.estimatedDays, '2-4 business days'),
     },
     warranty: asString(attributes.warranty, 'Standard seller warranty'),
-    tags: Array.from(new Set([category, subCategory, ...asStringArray(attributes.tags)]))
+    tags: Array.from(new Set([...categories, ...subcategories, ...asStringArray(attributes.tags)]))
       .filter((tag) => tag.length > 0)
       .slice(0, 8),
     status: resolvedStatus,
@@ -1001,8 +996,8 @@ function buildMarketplaceService(
   const serviceName = asString(serviceDoc.service_name || serviceDoc.serviceName || serviceDoc.name).trim();
   if (!serviceName) errors.push('Service Name is required.');
 
-  const category = asString(serviceDoc.service_category_id || serviceDoc.categoryId || serviceDoc.category, 'professional_service');
-  const subCategory = asString(serviceDoc.service_subcategory_id || serviceDoc.subcategoryId || serviceDoc.subcategory, category);
+  const categories = normalizeTaxonomyValues(serviceDoc.categories, ['general']);
+  const subcategories = normalizeTaxonomyValues(serviceDoc.subcategories, []);
   const imageList = asImageArray(serviceDoc.service_images);
   const thumbnail = imageList[0] || providerDoc?.provider_logo_url || providerDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
 
@@ -1085,8 +1080,8 @@ function buildMarketplaceService(
     service_name: serviceName || `Service ${id.slice(-6)}`,
     service_description: resolvedDescription,
     service_price: roundPrice(basePrice),
-    service_category_id: category,
-    service_subcategory_id: subCategory,
+    categories,
+    subcategories,
     service_status: resolvedStatus,
     service_visibility: resolvedVisibility,
     service_images: images,
@@ -1096,8 +1091,6 @@ function buildMarketplaceService(
     sellerUserId,
     name: serviceName || `Service ${id.slice(-6)}`,
     slug: resolvedSlug,
-    category,
-    subCategory,
     description: resolvedDescription,
     media: {
       thumbnail,
@@ -1121,7 +1114,7 @@ function buildMarketplaceService(
     reviewsCount,
     reviews_count: reviewsCount,
     bookingCount: asNumber(serviceDoc.bookingCount || serviceDoc.booking_count, 0),
-    tags: Array.from(new Set([category, subCategory, ...asStringArray(attributes.tags)]))
+    tags: Array.from(new Set([...categories, ...subcategories, ...asStringArray(attributes.tags)]))
       .filter((tag) => tag.length > 0)
       .slice(0, 8),
     status: resolvedStatus,
@@ -1151,8 +1144,8 @@ function buildMarketplaceShop(
   const rawShopType = shopDoc.shop_type || shopDoc.type;
   const shop_type = resolveShopType(rawShopType);
 
-  const seller_space_categories = asStringArray(shopDoc.seller_space_categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
-  const seller_space_subcategories = asStringArray(shopDoc.seller_space_subcategories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
+  const categories = normalizeTaxonomyValues(shopDoc.categories, ['general']).map((c) => c.toLowerCase());
+  const subcategories = normalizeTaxonomyValues(shopDoc.subcategories, []).map((c) => c.toLowerCase());
   const storeAddress = asRecord(shopDoc.store_address || shopDoc.address);
   const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
   const sellerUserId = asString(sellerUser?.user_id ?? shopDoc?.seller_id);
@@ -1187,8 +1180,8 @@ function buildMarketplaceShop(
     sellerUser?.seller_email_verified &&
     sellerUser?.seller_phone_verified
   ) || asBoolean(shopDoc.isVerified, false);
-  const shopTagline = seller_space_categories.length > 0
-    ? `${titleCase(seller_space_categories[0] ?? 'Marketplace')} specialist`
+  const shopTagline = categories.length > 0
+    ? `${titleCase(categories[0] ?? 'Marketplace')} store`
     : 'Trusted marketplace seller';
 
   const address_line_1 = pickFirstString(storeAddress, ['address_line_1', 'line1', 'street']);
@@ -1250,9 +1243,9 @@ function buildMarketplaceShop(
     products_count: productsCount,
     followersCount: 0,
     wishlistCount: 0,
-    seller_space_categories,
-    seller_space_subcategories,
-    tags: buildTagSet(seller_space_categories),
+    categories,
+    subcategories,
+    tags: buildTagSet(categories),
     seller: {
       avatar: ownerPersonalPhoto,
       profilePhotoUrl: ownerPersonalPhoto,
@@ -1329,9 +1322,9 @@ function buildMarketplaceProvider(
   const rawShopType = shopDoc.shop_type || shopDoc.type;
   const shop_type = resolveShopType(rawShopType);
 
-  const seller_space_categories = asStringArray(shopDoc.seller_space_categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
-  const seller_space_subcategories = asStringArray(shopDoc.seller_space_subcategories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
-  const providerCategories = seller_space_categories.length > 0 ? seller_space_categories : ['professional_service'];
+  const categories = normalizeTaxonomyValues(shopDoc.categories, ['general']).map((c) => c.toLowerCase());
+  const subcategories = normalizeTaxonomyValues(shopDoc.subcategories, []).map((c) => c.toLowerCase());
+  const providerCategories = categories;
   const storeAddress = asRecord(shopDoc.store_address || shopDoc.address);
   const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
   const sellerUserId = asString(sellerUser?.user_id ?? shopDoc?.seller_id);
@@ -1366,8 +1359,8 @@ function buildMarketplaceProvider(
     sellerUser?.seller_email_verified &&
     sellerUser?.seller_phone_verified
   ) || asBoolean(shopDoc.isVerified, false);
-  const shopTagline = seller_space_categories.length > 0
-    ? `${titleCase(seller_space_categories[0] ?? 'Marketplace')} specialist`
+  const shopTagline = providerCategories.length > 0
+    ? `${titleCase(providerCategories[0] ?? 'Marketplace')} services`
     : 'Trusted marketplace provider';
 
   const address_line_1 = pickFirstString(storeAddress, ['address_line_1', 'line1', 'street']);
@@ -1426,8 +1419,8 @@ function buildMarketplaceProvider(
     services_count: servicesCount,
     followersCount: 0,
     bookingCount: 0,
-    seller_space_categories: providerCategories,
-    seller_space_subcategories,
+    categories: providerCategories,
+    subcategories,
     tags: buildTagSet(providerCategories),
     provider: {
       avatar: ownerPersonalPhoto,
@@ -1838,9 +1831,9 @@ export const marketplaceService = {
   async queryShops(params: CatalogQueryParams): Promise<PaginatedResult<ShopData | Partial<ShopData>>> {
     const shops = await this.getShops();
     const paginated = filterAndPaginateItems(shops, params, {
-      searchFields: (s) => [s.shop_name, s.name, s.shop_city, s.seller_space_categories, s.tagline],
-      category: (s) => s.seller_space_categories ?? [],
-      subCategory: (s) => s.seller_space_subcategories ?? [],
+      searchFields: (s) => [s.shop_name, s.name, s.shop_city, s.categories, s.subcategories, s.tagline],
+      categories: (s) => normalizeTaxonomyValues(s.categories, ['general']),
+      subcategories: (s) => normalizeTaxonomyValues(s.subcategories, []),
       shopId: (s) => s.shop_id || s.id,
       rating: (s) => s.rating || 0,
       popular: (s) => s.stats?.ordersCompleted || s.reviewsCount || 0,
@@ -1927,9 +1920,9 @@ export const marketplaceService = {
   async queryProducts(params: CatalogQueryParams): Promise<PaginatedResult<ProductData | Partial<ProductData>>> {
     const products = await this.getProducts();
     const paginated = filterAndPaginateItems(products, params, {
-      searchFields: (p) => [p.product_name, p.name, p.brand, p.category, p.subCategory, p.tags],
-      category: (p) => [p.category, p.product_category_id || ''],
-      subCategory: (p) => [p.subCategory, p.product_subcategory_id || ''],
+      searchFields: (p) => [p.product_name, p.name, p.brand, p.categories, p.subcategories, p.tags],
+      categories: (p) => normalizeTaxonomyValues(p.categories, ['general']),
+      subcategories: (p) => normalizeTaxonomyValues(p.subcategories, []),
       shopId: (p) => p.shop_id || p.shopId || '',
       price: (p) =>
         p.product_discount_price && p.product_discount_price > 0
@@ -2059,9 +2052,9 @@ export const marketplaceService = {
   async queryServices(params: CatalogQueryParams): Promise<PaginatedResult<ServiceData | Partial<ServiceData>>> {
     const services = await this.getServices();
     const paginated = filterAndPaginateItems(services, params, {
-      searchFields: (s) => [s.service_name, s.name, s.category, s.subCategory, s.tags],
-      category: (s) => [s.category, s.service_category_id || ''],
-      subCategory: (s) => [s.subCategory, s.service_subcategory_id || ''],
+      searchFields: (s) => [s.service_name, s.name, s.categories, s.subcategories, s.tags],
+      categories: (s) => normalizeTaxonomyValues(s.categories, ['general']),
+      subcategories: (s) => normalizeTaxonomyValues(s.subcategories, []),
       providerId: (s) => s.provider_id || s.providerId || '',
       price: (s) => s.pricing?.basePrice ?? s.service_price ?? 0,
       rating: (s) => s.rating || 0,
@@ -2188,9 +2181,9 @@ export const marketplaceService = {
   async queryProviders(params: CatalogQueryParams): Promise<PaginatedResult<ServiceProviderData | Partial<ServiceProviderData>>> {
     const providers = await this.getProviders();
     const paginated = filterAndPaginateItems(providers, params, {
-      searchFields: (p) => [p.provider_name, p.name, p.seller_space_categories, p.tagline, p.serviceAreas],
-      category: (p) => p.seller_space_categories ?? [],
-      subCategory: (p) => p.seller_space_subcategories ?? [],
+      searchFields: (p) => [p.provider_name, p.name, p.categories, p.subcategories, p.tagline, p.serviceAreas],
+      categories: (p) => normalizeTaxonomyValues(p.categories, ['general']),
+      subcategories: (p) => normalizeTaxonomyValues(p.subcategories, []),
       providerId: (p) => p.provider_id || p.id,
       rating: (p) => p.rating || 0,
       popular: (p) => p.stats?.jobsCompleted || p.reviewsCount || 0,
@@ -2380,10 +2373,10 @@ export const marketplaceService = {
 
   // --- Categories Dynamic Aggregations ---
   async getCategories(): Promise<{
-    product_categories: Array<{ category: string; count: number }>;
-    service_categories: Array<{ category: string; count: number }>;
-    shop_categories: Array<{ category: string; count: number }>;
-    all_categories: Array<{ category: string; type: 'product' | 'service' | 'shop'; count: number }>;
+    product_categories: Array<{ categories: string[]; count: number }>;
+    service_categories: Array<{ categories: string[]; count: number }>;
+    shop_categories: Array<{ categories: string[]; count: number }>;
+    all_categories: Array<{ categories: string[]; type: 'product' | 'service' | 'shop'; count: number }>;
     total_categories: number;
     total_products: number;
     total_services: number;
@@ -2392,40 +2385,42 @@ export const marketplaceService = {
     return cacheService.getOrSet(CATEGORIES_CACHE_KEY, CACHE_TTL_MS, async () => {
       const catalog = await getOrFetchCatalog();
 
-      const productCategoryMap = new Map<string, number>();
+      const productCategoriesMap = new Map<string, number>();
       for (const p of catalog.products) {
-        const cat = p.category || 'general';
-        productCategoryMap.set(cat, (productCategoryMap.get(cat) || 0) + 1);
-      }
-
-      const serviceCategoryMap = new Map<string, number>();
-      for (const s of catalog.services) {
-        const cat = s.category || 'general';
-        serviceCategoryMap.set(cat, (serviceCategoryMap.get(cat) || 0) + 1);
-      }
-
-      const shopCategoryMap = new Map<string, number>();
-      for (const sh of catalog.shops) {
-        const cats = sh.seller_space_categories || [];
+        const cats = normalizeTaxonomyValues(p.categories, ['general']);
         for (const c of cats) {
-          if (c) {
-            shopCategoryMap.set(c, (shopCategoryMap.get(c) || 0) + 1);
-          }
+          productCategoriesMap.set(c, (productCategoriesMap.get(c) || 0) + 1);
         }
       }
 
-      const product_categories = Array.from(productCategoryMap.entries()).map(([category, count]) => ({
-        category,
+      const serviceCategoriesMap = new Map<string, number>();
+      for (const s of catalog.services) {
+        const cats = normalizeTaxonomyValues(s.categories, ['general']);
+        for (const c of cats) {
+          serviceCategoriesMap.set(c, (serviceCategoriesMap.get(c) || 0) + 1);
+        }
+      }
+
+      const shopCategoriesMap = new Map<string, number>();
+      for (const sh of catalog.shops) {
+        const cats = normalizeTaxonomyValues(sh.categories, ['general']);
+        for (const c of cats) {
+          shopCategoriesMap.set(c, (shopCategoriesMap.get(c) || 0) + 1);
+        }
+      }
+
+      const product_categories = Array.from(productCategoriesMap.entries()).map(([cat, count]) => ({
+        categories: [cat],
         count,
       }));
 
-      const service_categories = Array.from(serviceCategoryMap.entries()).map(([category, count]) => ({
-        category,
+      const service_categories = Array.from(serviceCategoriesMap.entries()).map(([cat, count]) => ({
+        categories: [cat],
         count,
       }));
 
-      const shop_categories = Array.from(shopCategoryMap.entries()).map(([category, count]) => ({
-        category,
+      const shop_categories = Array.from(shopCategoriesMap.entries()).map(([cat, count]) => ({
+        categories: [cat],
         count,
       }));
 

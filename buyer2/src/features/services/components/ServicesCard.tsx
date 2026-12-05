@@ -16,7 +16,6 @@ import { formatMoney } from "@/utils/formatters";
 
 type ServicesCardProps = {
   serviceTitle?: string;
-  serviceCategory?: string;
   description?: string;
   price?: string | number;
   priceUnit?: string;
@@ -52,8 +51,8 @@ type ServicesCardProps = {
   service_name?: string;
   service_description?: string;
   service_price?: number;
-  service_category_id?: string;
-  service_subcategory_id?: string;
+  categories?: string[];
+  subcategories?: string[];
   service_status?: string;
   service_images?: string[];
   item_id?: string;

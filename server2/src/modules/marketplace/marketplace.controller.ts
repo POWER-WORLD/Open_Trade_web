@@ -11,7 +11,7 @@ import {
 } from '../buyer/buyer.schema';
 import { requireBuyerId } from '../../middlewares/auth.middleware';
 import { marketplaceService } from './marketplace.service';
-import type { CatalogQueryParams } from './marketplace.helpers';
+import { parseTaxonomyQueryParam, type CatalogQueryParams } from './marketplace.helpers';
 import { logger } from '../../config/logger';
 
 function parseOptionalPositiveInt(value: unknown): number | undefined {
@@ -30,8 +30,8 @@ function extractCatalogQuery(req: Request): { params: CatalogQueryParams; isStru
   const page = parseOptionalPositiveInt(req.query.page);
   const limit = parseOptionalPositiveInt(req.query.limit);
   const q = parseOptionalString(req.query.q ?? req.query.search);
-  const category = parseOptionalString(req.query.category);
-  const subCategory = parseOptionalString(req.query.subCategory ?? req.query.subcategory);
+  const categories = parseTaxonomyQueryParam(req.query.categories);
+  const subcategories = parseTaxonomyQueryParam(req.query.subcategories);
   const shop = parseOptionalString(req.query.shop ?? req.query.shop_id);
   const provider = parseOptionalString(req.query.provider ?? req.query.provider_id);
   const sort = parseOptionalString(req.query.sort);
@@ -43,8 +43,8 @@ function extractCatalogQuery(req: Request): { params: CatalogQueryParams; isStru
       limit !== undefined ||
       compact ||
       q ||
-      category ||
-      subCategory ||
+      categories.length > 0 ||
+      subcategories.length > 0 ||
       shop ||
       provider ||
       sort,
@@ -55,8 +55,8 @@ function extractCatalogQuery(req: Request): { params: CatalogQueryParams; isStru
       page,
       limit,
       q,
-      category,
-      subCategory,
+      categories: categories.length > 0 ? categories : undefined,
+      subcategories: subcategories.length > 0 ? subcategories : undefined,
       shop,
       provider,
       sort,

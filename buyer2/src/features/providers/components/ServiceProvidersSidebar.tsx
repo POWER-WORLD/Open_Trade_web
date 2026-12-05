@@ -8,7 +8,7 @@ import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
 import { AppIcon } from "@/components/ui/AppIcon";
 
-type ServiceProviderCategoryGroup = {
+type ServiceProvidersCategoriesGroup = {
   group: string;
   categories: string[];
 };
@@ -22,22 +22,22 @@ type ProviderTypeOption = {
 type ServiceProvidersSidebarProps = {
   isOpen: boolean;
   onClose: () => void;
-  serviceGroups?: ServiceProviderCategoryGroup[];
+  serviceGroups?: ServiceProvidersCategoriesGroup[];
   providerTypes?: ProviderTypeOption[];
   availabilityOptions?: string[];
   experienceOptions?: string[];
   embedded?: boolean;
   spActiveType?: string;
   setSpActiveType?: (val: string) => void;
-  spActiveCategory?: string;
-  setSpActiveCategory?: (val: string) => void;
+  spActiveCategories?: string[];
+  setSpActiveCategories?: Dispatch<SetStateAction<string[]>>;
   spSearchQuery?: string;
   setSpSearchQuery?: (val: string) => void;
   minRating?: number;
   setMinRating?: Dispatch<SetStateAction<number>>;
 };
 
-const SERVICE_GROUPS: ServiceProviderCategoryGroup[] = [
+const SERVICE_GROUPS: ServiceProvidersCategoriesGroup[] = [
   { group: "Home & Local", categories: ["home_services", "personal_services", "automotive", "salon_spa", "print_shop"] },
   { group: "Professional", categories: ["virtual_assistance", "legal", "healthcare", "seo_specialist"] },
   { group: "Digital & Creative", categories: ["web_development", "graphic_design", "video_editing", "content_writing", "digital_marketing"] },
@@ -59,8 +59,8 @@ export function ServiceProvidersSidebar({
   embedded = false,
   spActiveType = "all",
   setSpActiveType,
-  spActiveCategory = "all",
-  setSpActiveCategory,
+  spActiveCategories = [],
+  setSpActiveCategories,
   spSearchQuery = "",
   setSpSearchQuery,
   minRating = 0,
@@ -69,17 +69,23 @@ export function ServiceProvidersSidebar({
   const hasActiveFilters = useMemo(
     () =>
       spActiveType !== "all" ||
-      spActiveCategory !== "all" ||
+      spActiveCategories.length > 0 ||
       Boolean(spSearchQuery) ||
       (minRating !== undefined && minRating > 0),
-    [spActiveType, spActiveCategory, spSearchQuery, minRating],
+    [spActiveType, spActiveCategories, spSearchQuery, minRating],
   );
 
   const clearAll = () => {
     setSpActiveType?.("all");
-    setSpActiveCategory?.("all");
+    setSpActiveCategories?.([]);
     setSpSearchQuery?.("");
     setMinRating?.(0);
+  };
+
+  const toggleCategoriesItem = (value: string) => {
+    setSpActiveCategories?.((prev) =>
+      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value],
+    );
   };
 
   const content = (
@@ -92,12 +98,12 @@ export function ServiceProvidersSidebar({
               <button onClick={() => setSpActiveType?.("all")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
-          {spActiveCategory !== "all" && (
-            <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
-              {spActiveCategory.replace(/_/g, " ")}
-              <button onClick={() => setSpActiveCategory?.("all")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
+          {spActiveCategories.map((selectedItem) => (
+            <span key={selectedItem} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
+              {selectedItem.replace(/_/g, " ")}
+              <button onClick={() => toggleCategoriesItem(selectedItem)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
-          )}
+          ))}
           {spSearchQuery && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               &quot;{spSearchQuery}&quot;
@@ -121,7 +127,7 @@ export function ServiceProvidersSidebar({
             aria-label="Search service providers"
             value={spSearchQuery}
             onChange={(e) => setSpSearchQuery?.(e.target.value)}
-            placeholder="Name, specialty, service..."
+            placeholder="Name, subcategories, service..."
             className="w-full rounded-xl border border-gray-200 py-1.5 pl-8 pr-8 text-xs transition-all focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
           />
           {spSearchQuery && (
@@ -148,18 +154,18 @@ export function ServiceProvidersSidebar({
         </div>
       </SidebarSection>
 
-      <SidebarSection title="Service Category" icon="fa-solid fa-th-large">
+      <SidebarSection title="Service Categories" icon="fa-solid fa-th-large">
         <div className="space-y-3">
           {serviceGroups.map((group) => (
             <div key={group.group}>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">{group.group}</p>
               <div className="flex flex-wrap gap-1">
                 {group.categories.map((cat) => {
-                  const isActive = spActiveCategory === cat;
+                  const isActive = spActiveCategories.includes(cat);
                   return (
                     <button
                       key={cat}
-                      onClick={() => setSpActiveCategory?.(isActive ? "all" : cat)}
+                      onClick={() => toggleCategoriesItem(cat)}
                       className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all border ${isActive ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold border-transparent shadow-xs" : "border-gray-200 text-gray-600 hover:border-amber-400 hover:text-amber-800 bg-white"}`}
                       type="button"
                     >

@@ -115,7 +115,7 @@ const CalendarHolidaysPage: React.FC = () => {
                   )}
                 </div>
                 <p className="text-sm text-slate-500 max-w-md">
-                  Enable this to block booking inquiries, hide your shop from category listings, and signal that you are currently away.
+                  Enable this to block booking inquiries, hide your shop from categories listings, and signal that you are currently away.
                 </p>
               </div>
 

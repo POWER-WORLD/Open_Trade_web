@@ -12,6 +12,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { resolveImageSource } from '@/utils/imageSource';
+import { normalizeTaxonomyValues, summarizeTaxonomyValues } from '@/utils/taxonomy';
 
 type CatalogScope = 'products' | 'services';
 
@@ -24,8 +25,8 @@ interface CatalogRecord {
   product_id?: string;
   product_name?: string;
   product_description?: string;
-  product_category_id?: string;
-  product_subcategory_id?: string;
+  categories?: string[];
+  subcategories?: string[];
   product_images?: unknown[];
   product_price?: number | string;
   product_stock_quantity?: number | string;
@@ -34,8 +35,6 @@ interface CatalogRecord {
   service_id?: string;
   service_name?: string;
   service_description?: string;
-  service_category_id?: string;
-  service_subcategory_id?: string;
   service_images?: unknown[];
   service_price?: number | string;
   service_duration_minutes?: number | string;
@@ -130,14 +129,6 @@ function getProductSeller(item: CatalogRecord) {
   return toText(item.seller_id, 'Unknown seller');
 }
 
-function getProductCategory(item: CatalogRecord) {
-  return toText(item.product_category_id, 'General');
-}
-
-function getProductSubCategory(item: CatalogRecord) {
-  return toText(item.product_subcategory_id, 'General');
-}
-
 function getProductImage(item: CatalogRecord) {
   return resolveImageSource(item.product_images?.[0]);
 }
@@ -163,14 +154,6 @@ function getServiceName(item: CatalogRecord) {
 
 function getServiceProvider(item: CatalogRecord) {
   return toText(item.provider_id || item.seller_id, 'Unknown provider');
-}
-
-function getServiceCategory(item: CatalogRecord) {
-  return toText(item.service_category_id, 'General');
-}
-
-function getServiceSubCategory(item: CatalogRecord) {
-  return toText(item.service_subcategory_id, 'General');
 }
 
 function getServiceImage(item: CatalogRecord) {
@@ -219,12 +202,12 @@ function getCatalogOwner(item: CatalogRecord, scope: CatalogScope) {
   return scope === 'products' ? getProductSeller(item) : getServiceProvider(item);
 }
 
-function getCatalogCategory(item: CatalogRecord, scope: CatalogScope) {
-  return scope === 'products' ? getProductCategory(item) : getServiceCategory(item);
+function getCatalogCategories(item: CatalogRecord) {
+  return normalizeTaxonomyValues(item.categories, ['general']);
 }
 
-function getCatalogSubCategory(item: CatalogRecord, scope: CatalogScope) {
-  return scope === 'products' ? getProductSubCategory(item) : getServiceSubCategory(item);
+function getCatalogSubcategories(item: CatalogRecord) {
+  return normalizeTaxonomyValues(item.subcategories);
 }
 
 function getCatalogDescription(item: CatalogRecord) {
@@ -316,8 +299,8 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
       const searchableText = [
         getCatalogTitle(item, scope),
         getCatalogOwner(item, scope),
-        getCatalogCategory(item, scope),
-        getCatalogSubCategory(item, scope),
+        ...getCatalogCategories(item),
+        ...getCatalogSubcategories(item),
         getCatalogDescription(item),
         getCatalogTags(item).join(' '),
         getCatalogCreatedAt(item),
@@ -433,7 +416,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                   <>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Product</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Seller</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Category</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Categories</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Pricing</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Stock / Sold</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Status</th>
@@ -444,7 +427,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                   <>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Service</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Provider</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Category</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Categories</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Pricing</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Availability</th>
                     <th className="px-4 sm:px-6 py-3 sm:py-3.5">Status</th>
@@ -483,8 +466,8 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                   const title = getCatalogTitle(item, scope);
                   const owner = getCatalogOwner(item, scope);
                   const imageSource = getCatalogThumbnailUrl(item, scope);
-                  const category = getCatalogCategory(item, scope);
-                  const subCategory = getCatalogSubCategory(item, scope);
+                  const categories = getCatalogCategories(item);
+                  const subcategories = getCatalogSubcategories(item);
                   const createdAt = getCatalogCreatedAt(item);
                   const description = getCatalogDescription(item);
                   const tags = getCatalogTags(item);
@@ -529,8 +512,8 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
-                            <div className="truncate max-w-[150px] font-medium">{category}</div>
-                            <div className="mt-0.5 text-[11px] text-zinc-400 truncate max-w-[150px]">{subCategory}</div>
+                            <div className="truncate max-w-[150px] font-medium">{summarizeTaxonomyValues(categories, 'General')}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400 truncate max-w-[150px]">{summarizeTaxonomyValues(subcategories, 'None')}</div>
                             {tags.length > 0 ? <div className="mt-1 text-[10px] text-zinc-400 truncate max-w-[150px]">{tags.slice(0, 3).join(', ')}</div> : null}
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
@@ -603,8 +586,8 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
-                            <div className="truncate max-w-[150px] font-medium">{category}</div>
-                            <div className="mt-0.5 text-[11px] text-zinc-400 truncate max-w-[150px]">{subCategory}</div>
+                            <div className="truncate max-w-[150px] font-medium">{summarizeTaxonomyValues(categories, 'General')}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400 truncate max-w-[150px]">{summarizeTaxonomyValues(subcategories, 'None')}</div>
                             {tags.length > 0 ? <div className="mt-1 text-[10px] text-zinc-400 truncate max-w-[150px]">{tags.slice(0, 3).join(', ')}</div> : null}
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">

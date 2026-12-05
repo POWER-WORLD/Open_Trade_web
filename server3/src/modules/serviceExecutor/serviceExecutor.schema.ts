@@ -12,6 +12,8 @@ export const bookingParamsSchema = z.object({
 
 export const executorListSchema = z.object({
   status: z.string().trim().optional(),
+  categories: z.union([z.string(), z.array(z.string())]).optional(),
+  subcategories: z.union([z.string(), z.array(z.string())]).optional(),
   search: z.string().trim().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

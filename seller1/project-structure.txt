@@ -34,8 +34,9 @@
 │   │   ├── dashboard/
 │   │   │   └── VerificationBanner.tsx (0.2 KB)
 │   │   ├── forms/
-│   │   │   ├── DynamicCategoryForm.tsx (20.1 KB)
-│   │   │   ├── DynamicServiceCategoryForm.tsx (20.3 KB)
+│   │   │   ├── DynamicCategoriesForm.tsx
+│   │   │   ├── DynamicEntityCategoriesForm.tsx
+│   │   │   ├── DynamicServiceCategoriesForm.tsx
 │   │   │   ├── SellerLoginForm.tsx (11.3 KB)
 │   │   │   ├── SellerRegistrationForm.backup.tsx (0.2 KB)
 │   │   │   └── SellerRegistrationForm.tsx (16.9 KB)
@@ -97,16 +98,16 @@
 │   │   │   │   └── subscriptionTierPermissions.ts (0.9 KB)
 │   │   │   ├── productsmanagement/
 │   │   │   │   ├── productentryfields.ts (30.9 KB)
-│   │   │   │   └── subcategoryFields.ts (9.4 KB)
+│   │   │   │   └── subcategoriesFields.ts (9.4 KB)
 │   │   │   ├── servicesmanagement/
 │   │   │   │   ├── servicesentryfields.ts (22.1 KB)
-│   │   │   │   └── subcategoryFields.ts (10.6 KB)
+│   │   │   │   └── subcategoriesFields.ts (10.6 KB)
 │   │   │   ├── coreModules.ts (3.4 KB)
 │   │   │   ├── goodsModules.ts (3.6 KB)
 │   │   │   ├── hybridModules.ts (0.3 KB)
 │   │   │   ├── productentryfields.ts (18.3 KB)
 │   │   │   ├── serviceModules.ts (3.8 KB)
-│   │   │   └── subcategoryFields.ts (8.7 KB)
+│   │   │   └── subcategoriesFields.ts (8.7 KB)
 │   │   ├── businessDetailsConfig.ts (4.5 KB)
 │   │   └── sidebarConfig.ts (2.6 KB)
 │   ├── contexts/

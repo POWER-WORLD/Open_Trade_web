@@ -15,6 +15,7 @@ import type { ShopData } from "@/types/shop";
 import { getShopProductDetailHref } from "@/utils/detailRoutes";
 import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
 import { formatMoney } from "@/utils/formatters";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 type IndividualShopShellProps = {
   shop: ShopData;
@@ -23,10 +24,9 @@ type IndividualShopShellProps = {
 };
 
 const getSearchText = (product: ProductData) =>
-  `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`;
+  `${product.product_name || product.name || ""} ${product.brand || ""} ${normalizeTaxonomyValues(product.categories).join(" ")} ${normalizeTaxonomyValues(product.subcategories).join(" ")} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`;
 
-const getCategory = (product: ProductData) =>
-  (product.category || product.product_category_id || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const getCategories = (product: ProductData) => normalizeTaxonomyValues(product.categories);
 
 const getRating = (product: ProductData) => product.rating ?? 0;
 
@@ -66,7 +66,9 @@ export const IndividualShopShell = memo(function IndividualShopShell({
   }, [productsData, shop]);
 
   const shopProductCategories = useMemo(() => {
-    const rawCategories = Array.from(new Set(shopScopedProducts.map((p) => p.category).filter((cat): cat is string => Boolean(cat))));
+    const rawCategories = Array.from(
+      new Set(shopScopedProducts.flatMap((p) => normalizeTaxonomyValues(p.categories))),
+    );
     return rawCategories.map((cat) => ({
       value: cat.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""),
       label: cat.replace(/[_\s]+/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
@@ -135,11 +137,11 @@ export const IndividualShopShell = memo(function IndividualShopShell({
           activeType="products"
           dataList={shopScopedProducts}
           cardsClassName={PRODUCT_CARD_GRID_CLASS}
-          supportsCategoryFilter
-          categoryOptions={shopProductCategories}
+          supportsCategoriesFilter
+          categoriesOptions={shopProductCategories}
           supportsPriceFilter
           supportsAvailabilityFilter
-          showCategoryFilter={shopProductCategories.length > 0}
+          showCategoriesFilter={shopProductCategories.length > 0}
           showRatingFilter
           showAvailabilityFilter
           titleOverride={`Products by ${shop.shop_name}`}
@@ -149,7 +151,7 @@ export const IndividualShopShell = memo(function IndividualShopShell({
           sidebarToggleLabel="Shop Overview"
           onToggleSidebar={handleOpenMobileSidebar}
           getSearchText={getSearchText}
-          getCategory={getCategory}
+          getCategories={getCategories}
           getRating={getRating}
           getPrice={getPrice}
           getAvailability={getAvailability}

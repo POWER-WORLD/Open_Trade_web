@@ -5,6 +5,8 @@ import { cacheService } from '../config/cache';
 import {
   buildCatalogLookupMaps,
   filterAndPaginateItems,
+  normalizeTaxonomyValues,
+  parseTaxonomyQueryParam,
   toCompactProduct,
   toCompactProvider,
   toCompactService,
@@ -68,20 +70,31 @@ void test('buildCatalogLookupMaps - indexes shops, inventories, policies, and ac
   assert.equal(maps.shopById.get('PRV-2')?.seller_id, 'SEL-2');
 });
 
-void test('filterAndPaginateItems - filters by query/category/shop, sorts, and paginates accurately', () => {
+void test('normalizeTaxonomyValues - normalizes single, comma-separated, JSON array, and array values into non-null string[]', () => {
+  assert.deepEqual(normalizeTaxonomyValues('electronics', ['general']), ['electronics']);
+  assert.deepEqual(normalizeTaxonomyValues('electronics, laptops, Electronics'), ['electronics', 'laptops']);
+  assert.deepEqual(normalizeTaxonomyValues('["home", "garden", "home"]'), ['home', 'garden']);
+  assert.deepEqual(normalizeTaxonomyValues(['  tech ', '', 'repair']), ['tech', 'repair']);
+  assert.deepEqual(normalizeTaxonomyValues(null, ['general']), ['general']);
+  assert.deepEqual(normalizeTaxonomyValues(undefined, []), []);
+  assert.deepEqual(parseTaxonomyQueryParam(['electronics,mobile', 'laptops']), ['electronics', 'mobile', 'laptops']);
+});
+
+void test('filterAndPaginateItems - filters by query/categories/subcategories/shop, sorts, and paginates accurately', () => {
   const items = [
-    { id: '1', name: 'Alpha Laptop', category: 'electronics', shopId: 'S1', price: 1000, rating: 4.2, createdAt: '2026-01-01T00:00:00Z' },
-    { id: '2', name: 'Beta Mouse', category: 'electronics', shopId: 'S1', price: 50, rating: 4.8, createdAt: '2026-01-02T00:00:00Z' },
-    { id: '3', name: 'Gamma Desk', category: 'furniture', shopId: 'S2', price: 300, rating: 4.5, createdAt: '2026-01-03T00:00:00Z' },
-    { id: '4', name: 'Delta Keyboard', category: 'electronics', shopId: 'S1', price: 150, rating: 4.9, createdAt: '2026-01-04T00:00:00Z' },
+    { id: '1', name: 'Alpha Laptop', categories: ['electronics'], subcategories: ['laptops'], shopId: 'S1', price: 1000, rating: 4.2, createdAt: '2026-01-01T00:00:00Z' },
+    { id: '2', name: 'Beta Mouse', categories: ['electronics'], subcategories: ['peripherals'], shopId: 'S1', price: 50, rating: 4.8, createdAt: '2026-01-02T00:00:00Z' },
+    { id: '3', name: 'Gamma Desk', categories: ['furniture'], subcategories: ['office'], shopId: 'S2', price: 300, rating: 4.5, createdAt: '2026-01-03T00:00:00Z' },
+    { id: '4', name: 'Delta Keyboard', categories: ['electronics', 'gaming'], subcategories: ['peripherals'], shopId: 'S1', price: 150, rating: 4.9, createdAt: '2026-01-04T00:00:00Z' },
   ];
 
   const page1 = filterAndPaginateItems(
     items,
-    { category: 'electronics', sort: 'price_asc', page: 1, limit: 2 },
+    { categories: ['electronics'], sort: 'price_asc', page: 1, limit: 2 },
     {
-      searchFields: (i) => [i.name, i.category],
-      category: (i) => [i.category],
+      searchFields: (i) => [i.name, i.categories, i.subcategories],
+      categories: (i) => i.categories,
+      subcategories: (i) => i.subcategories,
       shopId: (i) => i.shopId,
       price: (i) => i.price,
       rating: (i) => i.rating,
@@ -98,10 +111,22 @@ void test('filterAndPaginateItems - filters by query/category/shop, sorts, and p
     ['2', '4'],
   );
 
+  const multiFilter = filterAndPaginateItems(
+    items,
+    { categories: ['furniture', 'gaming'], subcategories: ['peripherals'], page: 1, limit: 10 },
+    {
+      searchFields: (i) => [i.name],
+      categories: (i) => i.categories,
+      subcategories: (i) => i.subcategories,
+    },
+  );
+  assert.equal(multiFilter.total, 1);
+  assert.equal(multiFilter.items[0]?.id, '4');
+
   const searchResult = filterAndPaginateItems(
     items,
     { q: 'desk', page: 1, limit: 10 },
-    { searchFields: (i) => [i.name, i.category] },
+    { searchFields: (i) => [i.name, i.categories] },
   );
   assert.equal(searchResult.total, 1);
   assert.equal(searchResult.items[0]?.id, '3');
@@ -138,8 +163,8 @@ void test('compact DTO projections - strip heavy detail payloads while retaining
     reviewsCount: 10,
     followersCount: 0,
     wishlistCount: 0,
-    seller_space_categories: ['electronics'],
-    seller_space_subcategories: [],
+    categories: ['electronics'],
+    subcategories: [],
     tags: [{ name: 'Electronics', color: 'blue' }],
     seller: { avatar: '', name: 'Alice', role: 'goods_seller', experienceYears: 2, userId: 'U1' },
     stats: {
@@ -180,8 +205,8 @@ void test('compact DTO projections - strip heavy detail payloads while retaining
     slug: 'laptop',
     product_slug: 'laptop',
     brand: 'Brand',
-    category: 'electronics',
-    subCategory: 'laptops',
+    categories: ['electronics'],
+    subcategories: ['laptops'],
     description: 'Very long description',
     media: { thumbnail: 't.png', images: ['t.png', 't2.png', 't3.png'] },
     product_images: ['t.png', 't2.png', 't3.png'],
@@ -213,8 +238,8 @@ void test('compact DTO projections - strip heavy detail payloads while retaining
     name: 'Repair',
     service_name: 'Repair',
     slug: 'repair',
-    category: 'tech',
-    subCategory: 'repair',
+    categories: ['tech'],
+    subcategories: ['repair'],
     description: 'Repair desc',
     media: { thumbnail: 's1.png', images: ['s1.png', 's2.png'] },
     service_images: ['s1.png', 's2.png'],
@@ -252,8 +277,8 @@ void test('compact DTO projections - strip heavy detail payloads while retaining
     reviewsCount: 8,
     followersCount: 0,
     bookingCount: 20,
-    seller_space_categories: ['tech'],
-    seller_space_subcategories: [],
+    categories: ['tech'],
+    subcategories: [],
     tags: [],
     provider: { avatar: '', name: 'Bob', role: 'service_provider', experienceYears: 3, userId: 'U1' },
     stats: { servicesCount: 2, yearsOfExperience: 3, jobsCompleted: 20, responseRate: 99, avgResponseTimeHours: 1 },

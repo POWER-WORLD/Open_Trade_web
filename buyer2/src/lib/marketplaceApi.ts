@@ -12,6 +12,8 @@
  *   5. { success: true, data: [...] }                                  — data-as-array envelope
  */
 
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
+
 export function getMarketplaceApiBaseUrl(): string {
   const nextPublicUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   if (nextPublicUrl) {
@@ -58,7 +60,8 @@ export type MarketplaceQueryParams = {
   page?: number;
   limit?: number;
   q?: string;
-  category?: string;
+  categories?: string | string[];
+  subcategories?: string | string[];
   shop?: string;
   provider?: string;
   sort?: string;
@@ -99,8 +102,13 @@ export function buildMarketplaceQueryPath(
   if (params.q && params.q.trim()) {
     search.set("q", params.q.trim());
   }
-  if (params.category && params.category.trim()) {
-    search.set("category", params.category.trim());
+  const normalizedCategories = normalizeTaxonomyValues(params.categories);
+  if (normalizedCategories.length > 0) {
+    search.set("categories", normalizedCategories.join(","));
+  }
+  const normalizedSubcategories = normalizeTaxonomyValues(params.subcategories);
+  if (normalizedSubcategories.length > 0) {
+    search.set("subcategories", normalizedSubcategories.join(","));
   }
   if (params.shop && params.shop.trim()) {
     search.set("shop", params.shop.trim());

@@ -76,7 +76,7 @@ export default async function ProductRoutePage({ params }: ProductRoutePageProps
 
   const [relatedProductsPage, shop] = await Promise.all([
     getProductsPage({
-      category: product.category || undefined,
+      categories: product.categories,
       limit: 12,
       compact: true,
     }),

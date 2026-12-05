@@ -18,6 +18,7 @@ import {
   getCategoriesFromSeller,
   getRequiredFieldsFromGroups
 } from '@/config/businessDetailsConfig';
+import { normalizeTaxonomyValues } from '@/lib/taxonomy';
 
 interface BusinessDetailsData {
   [key: string]: any;
@@ -33,7 +34,7 @@ interface FieldMeta {
 
 /**
  * BusinessDetailsPage: Dynamic form-driven editor for seller business details
- * driven by seller's category group (A-F). Each group has different required fields.
+ * driven by seller's categories group (A-F). Each group has different required fields.
  */
 const BusinessDetailsPage: React.FC = () => {
   const { token } = useAuth();
@@ -52,12 +53,9 @@ const BusinessDetailsPage: React.FC = () => {
     // Try to get categories from profile first
     let categories = getCategoriesFromSeller(sellerProfile);
     
-    // If not found in profile, try businessSharedData.sellerCategory
+    // If not found in profile, try businessSharedData.categories
     if (!categories || categories.length === 0) {
-      const sharedCategories = businessSharedData?.sellerCategory;
-      if (sharedCategories) {
-        categories = Array.isArray(sharedCategories) ? sharedCategories : [sharedCategories];
-      }
+      categories = normalizeTaxonomyValues(businessSharedData?.categories);
     }
     
     return getActiveGroupsFromCategories(categories);
@@ -298,12 +296,10 @@ const BusinessDetailsPage: React.FC = () => {
                   <p className="text-sm font-medium text-slate-900">{businessSharedData?.country || '—'}</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
-                  <p className="mb-1 text-xs text-slate-500">Seller Category</p>
+                  <p className="mb-1 text-xs text-slate-500">Seller Categories</p>
                   <p className="text-sm font-medium text-slate-900">
-                    {businessSharedData?.sellerCategory
-                      ? Array.isArray(businessSharedData.sellerCategory)
-                        ? businessSharedData.sellerCategory.join(', ')
-                        : businessSharedData.sellerCategory
+                    {normalizeTaxonomyValues(businessSharedData?.categories).length > 0
+                      ? normalizeTaxonomyValues(businessSharedData?.categories).join(', ')
                       : 'Loading key...'}
                   </p>
                 </div>

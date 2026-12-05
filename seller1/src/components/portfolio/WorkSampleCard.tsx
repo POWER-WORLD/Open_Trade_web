@@ -1,6 +1,7 @@
 import React from 'react';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { WorkSample } from '@/types/portfolio';
+import { formatTaxonomyList } from '@/lib/taxonomy';
 import { ExternalLink, Edit2, Trash2, Sparkles, Calendar, User } from 'lucide-react';
 
 interface WorkSampleCardProps {
@@ -46,9 +47,9 @@ export const WorkSampleCard: React.FC<WorkSampleCardProps> = ({
           </span>
         )}
 
-        {/* Category Badge */}
+        {/* Categories Badge */}
         <span className="absolute right-3 top-3 rounded-lg bg-slate-900/70 backdrop-blur-md px-2.5 py-1 text-xs font-medium text-white">
-          {sample.category}
+          {formatTaxonomyList(sample.categories, 'General')}
         </span>
       </div>
 

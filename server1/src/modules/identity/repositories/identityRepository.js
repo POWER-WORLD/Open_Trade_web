@@ -1,9 +1,10 @@
 import { pgPool } from '../../../config/postgres.js';
 import { delByPrefix, delCached, withCache } from '../../../utils/cacheService.js';
+import { SellerShop } from '../../account/entities/SellerShopEntity.js';
 import {
-  SellerShop,
-  normalizeShopTaxonomyFields
-} from '../../account/entities/SellerShopEntity.js';
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../../shared/utils/taxonomyHelper.js';
 
 const AUTH_USER_COLUMNS =
   'user_id, seller_id, full_name, seller_full_name, email, seller_email, phone, seller_phone_number, password_hash, seller_password_hash, email_verified, phone_verified, profile_photo_url, seller_profile_image, date_of_birth, seller_account_status, seller_verification_status, created_at, updated_at';
@@ -150,8 +151,8 @@ export class IdentityRepository {
       seller_id,
       shop_name,
       shop_type,
-      seller_space_categories,
-      seller_space_subcategories,
+      categories,
+      subcategories,
       business_email,
       business_phone
     } = shopData;
@@ -163,10 +164,8 @@ export class IdentityRepository {
     const resolvedShopType = shop_type || 'goods';
     const resolvedBusinessEmail = business_email || null;
     const resolvedBusinessPhone = business_phone || null;
-    const taxonomy = normalizeShopTaxonomyFields({
-      seller_space_categories,
-      seller_space_subcategories
-    });
+    const normalizedCategories = normalizeRequiredCategories(categories);
+    const normalizedSubcategories = normalizeSubcategories(subcategories);
     const slugify = (text) =>
       String(text || '')
         .trim()
@@ -189,8 +188,8 @@ export class IdentityRepository {
           shop_visibility: 'public',
           business_email: resolvedBusinessEmail || null,
           business_phone: resolvedBusinessPhone || null,
-          seller_space_categories: taxonomy.seller_space_categories,
-          seller_space_subcategories: taxonomy.seller_space_subcategories
+          categories: normalizedCategories,
+          subcategories: normalizedSubcategories
         }
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }

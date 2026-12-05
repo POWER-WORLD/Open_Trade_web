@@ -6,6 +6,7 @@ import { validateBody } from '../../shared/middleware/validate.js';
 import { ProductService } from './product.service.js';
 import { ProductController } from './product.controller.js';
 import { isValidHttpUrl } from '../../shared/utils/imageValidation.js';
+import { normalizeTaxonomyValues } from '../../shared/utils/taxonomyHelper.js';
 
 const router = Router();
 
@@ -28,6 +29,11 @@ const validateProductImages = (images, ctx) => {
   });
 };
 
+const normalizeTaxonomyInput = (value) => {
+  if (value === undefined || value === null) return undefined;
+  return normalizeTaxonomyValues(value);
+};
+
 const createProductSchema = z
   .object({
     product_name: z.string().trim().min(1, 'product_name is required'),
@@ -35,8 +41,14 @@ const createProductSchema = z
     product_images: z.array(z.string().trim()).optional().default([]),
     product_price: z.coerce.number().min(0, 'product_price cannot be negative').optional().default(0),
     product_stock_quantity: z.coerce.number().int().min(0, 'product_stock_quantity cannot be negative').optional().default(0),
-    product_category_id: z.string().trim().optional().default('general'),
-    product_subcategory_id: z.string().trim().optional().default('general'),
+    categories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()).min(1, 'At least one entry in categories is required'))
+      .optional()
+      .default(['general']),
+    subcategories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()))
+      .optional()
+      .default([]),
     product_status: z.enum(['active', 'inactive']).optional().default('active'),
     product_visibility: z.enum(['public', 'private']).optional().default('public'),
     attributes: z.record(z.any()).optional().default({})
@@ -52,8 +64,12 @@ const updateProductSchema = z
     product_images: z.array(z.string().trim()).optional(),
     product_price: z.coerce.number().min(0).optional(),
     product_stock_quantity: z.coerce.number().int().min(0).optional(),
-    product_category_id: z.string().trim().optional(),
-    product_subcategory_id: z.string().trim().optional(),
+    categories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()).min(1, 'At least one entry in categories is required'))
+      .optional(),
+    subcategories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()))
+      .optional(),
     product_status: z.enum(['active', 'inactive']).optional(),
     product_visibility: z.enum(['public', 'private']).optional(),
     attributes: z.record(z.any()).optional()

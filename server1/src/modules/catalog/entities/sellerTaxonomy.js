@@ -372,8 +372,8 @@ export const SELLER_SUBCATEGORIES = [
   'other'
 ];
 
-export const SELLER_CATEGORY_SET = new Set(SELLER_CATEGORIES);
-export const SELLER_SUBCATEGORY_SET = new Set(SELLER_SUBCATEGORIES);
+export const SELLER_CATEGORIES_SET = new Set(SELLER_CATEGORIES);
+export const SELLER_SUBCATEGORIES_SET = new Set(SELLER_SUBCATEGORIES);
 
 export const isValidTaxonomyName = (name) => {
   if (typeof name !== 'string') return false;

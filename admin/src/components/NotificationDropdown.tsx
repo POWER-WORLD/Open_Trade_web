@@ -20,7 +20,7 @@ export interface AdminNotification {
   description: string;
   timestamp: string;
   read: boolean;
-  category: 'sellers' | 'orders' | 'system' | 'catalog';
+  topic: 'sellers' | 'orders' | 'system' | 'catalog';
   tone: 'amber' | 'emerald' | 'blue' | 'rose';
   href: string;
 }
@@ -32,7 +32,7 @@ const INITIAL_NOTIFICATIONS: AdminNotification[] = [
     description: 'New merchant storefront registration submitted for identity and business documentation review.',
     timestamp: '15m ago',
     read: false,
-    category: 'sellers',
+    topic: 'sellers',
     tone: 'amber',
     href: '/sellers',
   },
@@ -42,7 +42,7 @@ const INITIAL_NOTIFICATIONS: AdminNotification[] = [
     description: 'New product listings submitted by verified merchants requiring policy compliance check.',
     timestamp: '35m ago',
     read: false,
-    category: 'catalog',
+    topic: 'catalog',
     tone: 'blue',
     href: '/products',
   },
@@ -52,7 +52,7 @@ const INITIAL_NOTIFICATIONS: AdminNotification[] = [
     description: 'Batched payout reconciliation and marketplace commission processing completed successfully.',
     timestamp: '1h ago',
     read: true,
-    category: 'orders',
+    topic: 'orders',
     tone: 'emerald',
     href: '/orders',
   },
@@ -62,7 +62,7 @@ const INITIAL_NOTIFICATIONS: AdminNotification[] = [
     description: 'Automated policy check passed. All administrative roles verified and secure.',
     timestamp: '3h ago',
     read: true,
-    category: 'system',
+    topic: 'system',
     tone: 'blue',
     href: '/settings',
   },
@@ -101,8 +101,8 @@ export function NotificationDropdown() {
     return true;
   });
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
+  const getTopicIcon = (topic: string) => {
+    switch (topic) {
       case 'sellers':
         return <Store className="h-4 w-4" />;
       case 'orders':
@@ -212,7 +212,7 @@ export function NotificationDropdown() {
                         : 'border-zinc-200 bg-zinc-100 text-zinc-700'
                     }`}
                   >
-                    {getCategoryIcon(notif.category)}
+                    {getTopicIcon(notif.topic)}
                   </div>
 
                   <div className="flex-1 min-w-0">

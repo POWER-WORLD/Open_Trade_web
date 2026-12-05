@@ -3,13 +3,13 @@ import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
 import type { ShopData } from "@/types/shop";
 import {
-  filterProductsForNavbarCategory,
-  filterProvidersForNavbarCategory,
-  filterServicesForNavbarCategory,
-  filterShopsForNavbarCategory,
-} from "@/utils/navbarCategoryFilter";
+  filterProductsForNavbarCategories,
+  filterProvidersForNavbarCategories,
+  filterServicesForNavbarCategories,
+  filterShopsForNavbarCategories,
+} from "@/utils/navbarCategoriesFilter";
 
-export type NavbarCategory = {
+export type NavbarCategoriesItem = {
   name: string;
   icon: string;
   count?: string | null;
@@ -18,7 +18,7 @@ export type NavbarCategory = {
   iconBg?: string;
 };
 
-export const seller_space_categories: NavbarCategory[] = [
+export const shopCategories: NavbarCategoriesItem[] = [
   { name: "All", icon: "fa-list" },
   { name: "Clothing Stores", icon: "fa-shirt", bgFrom: "from-blue-50", bgTo: "to-blue-100", iconBg: "bg-blue-600" },
   { name: "Electronic Shops", icon: "fa-laptop", bgFrom: "from-amber-50", bgTo: "to-amber-100", iconBg: "bg-amber-600" },
@@ -37,7 +37,7 @@ export const seller_space_categories: NavbarCategory[] = [
   { name: "Convenience Stores", icon: "fa-store", bgFrom: "from-rose-50", bgTo: "to-rose-100", iconBg: "bg-rose-600" },
 ];
 
-export const productCategories: NavbarCategory[] = [
+export const productCategories: NavbarCategoriesItem[] = [
   { name: "All", icon: "fa-list" },
   { name: "Mobiles", icon: "fa-mobile", bgFrom: "from-blue-50", bgTo: "to-blue-100", iconBg: "bg-blue-600" },
   { name: "Laptops", icon: "fa-laptop", bgFrom: "from-amber-50", bgTo: "to-amber-100", iconBg: "bg-amber-600" },
@@ -57,7 +57,7 @@ export const productCategories: NavbarCategory[] = [
   { name: "Fire Extinguishers", icon: "fa-fire-extinguisher", bgFrom: "from-rose-100", bgTo: "to-rose-200", iconBg: "bg-rose-600" },
 ];
 
-export const serviceCategories: NavbarCategory[] = [
+export const serviceCategories: NavbarCategoriesItem[] = [
   { name: "All", icon: "fa-list" },
   { name: "Home Services", icon: "fa-house-chimney-crack", bgFrom: "from-teal-50", bgTo: "to-teal-100", iconBg: "bg-teal-600" },
   { name: "Personal Care", icon: "fa-spa", bgFrom: "from-pink-50", bgTo: "to-pink-100", iconBg: "bg-pink-500" },
@@ -86,7 +86,7 @@ export const serviceCategories: NavbarCategory[] = [
   { name: "Restaurant", icon: "fa-utensils", bgFrom: "from-red-50", bgTo: "to-red-100", iconBg: "bg-red-500" },
 ];
 
-export const serviceProviderCategories: NavbarCategory[] = [
+export const serviceProviderCategories: NavbarCategoriesItem[] = [
   { name: "All", icon: "fa-list" },
   { name: "Local Services", icon: "fa-location-dot", bgFrom: "from-green-50", bgTo: "to-green-100", iconBg: "bg-green-600" },
   { name: "In-Shop Services", icon: "fa-shop", bgFrom: "from-amber-50", bgTo: "to-amber-100", iconBg: "bg-amber-600" },
@@ -107,92 +107,65 @@ export const serviceProviderCategories: NavbarCategory[] = [
   { name: "Logistics & BPO", icon: "fa-truck-fast", bgFrom: "from-gray-100", bgTo: "to-gray-200", iconBg: "bg-gray-600" },
 ];
 
-/**
- * Dynamically computes item counts for shop categories based on actual shop catalog.
- * Always returns honest counts (0 when no shops match).
- */
-export function resolveShopCategoryCounts(shops: ShopData[] = []): Record<string, number> {
+export function resolveShopCategoriesCounts(shops: ShopData[] = []): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const cat of seller_space_categories) {
-    if (cat.name === "All") {
-      counts[cat.name] = shops.length;
-    } else {
-      counts[cat.name] = filterShopsForNavbarCategory(shops, cat.name).length;
-    }
+  for (const item of shopCategories) {
+    counts[item.name] =
+      item.name === "All"
+        ? shops.length
+        : filterShopsForNavbarCategories(shops, item.name).length;
   }
   return counts;
 }
 
-/**
- * Dynamically computes item counts for product categories based on actual product catalog.
- * Always returns honest counts (0 when no products match).
- */
-export function resolveProductCategoryCounts(products: ProductData[] = []): Record<string, number> {
+export function resolveProductCategoriesCounts(products: ProductData[] = []): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const cat of productCategories) {
-    if (cat.name === "All") {
-      counts[cat.name] = products.length;
-    } else {
-      counts[cat.name] = filterProductsForNavbarCategory(products, cat.name).length;
-    }
+  for (const item of productCategories) {
+    counts[item.name] =
+      item.name === "All"
+        ? products.length
+        : filterProductsForNavbarCategories(products, item.name).length;
   }
   return counts;
 }
 
-/**
- * Dynamically computes item counts for service categories based on actual service catalog.
- * Always returns honest counts (0 when no services match).
- */
-export function resolveServiceCategoryCounts(services: ServiceData[] = []): Record<string, number> {
+export function resolveServiceCategoriesCounts(services: ServiceData[] = []): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const cat of serviceCategories) {
-    if (cat.name === "All") {
-      counts[cat.name] = services.length;
-    } else {
-      counts[cat.name] = filterServicesForNavbarCategory(services, cat.name).length;
-    }
+  for (const item of serviceCategories) {
+    counts[item.name] =
+      item.name === "All"
+        ? services.length
+        : filterServicesForNavbarCategories(services, item.name).length;
   }
   return counts;
 }
 
-/**
- * Dynamically computes item counts for service provider categories based on actual provider catalog.
- * Always returns honest counts (0 when no providers match).
- */
-export function resolveServiceProviderCategoryCounts(providers: ServiceProviderData[] = []): Record<string, number> {
+export function resolveServiceProviderCategoriesCounts(providers: ServiceProviderData[] = []): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const cat of serviceProviderCategories) {
-    if (cat.name === "All") {
-      counts[cat.name] = providers.length;
-    } else {
-      counts[cat.name] = filterProvidersForNavbarCategory(providers, cat.name).length;
-    }
+  for (const item of serviceProviderCategories) {
+    counts[item.name] =
+      item.name === "All"
+        ? providers.length
+        : filterProvidersForNavbarCategories(providers, item.name).length;
   }
   return counts;
 }
 
-/**
- * Formats a raw number count to honest human-readable string.
- */
-export function formatCategoryCount(count: number): string {
+export function formatCategoriesCount(count: number): string {
   const safeCount = typeof count === "number" && !isNaN(count) && count >= 0 ? count : 0;
   return safeCount.toLocaleString("en-US");
 }
 
-/**
- * Populates categories with dynamic count calculations.
- * Ensures honest count display (e.g. 0 products, 0 services) with zero fake numbers.
- */
-export function populateCategoryCounts(
-  categories: NavbarCategory[],
+export function populateCategoriesCounts(
+  categories: NavbarCategoriesItem[],
   countsMap?: Record<string, number> | null,
-): NavbarCategory[] {
-  return categories.map((cat) => {
-    const rawCount = countsMap ? countsMap[cat.name] : undefined;
+): NavbarCategoriesItem[] {
+  return categories.map((item) => {
+    const rawCount = countsMap ? countsMap[item.name] : undefined;
     const resolvedCount = typeof rawCount === "number" && !isNaN(rawCount) && rawCount >= 0 ? rawCount : 0;
     return {
-      ...cat,
-      count: formatCategoryCount(resolvedCount),
+      ...item,
+      count: formatCategoriesCount(resolvedCount),
     };
   });
 }

@@ -7,6 +7,10 @@ import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
 import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
 import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../shared/utils/taxonomyHelper.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -94,8 +98,8 @@ const buildRow = (service, record) => {
     service_id: service?.service_id || String(service?._id || ''),
     service_name: service?.service_name || '',
     service_status: service?.service_status || 'inactive',
-    service_category_id: service?.service_category_id || '',
-    service_subcategory_id: service?.service_subcategory_id || '',
+    categories: normalizeRequiredCategories(service?.categories),
+    subcategories: normalizeSubcategories(service?.subcategories),
     location: service?.location || '',
     pricing,
     policies,
@@ -135,13 +139,13 @@ export class PricePoliciesManagementService {
         serviceQuery.$or = [
           { service_id: { $regex: escaped, $options: 'i' } },
           { service_name: { $regex: escaped, $options: 'i' } },
-          { service_category_id: { $regex: escaped, $options: 'i' } }
+          { categories: { $regex: escaped, $options: 'i' } }
         ];
       }
 
       const canDbPaginate = pagination.enabled && !statusFilter;
       let servicesQuery = Service.find(serviceQuery)
-        .select('service_id service_name service_status service_category_id service_subcategory_id location service_price updatedAt createdAt')
+        .select('service_id service_name service_status categories subcategories location service_price updatedAt createdAt')
         .sort({ updatedAt: -1 });
 
       if (canDbPaginate) {
@@ -208,7 +212,7 @@ export class PricePoliciesManagementService {
         provider_id: shop_id,
         ...buildIdentifierFilter(normalized_service_id)
       })
-        .select('service_id service_name service_status service_category_id service_subcategory_id location service_price updatedAt createdAt')
+        .select('service_id service_name service_status categories subcategories location service_price updatedAt createdAt')
         .lean(),
       PricePoliciesManagement.findOne({
         shop_id,

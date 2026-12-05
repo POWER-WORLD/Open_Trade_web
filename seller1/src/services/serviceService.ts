@@ -1,5 +1,6 @@
 import { apiRequest } from './apiClient';
 import { notifyBuyerRevalidation } from './revalidationNotifier';
+import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
 
 const normalizeImages = (images: unknown): string[] => {
   if (!Array.isArray(images)) return [];
@@ -13,8 +14,8 @@ export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) =>
     shop_id,
     service_name,
     service_description,
-    service_category_id,
-    service_subcategory_id,
+    categories,
+    subcategories,
     service_price,
     location,
     service_images,
@@ -26,8 +27,8 @@ export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) =>
     ...(String(shop_id || '').trim() ? { shop_id: String(shop_id).trim() } : {}),
     service_name: String(service_name || '').trim(),
     service_description: String(service_description || '').trim(),
-    service_category_id: String(service_category_id || 'general_service').trim(),
-    service_subcategory_id: String(service_subcategory_id || 'general').trim(),
+    categories: normalizeRequiredCategories(categories, ['general_service']),
+    subcategories: normalizeSubcategories(subcategories),
     service_price: Number.isFinite(Number(service_price)) ? Number(service_price) : 0,
     service_images: normalizeImages(service_images),
     service_status: service_status === 'inactive' ? 'inactive' : 'active',

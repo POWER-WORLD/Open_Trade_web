@@ -9,16 +9,14 @@ import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
 import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
 import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
-
-const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
-
-const deriveCategory = (attributes = {}) => normalizeText(attributes.sellerType || attributes.category);
-
-const deriveSubcategory = (attributes = {}) => normalizeText(attributes.sellerSubType || attributes.subcategory);
+import {
+  normalizeQueryTaxonomyFilter,
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../shared/utils/taxonomyHelper.js';
 
 const mapProductForResponse = (productLike) => {
   const source = typeof productLike?.toObject === 'function' ? productLike.toObject() : productLike;
-  const attributes = source?.attributes && typeof source.attributes === 'object' ? source.attributes : {};
 
   const productName = source?.product_name || '';
   const description = source?.product_description || '';
@@ -37,8 +35,8 @@ const mapProductForResponse = (productLike) => {
     product_price: price,
     product_stock_quantity: stock,
     product_status: status,
-    product_category_id: source?.product_category_id || deriveCategory(attributes),
-    product_subcategory_id: source?.product_subcategory_id || deriveSubcategory(attributes)
+    categories: normalizeRequiredCategories(source?.categories),
+    subcategories: normalizeSubcategories(source?.subcategories)
   };
 };
 
@@ -103,17 +101,12 @@ const buildAttributes = (payload = {}) => {
     }
   });
 
-  const category = normalizeText(payload.category || payload.sellerType);
-  const subcategory = normalizeText(payload.subcategory || payload.sellerSubType);
-
-  if (category) {
-    baseAttributes.sellerType = category;
-    baseAttributes.category = category;
+  if (typeof payload.sellerType === 'string' && payload.sellerType.trim()) {
+    baseAttributes.sellerType = payload.sellerType.trim();
   }
 
-  if (subcategory) {
-    baseAttributes.sellerSubType = subcategory;
-    baseAttributes.subcategory = subcategory;
+  if (typeof payload.sellerSubType === 'string' && payload.sellerSubType.trim()) {
+    baseAttributes.sellerSubType = payload.sellerSubType.trim();
   }
 
   return baseAttributes;
@@ -160,8 +153,8 @@ export class ProductService {
         const statusVal = payload.product_status || 'active';
         const priceVal = payload.product_price !== undefined ? Number(payload.product_price) : 0;
         const stockVal = payload.product_stock_quantity !== undefined ? Number(payload.product_stock_quantity) : 0;
-        const categoryVal = payload.product_category_id || 'general';
-        const subcategoryVal = payload.product_subcategory_id || 'general';
+        const categoriesVal = normalizeRequiredCategories(payload.categories);
+        const subcategoriesVal = normalizeSubcategories(payload.subcategories);
         const slugify = (text) =>
           String(text || '')
             .trim()
@@ -181,8 +174,8 @@ export class ProductService {
           product_price: priceVal,
           product_discount_price: payload.product_discount_price !== undefined ? Number(payload.product_discount_price) : 0,
           product_stock_quantity: stockVal,
-          product_category_id: categoryVal,
-          product_subcategory_id: subcategoryVal,
+          categories: categoriesVal,
+          subcategories: subcategoriesVal,
           product_images: imagesVal,
           product_status: statusVal,
           product_visibility: payload.product_visibility || 'public',
@@ -243,13 +236,15 @@ export class ProductService {
       throw new AppError(400, 'shop_id is required');
     }
 
+    const categoriesFilter = normalizeQueryTaxonomyFilter(filters?.categories);
+    const subcategoriesFilter = normalizeQueryTaxonomyFilter(filters?.subcategories);
     const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
     const filterHash = crypto
       .createHash('sha1')
       .update(JSON.stringify({
         status: filters?.status || '',
-        category: filters?.category || '',
-        subcategory: filters?.subcategory || '',
+        categories: categoriesFilter,
+        subcategories: subcategoriesFilter,
         search: filters?.search || '',
         page: pagination.enabled ? pagination.page : 0,
         limit: pagination.enabled ? pagination.limit : 0
@@ -264,22 +259,12 @@ export class ProductService {
         andFilters.push({ product_status: filters.status });
       }
 
-      if (filters?.category) {
-        andFilters.push({
-          $or: [
-            { product_category_id: filters.category },
-            { 'attributes.category': filters.category }
-          ]
-        });
+      if (categoriesFilter.length > 0) {
+        andFilters.push({ categories: { $in: categoriesFilter } });
       }
 
-      if (filters?.subcategory) {
-        andFilters.push({
-          $or: [
-            { product_subcategory_id: filters.subcategory },
-            { 'attributes.subcategory': filters.subcategory }
-          ]
-        });
+      if (subcategoriesFilter.length > 0) {
+        andFilters.push({ subcategories: { $in: subcategoriesFilter } });
       }
 
       if (filters?.search) {
@@ -374,8 +359,8 @@ export class ProductService {
       product_status,
       product_price,
       product_stock_quantity,
-      product_category_id,
-      product_subcategory_id,
+      categories,
+      subcategories,
       product_visibility,
       attributes
     } = payload;
@@ -398,11 +383,11 @@ export class ProductService {
     if (product_stock_quantity !== undefined) {
       resolvedProduct.product_stock_quantity = Number(product_stock_quantity);
     }
-    if (product_category_id !== undefined) {
-      resolvedProduct.product_category_id = product_category_id;
+    if (categories !== undefined) {
+      resolvedProduct.categories = normalizeRequiredCategories(categories);
     }
-    if (product_subcategory_id !== undefined) {
-      resolvedProduct.product_subcategory_id = product_subcategory_id;
+    if (subcategories !== undefined) {
+      resolvedProduct.subcategories = normalizeSubcategories(subcategories);
     }
     if (product_visibility !== undefined) {
       resolvedProduct.product_visibility = product_visibility;

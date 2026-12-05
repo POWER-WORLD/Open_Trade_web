@@ -138,7 +138,8 @@ const deliveryNotifications: DeliveryNotification[] = [
     id: "NTF-1",
     title: "New COD Delivery Assigned",
     body: "ORD-92144 assigned and awaiting pickup.",
-    category: "assignment",
+    categories: ["assignment"],
+    subcategories: [],
     severity: "info",
     createdAt: new Date().toISOString(),
     isRead: false

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatTaxonomyLabel, normalizeTaxonomyValues, toTaxonomyKey } from "@/utils/taxonomy";
 
 export type MainSectionType = "shops" | "products" | "providers" | "services";
 
@@ -9,7 +10,7 @@ export type MainSectionSortOption = {
   label: string;
 };
 
-export type MainSectionCategoryOption = {
+export type MainSectionCategoriesOption = {
   value: string;
   label: string;
 };
@@ -20,12 +21,12 @@ export type UseMainSectionOptions<T> = {
   fetchData?: (signal: AbortSignal) => Promise<T[]>;
   defaultItemsPerPage?: number;
   sortOptions?: MainSectionSortOption[];
-  categoryOptions?: MainSectionCategoryOption[];
-  supportsCategoryFilter?: boolean;
+  categoriesOptions?: MainSectionCategoriesOption[];
+  supportsCategoriesFilter?: boolean;
   supportsPriceFilter?: boolean;
   supportsAvailabilityFilter?: boolean;
   getSearchText?: (item: T) => string;
-  getCategory?: (item: T) => string | undefined;
+  getCategories?: (item: T) => string[] | string | undefined;
   getPrice?: (item: T) => number | undefined;
   getRating?: (item: T) => number | undefined;
   getAvailability?: (item: T) => boolean | undefined;
@@ -55,25 +56,27 @@ const DEFAULT_SORT_OPTIONS: MainSectionSortOption[] = [
 
 function parseUrlFilterParams(): {
   query: string;
-  category: string;
+  categories: string[];
   rating: number;
   minPrice: number;
   maxPrice: number;
 } {
   if (typeof window === "undefined") {
-    return { query: "", category: "all", rating: 0, minPrice: 0, maxPrice: 0 };
+    return { query: "", categories: [], rating: 0, minPrice: 0, maxPrice: 0 };
   }
 
   const params = new URLSearchParams(window.location.search);
   const q = params.get("q") ?? "";
-  const cat = params.get("category") ?? "all";
+  const cats = normalizeTaxonomyValues(params.getAll("categories")).filter(
+    (entry) => entry.toLowerCase() !== "all",
+  );
   const r = Number(params.get("rating"));
   const pMin = Number(params.get("minPrice"));
   const pMax = Number(params.get("maxPrice"));
 
   return {
     query: q,
-    category: cat,
+    categories: cats.map(toTaxonomyKey).filter(Boolean),
     rating: Number.isFinite(r) && r > 0 ? r : 0,
     minPrice: Number.isFinite(pMin) && pMin > 0 ? pMin : 0,
     maxPrice: Number.isFinite(pMax) && pMax > 0 ? pMax : 0,
@@ -86,12 +89,12 @@ export function useMainSection<T>({
   fetchData,
   defaultItemsPerPage = 10,
   sortOptions = DEFAULT_SORT_OPTIONS,
-  categoryOptions,
-  supportsCategoryFilter = false,
+  categoriesOptions,
+  supportsCategoriesFilter = false,
   supportsPriceFilter = false,
   supportsAvailabilityFilter = false,
   getSearchText,
-  getCategory,
+  getCategories,
   getPrice,
   getRating,
   getAvailability,
@@ -101,7 +104,7 @@ export function useMainSection<T>({
 
   const [searchQuery, setSearchQuery] = useState(initialParams.query);
   const [sortBy, setSortBy] = useState(sortOptions[0]?.value ?? "relevance");
-  const [activeCategory, setActiveCategory] = useState(initialParams.category);
+  const [activeCategories, setActiveCategories] = useState<string[]>(initialParams.categories);
   const [minRating, setMinRating] = useState(initialParams.rating);
   const [priceMin, setPriceMin] = useState(initialParams.minPrice);
   const [priceMax, setPriceMax] = useState(initialParams.maxPrice);
@@ -158,9 +161,11 @@ export function useMainSection<T>({
     if (typeof window === "undefined") return;
 
     const handlePopState = () => {
-      const { query, category, rating, minPrice, maxPrice } = parseUrlFilterParams();
+      const { query, categories, rating, minPrice, maxPrice } = parseUrlFilterParams();
       setSearchQuery((previous) => (previous === query ? previous : query));
-      setActiveCategory((previous) => (previous === category ? previous : category));
+      setActiveCategories((previous) =>
+        previous.join(",") === categories.join(",") ? previous : categories,
+      );
       setMinRating((previous) => (previous === rating ? previous : rating));
       setPriceMin((previous) => (previous === minPrice ? previous : minPrice));
       setPriceMax((previous) => (previous === maxPrice ? previous : maxPrice));
@@ -190,14 +195,14 @@ export function useMainSection<T>({
     [getRating],
   );
 
-  const resolvedCategory = useCallback(
-    (item: T) => {
-      if (getCategory) {
-        return getCategory(item) ?? "";
+  const resolvedCategories = useCallback(
+    (item: T): string[] => {
+      if (getCategories) {
+        return normalizeTaxonomyValues(getCategories(item)).map(toTaxonomyKey).filter(Boolean);
       }
-      return "";
+      return [];
     },
-    [getCategory],
+    [getCategories],
   );
 
   const resolvedPrice = useCallback(
@@ -236,9 +241,12 @@ export function useMainSection<T>({
         return false;
       }
 
-      if (supportsCategoryFilter && activeCategory !== "all") {
-        const categoryKey = resolvedCategory(item).trim().toLowerCase();
-        if (!categoryKey || categoryKey !== activeCategory) {
+      if (supportsCategoriesFilter && activeCategories.length > 0) {
+        const itemKeys = resolvedCategories(item);
+        const matchesAny = activeCategories.some((selectedKey) =>
+          itemKeys.includes(toTaxonomyKey(selectedKey)),
+        );
+        if (!matchesAny) {
           return false;
         }
       }
@@ -265,8 +273,8 @@ export function useMainSection<T>({
     effectiveDataList,
     searchQuery,
     minRating,
-    supportsCategoryFilter,
-    activeCategory,
+    supportsCategoriesFilter,
+    activeCategories,
     supportsPriceFilter,
     priceMin,
     priceMax,
@@ -274,7 +282,7 @@ export function useMainSection<T>({
     availableOnly,
     resolvedSearchText,
     resolvedRating,
-    resolvedCategory,
+    resolvedCategories,
     resolvedPrice,
     resolvedAvailability,
   ]);
@@ -325,35 +333,29 @@ export function useMainSection<T>({
   const showingStart = totalCount === 0 ? 0 : pageStart + 1;
   const showingEnd = pageStart + pageItems.length;
 
-  const resolvedCategoryOptions = useMemo(() => {
-    if (!supportsCategoryFilter) {
+  const resolvedCategoriesOptions = useMemo(() => {
+    if (!supportsCategoriesFilter) {
       return [];
     }
 
-    if (categoryOptions && categoryOptions.length > 0) {
-      return categoryOptions;
+    if (categoriesOptions && categoriesOptions.length > 0) {
+      return categoriesOptions;
     }
 
-    const uniqueCategories = Array.from(
+    const uniqueValues = Array.from(
       new Set(
-        effectiveDataList
-          .map((item) => resolvedCategory(item).trim().toLowerCase())
-          .filter(Boolean),
+        effectiveDataList.flatMap((item) => resolvedCategories(item)),
       ),
     );
 
     return [
       { value: "all", label: "All Categories" },
-      ...uniqueCategories.map((value) => ({
+      ...uniqueValues.map((value) => ({
         value,
-        label: value
-          .split(/[_\s]+/)
-          .filter(Boolean)
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join(" "),
+        label: formatTaxonomyLabel(value),
       })),
     ];
-  }, [categoryOptions, effectiveDataList, resolvedCategory, supportsCategoryFilter]);
+  }, [categoriesOptions, effectiveDataList, resolvedCategories, supportsCategoriesFilter]);
 
   const title = TITLES[activeType];
   const noun = NOUNS[activeType];
@@ -369,12 +371,12 @@ export function useMainSection<T>({
       sortBy,
       setSortBy,
       sortOptions,
-      activeCategory,
-      setActiveCategory,
-      categoryOptions: resolvedCategoryOptions,
+      activeCategories,
+      setActiveCategories,
+      categoriesOptions: resolvedCategoriesOptions,
       minRating,
       setMinRating,
-      supportsCategoryFilter,
+      supportsCategoriesFilter,
       availableOnly,
       setAvailableOnly,
       supportsPriceFilter,
@@ -403,10 +405,10 @@ export function useMainSection<T>({
       searchQuery,
       sortBy,
       sortOptions,
-      activeCategory,
-      resolvedCategoryOptions,
+      activeCategories,
+      resolvedCategoriesOptions,
       minRating,
-      supportsCategoryFilter,
+      supportsCategoriesFilter,
       availableOnly,
       supportsPriceFilter,
       supportsAvailabilityFilter,

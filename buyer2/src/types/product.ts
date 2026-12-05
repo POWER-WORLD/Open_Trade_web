@@ -36,8 +36,8 @@ export type ProductData = {
   product_description: string;
   product_price: number;
   product_discount_price: number;
-  product_category_id: string;
-  product_subcategory_id: string;
+  categories: string[];
+  subcategories: string[];
   product_brand_id: string;
   product_status: string;
   product_visibility: string;
@@ -52,8 +52,6 @@ export type ProductData = {
   name?: string;
   slug?: string;
   brand?: string;
-  category?: string;
-  subCategory?: string;
   description?: string;
   media?: ProductMedia;
   pricing?: ProductPricing;

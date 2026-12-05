@@ -6,11 +6,11 @@ import { getServicesPage } from "@/lib/serviceData";
 import { getProvidersPage } from "@/lib/providerData";
 import { calculateHeroMetrics } from "@/features/home/utils/heroMetrics";
 import {
-  resolveShopCategoryCounts,
-  resolveProductCategoryCounts,
-  resolveServiceCategoryCounts,
-  resolveServiceProviderCategoryCounts,
-} from "@/components/layout/navbar/navbarCategoryData";
+  resolveShopCategoriesCounts,
+  resolveProductCategoriesCounts,
+  resolveServiceCategoriesCounts,
+  resolveServiceProviderCategoriesCounts,
+} from "@/components/layout/navbar/navbarCategoriesData";
 
 const CACHE_HEADERS = {
   "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
@@ -40,8 +40,8 @@ export async function GET() {
                 average_rating: Number(data.average_rating ?? 0),
                 shopCounts: data.shopCounts,
                 productCounts: data.productCounts,
-                serviceCounts: data.serviceCounts ?? resolveServiceCategoryCounts([]),
-                providerCounts: data.providerCounts ?? resolveServiceProviderCategoryCounts([]),
+                serviceCounts: data.serviceCounts ?? resolveServiceCategoriesCounts([]),
+                providerCounts: data.providerCounts ?? resolveServiceProviderCategoriesCounts([]),
               },
             },
             { headers: CACHE_HEADERS },
@@ -80,10 +80,10 @@ export async function GET() {
           total_products: metrics.productsCount,
           total_services: metrics.servicesCount,
           average_rating: metrics.averageRating,
-          shopCounts: resolveShopCategoryCounts(shopsPage.items),
-          productCounts: resolveProductCategoryCounts(productsPage.items),
-          serviceCounts: resolveServiceCategoryCounts(servicesPage.items),
-          providerCounts: resolveServiceProviderCategoryCounts(providersPage.items),
+          shopCounts: resolveShopCategoriesCounts(shopsPage.items),
+          productCounts: resolveProductCategoriesCounts(productsPage.items),
+          serviceCounts: resolveServiceCategoriesCounts(servicesPage.items),
+          providerCounts: resolveServiceProviderCategoriesCounts(providersPage.items),
         },
       },
       { headers: CACHE_HEADERS },
@@ -98,10 +98,10 @@ export async function GET() {
           total_products: 0,
           total_services: 0,
           average_rating: 0,
-          shopCounts: resolveShopCategoryCounts([]),
-          productCounts: resolveProductCategoryCounts([]),
-          serviceCounts: resolveServiceCategoryCounts([]),
-          providerCounts: resolveServiceProviderCategoryCounts([]),
+          shopCounts: resolveShopCategoriesCounts([]),
+          productCounts: resolveProductCategoriesCounts([]),
+          serviceCounts: resolveServiceCategoriesCounts([]),
+          providerCounts: resolveServiceProviderCategoriesCounts([]),
         },
       },
       { status: 500 },

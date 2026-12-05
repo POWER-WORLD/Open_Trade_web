@@ -2,6 +2,7 @@ import type { ProductData } from "@/types/product";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
 import type { ShopData } from "@/types/shop";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 const STOP_WORDS = new Set([
   "all",
@@ -17,7 +18,7 @@ const STOP_WORDS = new Set([
   "providers",
 ]);
 
-const CATEGORY_ALIASES: Record<string, string[]> = {
+const TAXONOMY_ALIASES: Record<string, string[]> = {
   clothing_stores: ["clothing", "apparel", "fashion", "menswear", "womenswear", "activewear", "textiles", "footwear"],
   electronic_shops: ["electronics", "electronic", "tech", "mobile", "laptop", "gaming", "camera", "audio", "smart"],
   grocery_stores: ["grocery", "food", "snacks", "beverages", "milk", "bread"],
@@ -91,13 +92,13 @@ const singularize = (word: string) => {
   return word;
 };
 
-const buildTerms = (selectedCategory: string) => {
-  const normalizedKey = normalizeKey(selectedCategory);
+const buildTerms = (selectedValue: string) => {
+  const normalizedKey = normalizeKey(selectedValue);
   if (!normalizedKey || normalizedKey === "all") {
     return [] as string[];
   }
 
-  const phrase = normalizeSpaces(selectedCategory);
+  const phrase = normalizeSpaces(selectedValue);
   const baseWords = phrase
     .split(" ")
     .filter(Boolean)
@@ -116,7 +117,7 @@ const buildTerms = (selectedCategory: string) => {
     }
   }
 
-  for (const alias of CATEGORY_ALIASES[normalizedKey] ?? []) {
+  for (const alias of TAXONOMY_ALIASES[normalizedKey] ?? []) {
     const normalizedAlias = normalizeSpaces(alias);
     if (normalizedAlias.length > 1) {
       terms.add(normalizedAlias);
@@ -136,8 +137,8 @@ const hasTermMatch = (haystack: string, term: string) => {
   return paddedHaystack.includes(paddedTerm);
 };
 
-const filterByCategoryTerms = <T>(items: T[], selectedCategory: string, toSearchText: (item: T) => string) => {
-  const terms = buildTerms(selectedCategory);
+const filterByTaxonomyTerms = <T>(items: T[], selectedValue: string, toSearchText: (item: T) => string) => {
+  const terms = buildTerms(selectedValue);
   if (terms.length === 0) {
     return items;
   }
@@ -148,36 +149,36 @@ const filterByCategoryTerms = <T>(items: T[], selectedCategory: string, toSearch
   });
 };
 
-export const filterShopsForNavbarCategory = (shops: ShopData[], selectedCategory: string) =>
-  filterByCategoryTerms(
+export const filterShopsForNavbarCategories = (shops: ShopData[], selectedValue: string) =>
+  filterByTaxonomyTerms(
     shops,
-    selectedCategory,
+    selectedValue,
     (shop) =>
-      `${shop.shop_name || shop.name || ""} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${(shop.seller_space_categories ?? []).join(" ")} ${(shop.seller_space_subcategories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`,
+      `${shop.shop_name || shop.name || ""} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${normalizeTaxonomyValues(shop.categories).join(" ")} ${normalizeTaxonomyValues(shop.subcategories).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`,
   );
 
-export const filterProductsForNavbarCategory = (products: ProductData[], selectedCategory: string) =>
-  filterByCategoryTerms(
+export const filterProductsForNavbarCategories = (products: ProductData[], selectedValue: string) =>
+  filterByTaxonomyTerms(
     products,
-    selectedCategory,
+    selectedValue,
     (product) =>
-      `${product.product_name || product.name || ""} ${product.product_brand_id || product.brand || ""} ${product.product_category_id || product.category || ""} ${product.product_subcategory_id || product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags ?? []).join(" ")}`,
+      `${product.product_name || product.name || ""} ${product.product_brand_id || product.brand || ""} ${normalizeTaxonomyValues(product.categories).join(" ")} ${normalizeTaxonomyValues(product.subcategories).join(" ")} ${product.product_description || product.description || ""} ${(product.tags ?? []).join(" ")}`,
   );
 
-export const filterProvidersForNavbarCategory = (providers: ServiceProviderData[], selectedCategory: string) =>
-  filterByCategoryTerms(
+export const filterProvidersForNavbarCategories = (providers: ServiceProviderData[], selectedValue: string) =>
+  filterByTaxonomyTerms(
     providers,
-    selectedCategory,
+    selectedValue,
     (provider) => {
       const inferredMode = (provider.serviceAreas ?? []).some((area) => /remote|global/i.test(area)) ? "online remote virtual" : "local onsite";
-      return `${provider.provider_name || provider.name || ""} ${provider.provider_description || provider.description || ""} ${provider.tagline ?? ""} ${(provider.seller_space_categories ?? []).join(" ")} ${(provider.seller_space_subcategories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name ?? "").join(" ")} ${(provider.serviceAreas ?? []).join(" ")} ${provider.business?.type ?? ""} ${inferredMode}`;
+      return `${provider.provider_name || provider.name || ""} ${provider.provider_description || provider.description || ""} ${provider.tagline ?? ""} ${normalizeTaxonomyValues(provider.categories).join(" ")} ${normalizeTaxonomyValues(provider.subcategories).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name ?? "").join(" ")} ${(provider.serviceAreas ?? []).join(" ")} ${provider.business?.type ?? ""} ${inferredMode}`;
     },
   );
 
-export const filterServicesForNavbarCategory = (services: ServiceData[], selectedCategory: string) =>
-  filterByCategoryTerms(
+export const filterServicesForNavbarCategories = (services: ServiceData[], selectedValue: string) =>
+  filterByTaxonomyTerms(
     services,
-    selectedCategory,
+    selectedValue,
     (service) =>
-      `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${service.service_category_id || service.category || ""} ${service.service_subcategory_id || service.subCategory || ""} ${(service.tags ?? []).join(" ")} ${(service.serviceAreas ?? []).join(" ")}`,
+      `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${normalizeTaxonomyValues(service.categories).join(" ")} ${normalizeTaxonomyValues(service.subcategories).join(" ")} ${(service.tags ?? []).join(" ")} ${(service.serviceAreas ?? []).join(" ")}`,
   );

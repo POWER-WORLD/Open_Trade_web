@@ -10,6 +10,7 @@ import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
 import { formatMoney } from "@/utils/formatters";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 export interface DealsOnProductsProps {
   productsData: ProductData[];
@@ -50,7 +51,7 @@ export const DealsOnProducts = memo(function DealsOnProducts({ productsData, fil
       }
 
       if (searchQuery) {
-        const haystack = `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`.toLowerCase();
+        const haystack = `${product.product_name || product.name || ""} ${product.brand || ""} ${normalizeTaxonomyValues(product.categories).join(" ")} ${normalizeTaxonomyValues(product.subcategories).join(" ")} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`.toLowerCase();
 
         if (!haystack.includes(searchQuery)) {
           return false;

@@ -2,7 +2,7 @@ import { memo, type ReactNode } from "react";
 
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { FilterBar } from "@/components/shared/FilterBar";
-import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
+import type { MainSectionCategoriesOption, MainSectionSortOption } from "@/hooks/useMainSection";
 import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface MainSectionHeaderProps {
@@ -19,10 +19,10 @@ export interface MainSectionHeaderProps {
   sortBy?: string;
   onSortByChange?: (value: string) => void;
   sortOptions?: MainSectionSortOption[];
-  showCategoryFilter?: boolean;
-  activeCategory?: string;
-  categoryOptions?: MainSectionCategoryOption[];
-  onActiveCategoryChange?: (value: string) => void;
+  showCategoriesFilter?: boolean;
+  activeCategories?: string[];
+  categoriesOptions?: MainSectionCategoriesOption[];
+  onActiveCategoriesChange?: (values: string[]) => void;
   minRating?: number;
   onMinRatingChange?: (value: number) => void;
   showRatingFilter?: boolean;
@@ -55,10 +55,10 @@ export const MainSectionHeader = memo(function MainSectionHeader({
   sortBy = "",
   onSortByChange,
   sortOptions = [],
-  showCategoryFilter = false,
-  activeCategory = "all",
-  categoryOptions = [],
-  onActiveCategoryChange,
+  showCategoriesFilter = false,
+  activeCategories = [],
+  categoriesOptions = [],
+  onActiveCategoriesChange,
   minRating = 0,
   onMinRatingChange,
   showRatingFilter = true,
@@ -92,10 +92,10 @@ export const MainSectionHeader = memo(function MainSectionHeader({
           sortBy={sortBy}
           onSortByChange={onSortByChange}
           sortOptions={sortOptions}
-          showCategoryFilter={showCategoryFilter}
-          activeCategory={activeCategory}
-          categoryOptions={categoryOptions}
-          onActiveCategoryChange={onActiveCategoryChange}
+          showCategoriesFilter={showCategoriesFilter}
+          activeCategories={activeCategories}
+          categoriesOptions={categoriesOptions}
+          onActiveCategoriesChange={onActiveCategoriesChange}
           minRating={minRating}
           onMinRatingChange={onMinRatingChange}
           showRatingFilter={showRatingFilter}

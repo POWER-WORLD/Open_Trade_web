@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { SERVICE_PRIORITY_TONES } from "@/constants/serviceExecution";
 import { ROUTES } from "@/constants/routes";
+import { formatTaxonomyList } from "@/lib/taxonomy";
 
 interface ServiceAssignmentCardProps {
   booking: ServiceBookingDetail;
@@ -31,7 +32,10 @@ export function ServiceAssignmentCard({ booking }: ServiceAssignmentCardProps) {
         </div>
         <div className="flex items-center gap-2">
           <Route className="h-4 w-4 text-slate-900" />
-          <span>{booking.category.name}{booking.category.subCategory ? ` - ${booking.category.subCategory}` : ""}</span>
+          <span>
+            {formatTaxonomyList(booking.categories, "Service")}
+            {booking.subcategories?.length ? ` - ${formatTaxonomyList(booking.subcategories)}` : ""}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <Clock3 className="h-4 w-4 text-slate-900" />

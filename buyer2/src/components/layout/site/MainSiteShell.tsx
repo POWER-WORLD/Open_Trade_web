@@ -24,13 +24,19 @@ import { ShopSidebar } from "@/features/shop/components/ShopSidebar";
 import { PRODUCT_CARD_GRID_CLASS, PROVIDER_CARD_GRID_CLASS, SERVICE_CARD_GRID_CLASS, SHOP_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ProductData } from "@/lib/productData";
 import type { ServiceData } from "@/lib/serviceData";
-import { useMarketplaceCatalogSafe, useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
-import type { MarketplaceViewMode } from "@/store/marketplaceCategoryContext";
+import { useMarketplaceCatalogSafe, useMarketplaceCategories } from "@/store/marketplaceCategoriesContext";
+import type { MarketplaceViewMode } from "@/store/marketplaceCategoriesContext";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
 import { getProductDetailHref, getProviderDetailHref, getServiceDetailHref, getShopDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
 import { formatMoney } from "@/utils/formatters";
-import { filterProductsForNavbarCategory, filterProvidersForNavbarCategory, filterServicesForNavbarCategory, filterShopsForNavbarCategory } from "@/utils/navbarCategoryFilter";
+import {
+  filterProductsForNavbarCategories,
+  filterProvidersForNavbarCategories,
+  filterServicesForNavbarCategories,
+  filterShopsForNavbarCategories,
+} from "@/utils/navbarCategoriesFilter";
+import { normalizeTaxonomyValues, toTaxonomyKey } from "@/utils/taxonomy";
 import {
   buildProviderCatalogIndex,
   getServicesForProvider,
@@ -59,25 +65,23 @@ export interface MainSiteShellProps {
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
-const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-
 const getShopSearchText = (shop: ShopData) =>
-  `${shop.shop_name} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${(shop.seller_space_categories ?? []).join(" ")} ${(shop.seller_space_subcategories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`;
+  `${shop.shop_name} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${normalizeTaxonomyValues(shop.categories).join(" ")} ${normalizeTaxonomyValues(shop.subcategories).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`;
 const getShopRating = (shop: ShopData) => shop.rating;
 
 const getProductSearchText = (product: ProductData) =>
-  `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`;
+  `${product.product_name || product.name || ""} ${product.brand || ""} ${normalizeTaxonomyValues(product.categories).join(" ")} ${normalizeTaxonomyValues(product.subcategories).join(" ")} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`;
 const getProductRating = (product: ProductData) => product.rating ?? 0;
 const getProductPrice = (product: ProductData) =>
   (product.product_discount_price ?? 0) > 0 ? (product.product_discount_price ?? 0) : (product.product_price ?? 0);
 
 const getServiceSearchText = (service: ServiceData) =>
-  `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags ?? []).join(" ")} ${service.category || ""} ${service.subCategory ?? ""}`;
+  `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags ?? []).join(" ")} ${normalizeTaxonomyValues(service.categories).join(" ")} ${normalizeTaxonomyValues(service.subcategories).join(" ")}`;
 const getServiceRating = (service: ServiceData) => service.rating ?? 0;
 const getServicePrice = (service: ServiceData) => service.service_price || service.pricing?.basePrice || 0;
 
 const getProviderSearchText = (provider: ServiceProviderData) =>
-  `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.seller_space_categories ?? []).join(" ")} ${(provider.seller_space_subcategories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`;
+  `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${normalizeTaxonomyValues(provider.categories).join(" ")} ${normalizeTaxonomyValues(provider.subcategories).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`;
 const getProviderRating = (provider: ServiceProviderData) =>
   provider.provider_rating ?? provider.rating ?? 0;
 
@@ -113,7 +117,7 @@ export const MainSiteShell = memo(function MainSiteShell({
     }
 
     let isSubscribed = true;
-    const fetchCategoryMetrics = async () => {
+    const fetchCategoriesMetrics = async () => {
       try {
         const response = await fetch("/api/categories");
         if (!response.ok) return;
@@ -132,7 +136,7 @@ export const MainSiteShell = memo(function MainSiteShell({
       }
     };
 
-    void fetchCategoryMetrics();
+    void fetchCategoriesMetrics();
     return () => {
       isSubscribed = false;
     };
@@ -165,7 +169,7 @@ export const MainSiteShell = memo(function MainSiteShell({
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [servicesSearchQuery, setServicesSearchQuery] = useState("");
-  const [servicesActiveCategory, setServicesActiveCategory] = useState("all");
+  const [servicesActiveCategories, setServicesActiveCategories] = useState<string[]>([]);
   const [servicesSortBy, setServicesSortBy] = useState("relevance");
   const [servicesMinRating, setServicesMinRating] = useState(0);
   const [servicesPriceRange, setServicesPriceRange] = useState<[number, number]>([0, 100000]);
@@ -173,18 +177,18 @@ export const MainSiteShell = memo(function MainSiteShell({
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
   const [spActiveType, setSpActiveType] = useState("all");
-  const [spActiveCategory, setSpActiveCategory] = useState("all");
+  const [spActiveCategories, setSpActiveCategories] = useState<string[]>([]);
   const [spSearchQuery, setSpSearchQuery] = useState("");
   const [spMinRating, setSpMinRating] = useState(0);
   const {
-    selectedCategory,
+    selectedSection,
     selectedNavbarCategories,
     viewMode,
     selectedEntity,
     selected_product_id,
     selected_service_id,
     resetViewMode,
-  } = useMarketplaceCategory();
+  } = useMarketplaceCategories();
   const catalogContext = useMarketplaceCatalogSafe();
   const setCatalogData = catalogContext?.setCatalogData;
 
@@ -260,28 +264,28 @@ export const MainSiteShell = memo(function MainSiteShell({
   const isProviderDetailView = detailMode === "providerDetail" && Boolean(resolvedProvider);
   const isProductDetailView = detailMode === "productDetail" && Boolean(resolvedProduct);
   const isServiceDetailView = detailMode === "serviceDetail" && Boolean(resolvedService);
-  const shouldRenderShopListLayout = detailMode === "default" && (pathname === "/shops" || (isShopListRoute && selectedCategory === "shops"));
-  const shouldRenderProductListLayout = detailMode === "default" && (pathname === "/products" || (isProductListRoute && selectedCategory === "products"));
-  const shouldRenderServiceListLayout = detailMode === "default" && (pathname === "/services" || (isServiceListRoute && selectedCategory === "services"));
-  const shouldRenderProviderListLayout = detailMode === "default" && (pathname === "/providers" || (isProviderListRoute && selectedCategory === "providers"));
+  const shouldRenderShopListLayout = detailMode === "default" && (pathname === "/shops" || (isShopListRoute && selectedSection === "shops"));
+  const shouldRenderProductListLayout = detailMode === "default" && (pathname === "/products" || (isProductListRoute && selectedSection === "products"));
+  const shouldRenderServiceListLayout = detailMode === "default" && (pathname === "/services" || (isServiceListRoute && selectedSection === "services"));
+  const shouldRenderProviderListLayout = detailMode === "default" && (pathname === "/providers" || (isProviderListRoute && selectedSection === "providers"));
 
   const navbarFilteredShops = useMemo(
-    () => filterShopsForNavbarCategory(shopsData ?? [], selectedNavbarCategories.shops),
+    () => filterShopsForNavbarCategories(shopsData ?? [], selectedNavbarCategories.shops),
     [selectedNavbarCategories.shops, shopsData],
   );
 
   const navbarFilteredProducts = useMemo(
-    () => filterProductsForNavbarCategory(productsData ?? [], selectedNavbarCategories.products),
+    () => filterProductsForNavbarCategories(productsData ?? [], selectedNavbarCategories.products),
     [productsData, selectedNavbarCategories.products],
   );
 
   const navbarFilteredProviders = useMemo(
-    () => filterProvidersForNavbarCategory(providersData ?? [], selectedNavbarCategories.serviceProviders),
+    () => filterProvidersForNavbarCategories(providersData ?? [], selectedNavbarCategories.serviceProviders),
     [providersData, selectedNavbarCategories.serviceProviders],
   );
 
   const navbarFilteredServices = useMemo(
-    () => filterServicesForNavbarCategory(servicesData ?? [], selectedNavbarCategories.allServices),
+    () => filterServicesForNavbarCategories(servicesData ?? [], selectedNavbarCategories.allServices),
     [selectedNavbarCategories.allServices, servicesData],
   );
 
@@ -374,7 +378,9 @@ export const MainSiteShell = memo(function MainSiteShell({
   );
 
   if (shouldRenderShopListLayout) {
-    const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.seller_space_categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
+    const shopCategories = Array.from(
+      new Set(navbarFilteredShops.flatMap((shop) => normalizeTaxonomyValues(shop.categories))),
+    ).slice(0, 10);
 
     return (
       <div className="space-y-4 lg:space-y-5">
@@ -410,7 +416,8 @@ export const MainSiteShell = memo(function MainSiteShell({
                 logoBg={logoBgPalette[idx % logoBgPalette.length]}
                 logoText={shop.shop_name.slice(0, 2).toUpperCase()}
                 name={shop.shop_name}
-                sellerCategory={shop.seller_space_categories?.[0]}
+                categories={shop.categories}
+                subcategories={shop.subcategories}
                 rating={shop.rating ?? 0}
                 reviewsCount={shop.reviewsCount ?? 0}
                 productsCount={
@@ -436,7 +443,9 @@ export const MainSiteShell = memo(function MainSiteShell({
   }
 
   if (shouldRenderProductListLayout) {
-    const productCategories = Array.from(new Set(navbarFilteredProducts.map((product) => product.category).filter((c): c is string => Boolean(c)))).slice(0, 12);
+    const productCategories = Array.from(
+      new Set(navbarFilteredProducts.flatMap((product) => normalizeTaxonomyValues(product.categories))),
+    ).slice(0, 12);
 
     return (
       <div className="space-y-4 lg:space-y-5">
@@ -502,17 +511,27 @@ export const MainSiteShell = memo(function MainSiteShell({
   }
 
   if (shouldRenderServiceListLayout) {
-    const serviceCategories = Array.from(new Set(navbarFilteredServices.map((service) => categoryKey(service.category)))).slice(0, 16);
+    const serviceCategories = Array.from(
+      new Set(
+        navbarFilteredServices
+          .flatMap((service) => normalizeTaxonomyValues(service.categories))
+          .map(toTaxonomyKey)
+          .filter(Boolean),
+      ),
+    ).slice(0, 16);
     const serviceLocations = Array.from(new Set(navbarFilteredServices.flatMap((service) => service.serviceAreas ?? []).filter((loc): loc is string => Boolean(loc)))).slice(0, 24);
 
     const filteredServices = navbarFilteredServices.filter((service) => {
-      if (servicesActiveCategory !== "all" && categoryKey(service.category) !== servicesActiveCategory) {
-        return false;
+      if (servicesActiveCategories.length > 0) {
+        const serviceCatKeys = normalizeTaxonomyValues(service.categories).map(toTaxonomyKey);
+        if (!servicesActiveCategories.some((selected) => serviceCatKeys.includes(toTaxonomyKey(selected)))) {
+          return false;
+        }
       }
 
       if (servicesSearchQuery) {
         const q = servicesSearchQuery.toLowerCase();
-        const haystack = `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${service.subCategory || ""} ${service.category || ""}`.toLowerCase();
+        const haystack = `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${normalizeTaxonomyValues(service.subcategories).join(" ")} ${normalizeTaxonomyValues(service.categories).join(" ")}`.toLowerCase();
         if (!haystack.includes(q)) {
           return false;
         }
@@ -570,8 +589,8 @@ export const MainSiteShell = memo(function MainSiteShell({
             <ServicesSidebar
               searchQuery={servicesSearchQuery}
               setSearchQuery={setServicesSearchQuery}
-              activeCategory={servicesActiveCategory}
-              setActiveCategory={setServicesActiveCategory}
+              activeCategories={servicesActiveCategories}
+              setActiveCategories={setServicesActiveCategories}
               sortBy={servicesSortBy}
               setSortBy={setServicesSortBy}
               minRating={servicesMinRating}
@@ -585,7 +604,7 @@ export const MainSiteShell = memo(function MainSiteShell({
               selectedLocations={servicesSelectedLocations}
               setSelectedLocations={setServicesSelectedLocations}
               locationOptions={serviceLocations}
-              categoryGroups={[{ group: "All Services", categories: serviceCategories }]}
+              categoriesGroups={[{ group: "All Services", categories: serviceCategories }]}
               isOpen={mobileSidebarOpen}
               onClose={() => setMobileSidebarOpen(false)}
               embedded
@@ -616,7 +635,8 @@ export const MainSiteShell = memo(function MainSiteShell({
               const durationHours = Math.max(1, Math.round(durationMinutes / 60));
               const serviceImg = service.service_images?.[0] || service.media?.thumbnail || "";
               const providerAvatar = serviceProvider?.provider_logo_url || serviceProvider?.media?.logoImage || serviceProvider?.provider?.avatar;
-              const serviceCategoryVal = categoryKey(service.category || service.service_category_id);
+              const serviceCats = normalizeTaxonomyValues(service.categories, ["general"]);
+              const serviceSubcats = normalizeTaxonomyValues(service.subcategories);
               const isAvailable = (service.status === "active" || service.status === "published");
               const resolvedProviderName = serviceProvider?.provider_name ?? serviceProvider?.name ?? fallbackShop?.shop_name ?? (service.provider_id ? `Provider ${service.provider_id.replace("provider_", "#")}` : "Service Partner");
 
@@ -634,7 +654,8 @@ export const MainSiteShell = memo(function MainSiteShell({
                   href={getServiceDetailHref(service.service_id)}
                   actionLabel="View Service"
                   serviceTitle={service.service_name}
-                  serviceCategory={serviceCategoryVal}
+                  categories={serviceCats}
+                  subcategories={serviceSubcats}
                   price={basePrice}
                   currency={currency}
                   priceUnit={priceUnit}
@@ -675,9 +696,8 @@ export const MainSiteShell = memo(function MainSiteShell({
     const providerCategories = Array.from(
       new Set(
         navbarFilteredProviders
-          .flatMap((provider) => provider.seller_space_categories ?? [])
-          .filter((cat): cat is string => Boolean(cat))
-          .map((category) => category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")),
+          .flatMap((provider) => normalizeTaxonomyValues(provider.categories))
+          .map(toTaxonomyKey),
       ),
     )
       .filter(Boolean)
@@ -697,9 +717,9 @@ export const MainSiteShell = memo(function MainSiteShell({
         }
       }
 
-      if (spActiveCategory !== "all") {
-        const providerCats = (provider.seller_space_categories ?? []).map((cat) => categoryKey(cat));
-        if (!providerCats.includes(spActiveCategory)) {
+      if (spActiveCategories.length > 0) {
+        const providerCats = normalizeTaxonomyValues(provider.categories).map(toTaxonomyKey);
+        if (!spActiveCategories.some((selected) => providerCats.includes(toTaxonomyKey(selected)))) {
           return false;
         }
       }
@@ -731,8 +751,8 @@ export const MainSiteShell = memo(function MainSiteShell({
               embedded
               spActiveType={spActiveType}
               setSpActiveType={setSpActiveType}
-              spActiveCategory={spActiveCategory}
-              setSpActiveCategory={setSpActiveCategory}
+              spActiveCategories={spActiveCategories}
+              setSpActiveCategories={setSpActiveCategories}
               spSearchQuery={spSearchQuery}
               setSpSearchQuery={setSpSearchQuery}
               minRating={spMinRating}
@@ -775,12 +795,12 @@ export const MainSiteShell = memo(function MainSiteShell({
                   shop_type={resolvedSellerType}
                   seller_type={resolvedSellerType}
                   isHybrid={isHybrid}
-                  serviceCategory={provider.seller_space_categories?.[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
                   rating={provider.provider_rating ?? provider.rating}
                   reviewsCount={provider.reviewsCount}
                   servicesCount={providerServices.length}
                   services_count={providerServices.length}
-                  categories={provider.seller_space_categories}
+                  categories={provider.categories}
+                  subcategories={provider.subcategories}
                   city={provider.contact?.city}
                   state={provider.contact?.state}
                   country={provider.contact?.country}
@@ -857,7 +877,7 @@ export const MainSiteShell = memo(function MainSiteShell({
 
               <MainSectionShell
                 mainColSpanClassName={sidebar ? "lg:col-span-10" : "lg:col-span-12"}
-                cardsClassName={cardsClassName ?? (selectedCategory === "shops" ? SHOP_CARD_GRID_CLASS : selectedCategory === "providers" ? PROVIDER_CARD_GRID_CLASS : selectedCategory === "products" ? PRODUCT_CARD_GRID_CLASS : selectedCategory === "services" ? SERVICE_CARD_GRID_CLASS : undefined)}
+                cardsClassName={cardsClassName ?? (selectedSection === "shops" ? SHOP_CARD_GRID_CLASS : selectedSection === "providers" ? PROVIDER_CARD_GRID_CLASS : selectedSection === "products" ? PRODUCT_CARD_GRID_CLASS : selectedSection === "services" ? SERVICE_CARD_GRID_CLASS : undefined)}
               >
                 {children}
               </MainSectionShell>

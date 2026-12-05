@@ -12,7 +12,7 @@ const spaceOptions: SelectOption[] = [
 
 type SpaceType = 'goods' | 'services' | 'hybrid_seller';
 
-const goodsCategories: SelectOption[] = [
+const goodsCategoriesOptions: SelectOption[] = [
   { value: 'individual_retail', label: 'Individual Retail Seller' },
   { value: 'business_seller', label: 'Registered Business Seller' },
   { value: 'manufacturer', label: 'Manufacturer / Producer' },
@@ -36,7 +36,7 @@ const goodsCategories: SelectOption[] = [
   { value: 'pet_supplies', label: 'Pet Care & Supplies' }
 ];
 
-const serviceCategories: SelectOption[] = [
+const servicesCategoriesOptions: SelectOption[] = [
   { value: 'local_service', label: 'Local Service Provider' },
   { value: 'in_shop_service', label: 'In-Shop Service Provider' },
   { value: 'online_service', label: 'Online Service Provider' },
@@ -59,9 +59,9 @@ const serviceCategories: SelectOption[] = [
 ];
 
 const categoriesOptions: Record<SpaceType, SelectOption[]> = {
-  goods: goodsCategories,
-  services: serviceCategories,
-  hybrid_seller: [...goodsCategories, ...serviceCategories]
+  goods: goodsCategoriesOptions,
+  services: servicesCategoriesOptions,
+  hybrid_seller: [...goodsCategoriesOptions, ...servicesCategoriesOptions]
 };
 
 const subcategoriesOptions: Record<string, SelectOption[]> = {

@@ -26,7 +26,7 @@ Seller dashboard frontend built with Next.js App Router (`[[...slug]]`) hosting 
 - **Feedback & States**: `EmptyState`, `ErrorState` (with retry handler), `LoadingSpinner` (`role="status"`), `SkeletonLoader` / `SkeletonCard`.
 - **Modals**: `BaseModal` (accessible `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, Escape key, focus restoration, scrollable body) and `ConfirmationModal` (`variant="default" | "destructive"`).
 - **Data & Filters**: `PageHeader`, `MetricCard`, `FilterBar`, `DataTable` (with `EmptyState` fallback and accessible sorting/pagination), `Badge`, `StatusBadge`, `RatingStars`.
-- **Forms**: `FormInput`, `FormSelect`, `RichTextEditor`, `OTPInput`, `FileUploadField`, `ProductImagesField`, and unified `DynamicEntityCategoryForm` (backing `DynamicCategoryForm` and `DynamicServiceCategoryForm`).
+- **Forms**: `FormInput`, `FormSelect`, `RichTextEditor`, `OTPInput`, `FileUploadField`, `ProductImagesField`, and unified `DynamicEntityCategoriesForm` (backing `DynamicCategoriesForm` and `DynamicServiceCategoriesForm`).
 
 ## Performance & Architecture Notes
 

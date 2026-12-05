@@ -19,6 +19,7 @@ import { ProductImagesField } from '@/components/ui/product-images-field';
 import { useProductImages } from '@/hooks/useProductImages';
 import { PageHeader } from '@/components/common/PageHeader';
 import { cn } from '@/lib/utils';
+import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
 
 export interface EntityFormFieldDef {
   name: string;
@@ -36,7 +37,7 @@ export interface EntityFormSection {
   fields: EntityFormFieldDef[];
 }
 
-export interface EntityCategoryFormConfig {
+export interface EntityCategoriesFormConfig {
   id: string;
   title: string;
   subtitle: string;
@@ -48,14 +49,12 @@ export interface EntityTypeEntryConfig {
   sections?: EntityFormSection[];
 }
 
-interface DynamicEntityCategoryFormProps {
+interface DynamicEntityCategoriesFormProps {
   entityKind: 'product' | 'service';
-  sellerType?: string;
-  sellerSubType?: string;
-  serviceCategoryId?: string;
-  serviceSubcategoryId?: string;
+  categories?: string[];
+  subcategories?: string[];
   editPayload?: Record<string, any>;
-  config: EntityCategoryFormConfig;
+  config: EntityCategoriesFormConfig;
   entryFieldsMap: Record<string, EntityTypeEntryConfig>;
   getEntryTypeConfig: (key: string) => EntityTypeEntryConfig;
 }
@@ -126,14 +125,12 @@ const inferEntityType = (
 };
 
 /**
- * Shared dynamic category-driven form used by both Product and Service management flows.
+ * Shared dynamic taxonomy-driven form used by both Product and Service management flows.
  */
-export const DynamicEntityCategoryForm: React.FC<DynamicEntityCategoryFormProps> = ({
+export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormProps> = ({
   entityKind,
-  sellerType,
-  sellerSubType,
-  serviceCategoryId,
-  serviceSubcategoryId,
+  categories,
+  subcategories,
   editPayload,
   config,
   entryFieldsMap,
@@ -265,12 +262,16 @@ export const DynamicEntityCategoryForm: React.FC<DynamicEntityCategoryFormProps>
     setSubmitting(true);
 
     try {
+      const normalizedCategories = normalizeRequiredCategories(
+        categories,
+        isService ? ['general_service'] : ['general']
+      );
+      const normalizedSubcategories = normalizeSubcategories(subcategories);
+
       const payload = isService
         ? {
-            sellerType,
-            sellerSubType,
-            service_category_id: serviceCategoryId || sellerType,
-            service_subcategory_id: serviceSubcategoryId || sellerSubType,
+            categories: normalizedCategories,
+            subcategories: normalizedSubcategories,
             productType: selectedType,
             service_name: data.serviceName,
             service_description: data.description,
@@ -278,10 +279,8 @@ export const DynamicEntityCategoryForm: React.FC<DynamicEntityCategoryFormProps>
             ...getImagePayload(),
           }
         : {
-            sellerType,
-            sellerSubType,
-            product_category_id: sellerType,
-            product_subcategory_id: sellerSubType,
+            categories: normalizedCategories,
+            subcategories: normalizedSubcategories,
             productType: selectedType,
             product_name: data.productName,
             product_description: data.description,
@@ -298,7 +297,7 @@ export const DynamicEntityCategoryForm: React.FC<DynamicEntityCategoryFormProps>
       reset();
     } catch (error) {
       toast.error(`Failed to save ${entityNoun.toLowerCase()}`);
-      console.error(`[DynamicEntityCategoryForm] ${entityNoun} save failed:`, error);
+      console.error(`[DynamicEntityCategoriesForm] ${entityNoun} save failed:`, error);
     } finally {
       setSubmitting(false);
     }
@@ -359,7 +358,7 @@ export const DynamicEntityCategoryForm: React.FC<DynamicEntityCategoryFormProps>
               Select {entityNoun} Type
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Choose the specific type under this subcategory to load custom fields.
+              Choose the specific type under these subcategories to load custom fields.
             </p>
           </div>
 
@@ -598,4 +597,5 @@ export const DynamicEntityCategoryForm: React.FC<DynamicEntityCategoryFormProps>
   );
 };
 
-export default DynamicEntityCategoryForm;
+export default DynamicEntityCategoriesForm;
+

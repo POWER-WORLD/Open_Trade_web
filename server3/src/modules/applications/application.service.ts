@@ -2,6 +2,7 @@ import { AppError } from '../../utils/appError';
 import { getMongoDb } from '../../database/mongodb';
 import { rawEnv } from '../../config/env';
 import { logger } from '../../config/logger';
+import { normalizeCategories, normalizeSubcategories } from '../../utils/taxonomy';
 import type { DeliveryApplicationInput, ServiceExecutorApplicationInput, UploadManifestInput } from './application.schema';
 
 type ApplicationDocument = UploadManifestInput;
@@ -86,6 +87,12 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
     submittedAt: now,
     updatedAt: now,
     uploads: Array.isArray(body.uploads) ? body.uploads : [],
+    ...(role === 'service-executor'
+      ? {
+          categories: normalizeCategories(body.categories, ['general']),
+          subcategories: normalizeSubcategories(body.subcategories, []),
+        }
+      : {}),
     draft: body,
   };
 

@@ -8,6 +8,7 @@ import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { getServices } from '@/services/serviceService';
+import { formatTaxonomyList, normalizeRequiredCategories } from '@/lib/taxonomy';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
@@ -59,7 +60,7 @@ const ServicePerformancePage: React.FC = () => {
     return serviceList.map((s: any, idx: number) => {
       const id = String(s.service_id || s._id || s.id || `srv_${idx + 1}`);
       const name = String(s.service_name || s.name || s.title || 'Service Offering');
-      const cat = String(s.service_category_id || s.category || 'General Service');
+      const itemCategories = normalizeRequiredCategories(s.categories, ['General Service']);
       const price = Number(s.service_price || s.price || s.basePrice || 0);
       const bookingsCount = Number(s.bookingsCount || s.totalBookings || 0);
       const totalRev = Number(s.totalRevenue || bookingsCount * price);
@@ -69,7 +70,7 @@ const ServicePerformancePage: React.FC = () => {
         id,
         name,
         sku: String(s.serviceCode || s.code || id.toUpperCase()),
-        category: cat,
+        categories: itemCategories,
         price,
         quantitySold: bookingsCount,
         totalRevenue: totalRev,
@@ -91,15 +92,17 @@ const ServicePerformancePage: React.FC = () => {
     };
   }, [services]);
 
-  // Aggregate category data
-  const categoryChartData = useMemo(() => {
+  // Aggregate categories data
+  const categoriesChartData = useMemo(() => {
     const map: Record<string, { name: string; bookings: number; billings: number }> = {};
     services.forEach((s) => {
-      if (!map[s.category]) {
-        map[s.category] = { name: s.category, bookings: 0, billings: 0 };
-      }
-      map[s.category].bookings += s.quantitySold;
-      map[s.category].billings += s.totalRevenue;
+      s.categories.forEach((catName) => {
+        if (!map[catName]) {
+          map[catName] = { name: catName, bookings: 0, billings: 0 };
+        }
+        map[catName].bookings += s.quantitySold;
+        map[catName].billings += s.totalRevenue;
+      });
     });
     return Object.values(map);
   }, [services]);
@@ -107,7 +110,12 @@ const ServicePerformancePage: React.FC = () => {
   const columns = [
     { key: 'name', label: 'Service Name', sortable: true },
     { key: 'sku', label: 'Service Code' },
-    { key: 'category', label: 'Category', sortable: true },
+    {
+      key: 'categories',
+      label: 'Categories',
+      sortable: true,
+      render: (row: any) => <span>{formatTaxonomyList(row.categories, 'General Service')}</span>
+    },
     { 
       key: 'price', 
       label: 'Unit Pricing', 
@@ -136,7 +144,7 @@ const ServicePerformancePage: React.FC = () => {
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8 animate-in fade-in duration-500">
       <PageHeader
         title="Service Performance Hub"
-        subtitle="Track service contracts, schedule bookings velocity, check category distributions, and monitor customer reviews ratings."
+        subtitle="Track service contracts, schedule bookings velocity, check categories distributions, and monitor customer reviews ratings."
         onRefresh={fetchServices}
         isRefreshing={loading}
         actions={
@@ -220,24 +228,24 @@ const ServicePerformancePage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Billings Distribution by Category</CardTitle>
+            <CardTitle>Billings Distribution by Categories</CardTitle>
             <p className="text-xs text-slate-500 mt-1">Total revenue collected grouped by service sectors.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            {categoryChartData.length === 0 ? (
+            {categoriesChartData.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
                 <Briefcase className="w-8 h-8 mb-2 stroke-1" />
                 No service billing records found.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryChartData}>
+                <BarChart data={categoriesChartData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v}`} />
                   <Tooltip formatter={(value: any) => [formatCurrency(Number(value)), 'Billings']} />
                   <Bar dataKey="billings" fill="#6366f1" radius={[6, 6, 0, 0]}>
-                    {categoryChartData.map((_, index) => (
+                    {categoriesChartData.map((_, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Bar>
@@ -249,11 +257,11 @@ const ServicePerformancePage: React.FC = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle>Bookings by Category</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Volume of fulfilled service appointments grouped by category.</p>
+            <CardTitle>Bookings by Categories</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Volume of fulfilled service appointments grouped by categories.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            {categoryChartData.length === 0 || categoryChartData.every((c) => c.bookings === 0) ? (
+            {categoriesChartData.length === 0 || categoriesChartData.every((c) => c.bookings === 0) ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
                 <Calendar className="w-8 h-8 mb-2 stroke-1" />
                 No bookings recorded yet.
@@ -262,7 +270,7 @@ const ServicePerformancePage: React.FC = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={categoryChartData}
+                    data={categoriesChartData}
                     cx="50%"
                     cy="50%"
                     innerRadius={60}
@@ -270,7 +278,7 @@ const ServicePerformancePage: React.FC = () => {
                     paddingAngle={3}
                     dataKey="bookings"
                   >
-                    {categoryChartData.map((_, index) => (
+                    {categoriesChartData.map((_, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>

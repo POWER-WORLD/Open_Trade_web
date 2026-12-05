@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
+import { formatTaxonomyList } from "@/lib/taxonomy";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 export default function ExecutorBookingDetailPage() {
@@ -101,7 +102,7 @@ export default function ExecutorBookingDetailPage() {
           <ServiceStatusBadge status={activeBooking.status} />
         </div>
         <p className="text-xs text-slate-600">
-          {activeBooking.customerName} - {activeBooking.category?.name ?? "Service"}
+          {activeBooking.customerName} - {formatTaxonomyList(activeBooking.categories, "Service")}
         </p>
       </Card>
 

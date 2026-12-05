@@ -7,6 +7,7 @@ import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
 import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 type ProductSidebarProps = {
   isOpen: boolean;
@@ -31,8 +32,7 @@ export function ProductSidebar({
 
   const [cats, setCats] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
-    const cat = new URLSearchParams(window.location.search).get("category");
-    return cat ? [cat] : [];
+    return normalizeTaxonomyValues(new URLSearchParams(window.location.search).getAll("categories"));
   });
   const [rating, setRating] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
@@ -65,9 +65,9 @@ export function ProductSidebar({
     }
     const params = new URLSearchParams(window.location.search);
     if (cats.length > 0) {
-      params.set("category", cats[0]);
+      params.set("categories", cats.join(","));
     } else {
-      params.delete("category");
+      params.delete("categories");
     }
 
     if (rating) {
@@ -100,7 +100,7 @@ export function ProductSidebar({
     setSliderMax(10000);
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      params.delete("category");
+      params.delete("categories");
       params.delete("rating");
       params.delete("minPrice");
       params.delete("maxPrice");

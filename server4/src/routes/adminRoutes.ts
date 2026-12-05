@@ -12,6 +12,12 @@ import {
   paginateArray,
   parsePagination,
 } from '../utils/query';
+import {
+  buildTaxonomyFilterClauses,
+  matchesTaxonomyOverlap,
+  normalizeTaxonomyValues,
+  parseTaxonomyFilterParam,
+} from '../utils/taxonomy';
 
 const router = Router();
 
@@ -46,8 +52,8 @@ const SHOP_PROJECTION = {
   seller_full_name: 1,
   seller_email: 1,
   seller_phone: 1,
-  seller_space_categories: 1,
-  seller_space_subcategories: 1,
+  categories: 1,
+  subcategories: 1,
   shop_description: 1,
   shop_logo_url: 1,
   createdAt: 1,
@@ -63,8 +69,8 @@ const PRODUCT_PROJECTION = {
   product_price: 1,
   product_stock_quantity: 1,
   product_status: 1,
-  product_category: 1,
-  product_subcategory: 1,
+  categories: 1,
+  subcategories: 1,
   product_image_url: 1,
   product_images: 1,
   product_created_at: 1,
@@ -82,8 +88,8 @@ const SERVICE_PROJECTION = {
   service_name: 1,
   service_price: 1,
   service_status: 1,
-  service_category: 1,
-  service_subcategory: 1,
+  categories: 1,
+  subcategories: 1,
   service_image_url: 1,
   service_images: 1,
   service_created_at: 1,
@@ -143,12 +149,8 @@ function mapSellerUser(user: any, shop: any) {
   const shop_id = String(shop?.shop_id || '');
   const shop_name = String(shop?.shop_name || 'Shop');
   const shop_status = String(shop?.shop_status || 'active');
-  const seller_space_categories = Array.isArray(shop?.seller_space_categories)
-    ? shop.seller_space_categories
-    : [];
-  const seller_space_subcategories = Array.isArray(shop?.seller_space_subcategories)
-    ? shop.seller_space_subcategories
-    : [];
+  const categories = normalizeTaxonomyValues(shop?.categories ?? user?.categories, ['general']);
+  const subcategories = normalizeTaxonomyValues(shop?.subcategories ?? user?.subcategories, []);
 
   const rawType = String(shop?.shop_type || shop?.space_type || user.shop_type || 'goods');
   const shop_type = normalizeSellerSpaceType(rawType);
@@ -188,8 +190,8 @@ function mapSellerUser(user: any, shop: any) {
     shop_status,
     shop_type,
     seller_type_label,
-    seller_space_categories,
-    seller_space_subcategories,
+    categories,
+    subcategories,
   };
 }
 
@@ -269,6 +271,8 @@ function mapServiceUser(worker: any) {
     provider_phone_verified: true,
     email_verified: true,
     phone_verified: true,
+    categories: normalizeTaxonomyValues(worker.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(worker.subcategories, []),
   };
 }
 
@@ -282,12 +286,8 @@ function mapShopRecord(shop: any) {
   const shop_status = String(shop.shop_status || 'active');
   const shop_created_at = shop.shop_created_at || shop.createdAt || null;
   const shop_updated_at = shop.shop_updated_at || shop.updatedAt || null;
-  const seller_space_categories = Array.isArray(shop.seller_space_categories)
-    ? shop.seller_space_categories
-    : [];
-  const seller_space_subcategories = Array.isArray(shop.seller_space_subcategories)
-    ? shop.seller_space_subcategories
-    : [];
+  const categories = normalizeTaxonomyValues(shop.categories, ['general']);
+  const subcategories = normalizeTaxonomyValues(shop.subcategories, []);
 
   return {
     shop_id,
@@ -301,8 +301,8 @@ function mapShopRecord(shop: any) {
     seller_full_name: shop.seller_full_name ? String(shop.seller_full_name) : undefined,
     shop_description: shop.shop_description ? String(shop.shop_description) : undefined,
     shop_logo_url: shop.shop_logo_url ? String(shop.shop_logo_url) : undefined,
-    seller_space_categories,
-    seller_space_subcategories,
+    categories,
+    subcategories,
   };
 }
 
@@ -315,8 +315,8 @@ function mapProductRecord(product: any) {
     product_price: Number(product.product_price || 0),
     product_stock_quantity: Number(product.product_stock_quantity || 0),
     product_status: String(product.product_status || 'active'),
-    product_category: product.product_category ? String(product.product_category) : undefined,
-    product_subcategory: product.product_subcategory ? String(product.product_subcategory) : undefined,
+    categories: normalizeTaxonomyValues(product.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(product.subcategories, []),
     product_image_url: product.product_image_url ? String(product.product_image_url) : undefined,
     product_images: Array.isArray(product.product_images) ? product.product_images : undefined,
     product_created_at: product.product_created_at || product.createdAt || null,
@@ -333,8 +333,8 @@ function mapServiceRecord(service: any) {
     service_name: String(service.service_name || ''),
     service_price: Number(service.service_price || 0),
     service_status: String(service.service_status || 'active'),
-    service_category: service.service_category ? String(service.service_category) : undefined,
-    service_subcategory: service.service_subcategory ? String(service.service_subcategory) : undefined,
+    categories: normalizeTaxonomyValues(service.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(service.subcategories, []),
     service_image_url: service.service_image_url ? String(service.service_image_url) : undefined,
     service_images: Array.isArray(service.service_images) ? service.service_images : undefined,
     service_created_at: service.service_created_at || service.createdAt || null,
@@ -950,8 +950,8 @@ async function handleUserUpdate(req: any, res: any) {
       payload.shop_type ||
       payload.shop_status ||
       payload.seller_account_status ||
-      payload.seller_space_categories ||
-      payload.seller_space_subcategories
+      payload.categories !== undefined ||
+      payload.subcategories !== undefined
     ) {
       const sellerPayload = { ...payload };
       if (unifiedStatus) {
@@ -960,11 +960,15 @@ async function handleUserUpdate(req: any, res: any) {
           sellerPayload.shop_status = unifiedStatus === 'active' ? 'active' : 'inactive';
         }
       }
-      if (Array.isArray(payload.seller_space_categories)) {
-        sellerPayload.seller_space_categories = payload.seller_space_categories;
+      if (payload.categories !== undefined) {
+        const normalizedCategories = normalizeTaxonomyValues(payload.categories);
+        if (normalizedCategories.length === 0) {
+          return res.status(400).json({ error: 'categories must contain at least one value.' });
+        }
+        sellerPayload.categories = normalizedCategories;
       }
-      if (Array.isArray(payload.seller_space_subcategories)) {
-        sellerPayload.seller_space_subcategories = payload.seller_space_subcategories;
+      if (payload.subcategories !== undefined) {
+        sellerPayload.subcategories = normalizeTaxonomyValues(payload.subcategories, []);
       }
       const result = await sellerApiClient.updateSeller(id, sellerPayload);
       if (result) {
@@ -1345,34 +1349,53 @@ router.delete('/users/:id', async (req, res) => {
   }
 });
 
+function appendTaxonomyConditions(
+  andConditions: Record<string, unknown>[],
+  categoriesFilter: readonly string[],
+  subcategoriesFilter: readonly string[],
+): void {
+  if (categoriesFilter.length > 0) {
+    andConditions.push({ $or: buildTaxonomyFilterClauses('categories', categoriesFilter) });
+  }
+  if (subcategoriesFilter.length > 0) {
+    andConditions.push({ $or: buildTaxonomyFilterClauses('subcategories', subcategoriesFilter) });
+  }
+}
+
 // Shops
 router.get('/shops', async (req, res) => {
   try {
     const search = cleanQueryString(req.query.search || req.query.q);
     const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const categoriesFilter = parseTaxonomyFilterParam(req.query.categories);
+    const subcategoriesFilter = parseTaxonomyFilterParam(req.query.subcategories);
     const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
     const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : Math.max(pagination.limit, 200);
 
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const filter: Record<string, unknown> = {};
+        const andConditions: Record<string, unknown>[] = [];
         if (statusFilter && statusFilter !== 'all') {
-          filter.shop_status = statusFilter;
+          andConditions.push({ shop_status: statusFilter });
         }
         if (search) {
           const escaped = escapeRegex(search);
           const rx = new RegExp(escaped, 'i');
-          filter.$or = [
-            { shop_name: rx },
-            { shop_id: rx },
-            { seller_id: rx },
-            { seller_full_name: rx },
-            { shop_type: rx },
-            { seller_space_categories: rx },
-            { seller_space_subcategories: rx },
-          ];
+          andConditions.push({
+            $or: [
+              { shop_name: rx },
+              { shop_id: rx },
+              { seller_id: rx },
+              { seller_full_name: rx },
+              { shop_type: rx },
+              { categories: rx },
+              { subcategories: rx },
+            ],
+          });
         }
+        appendTaxonomyConditions(andConditions, categoriesFilter, subcategoriesFilter);
+        const filter = andConditions.length > 0 ? { $and: andConditions } : {};
 
         const col = sellerDb.collection('shops');
         const [total, shops] = await Promise.all([
@@ -1385,7 +1408,7 @@ router.get('/shops', async (req, res) => {
             .toArray(),
         ]);
 
-        if (total > 0 || search || statusFilter) {
+        if (total > 0 || search || statusFilter || categoriesFilter.length > 0 || subcategoriesFilter.length > 0) {
           const mapped = shops.map(mapShopRecord);
           const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
           return res.json({ users: mapped, items: mapped, count: meta.total, ...meta });
@@ -1398,6 +1421,12 @@ router.get('/shops', async (req, res) => {
     if (statusFilter && statusFilter !== 'all') {
       mapped = mapped.filter((s: any) => String(s.shop_status || '').toLowerCase() === statusFilter);
     }
+    if (categoriesFilter.length > 0) {
+      mapped = mapped.filter((s: any) => matchesTaxonomyOverlap(s.categories, categoriesFilter));
+    }
+    if (subcategoriesFilter.length > 0) {
+      mapped = mapped.filter((s: any) => matchesTaxonomyOverlap(s.subcategories, subcategoriesFilter));
+    }
     if (search) {
       mapped = mapped.filter((s: any) =>
         matchesSearchTerms(
@@ -1408,8 +1437,8 @@ router.get('/shops', async (req, res) => {
             s.seller_full_name,
             s.shop_type,
             s.seller_type_label,
-            s.seller_space_categories,
-            s.seller_space_subcategories,
+            s.categories,
+            s.subcategories,
           ],
           search,
         ),
@@ -1506,27 +1535,33 @@ router.get('/products', async (req, res) => {
   try {
     const search = cleanQueryString(req.query.search || req.query.q);
     const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const categoriesFilter = parseTaxonomyFilterParam(req.query.categories);
+    const subcategoriesFilter = parseTaxonomyFilterParam(req.query.subcategories);
     const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
     const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : 500;
 
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const filter: Record<string, unknown> = {};
+        const andConditions: Record<string, unknown>[] = [];
         if (statusFilter && statusFilter !== 'all') {
-          filter.product_status = statusFilter;
+          andConditions.push({ product_status: statusFilter });
         }
         if (search) {
           const rx = new RegExp(escapeRegex(search), 'i');
-          filter.$or = [
-            { product_name: rx },
-            { product_id: rx },
-            { shop_id: rx },
-            { seller_id: rx },
-            { product_category: rx },
-            { product_subcategory: rx },
-          ];
+          andConditions.push({
+            $or: [
+              { product_name: rx },
+              { product_id: rx },
+              { shop_id: rx },
+              { seller_id: rx },
+              { categories: rx },
+              { subcategories: rx },
+            ],
+          });
         }
+        appendTaxonomyConditions(andConditions, categoriesFilter, subcategoriesFilter);
+        const filter = andConditions.length > 0 ? { $and: andConditions } : {};
 
         const col = sellerDb.collection('products');
         const [total, prods] = await Promise.all([
@@ -1539,7 +1574,7 @@ router.get('/products', async (req, res) => {
             .toArray(),
         ]);
 
-        if (total > 0 || search || statusFilter) {
+        if (total > 0 || search || statusFilter || categoriesFilter.length > 0 || subcategoriesFilter.length > 0) {
           const mapped = prods.map(mapProductRecord);
           if (pagination.hasPaginationParams) {
             const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
@@ -1555,9 +1590,15 @@ router.get('/products', async (req, res) => {
     if (statusFilter && statusFilter !== 'all') {
       mapped = mapped.filter((p) => p.product_status.toLowerCase() === statusFilter);
     }
+    if (categoriesFilter.length > 0) {
+      mapped = mapped.filter((p) => matchesTaxonomyOverlap(p.categories, categoriesFilter));
+    }
+    if (subcategoriesFilter.length > 0) {
+      mapped = mapped.filter((p) => matchesTaxonomyOverlap(p.subcategories, subcategoriesFilter));
+    }
     if (search) {
       mapped = mapped.filter((p) =>
-        matchesSearchTerms([p.product_name, p.product_id, p.shop_id, p.seller_id, p.product_category, p.product_subcategory], search),
+        matchesSearchTerms([p.product_name, p.product_id, p.shop_id, p.seller_id, p.categories, p.subcategories], search),
       );
     }
 
@@ -1576,28 +1617,34 @@ router.get('/services', async (req, res) => {
   try {
     const search = cleanQueryString(req.query.search || req.query.q);
     const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const categoriesFilter = parseTaxonomyFilterParam(req.query.categories);
+    const subcategoriesFilter = parseTaxonomyFilterParam(req.query.subcategories);
     const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
     const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : 500;
 
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const filter: Record<string, unknown> = {};
+        const andConditions: Record<string, unknown>[] = [];
         if (statusFilter && statusFilter !== 'all') {
-          filter.service_status = statusFilter;
+          andConditions.push({ service_status: statusFilter });
         }
         if (search) {
           const rx = new RegExp(escapeRegex(search), 'i');
-          filter.$or = [
-            { service_name: rx },
-            { service_id: rx },
-            { provider_id: rx },
-            { seller_id: rx },
-            { shop_id: rx },
-            { service_category: rx },
-            { service_subcategory: rx },
-          ];
+          andConditions.push({
+            $or: [
+              { service_name: rx },
+              { service_id: rx },
+              { provider_id: rx },
+              { seller_id: rx },
+              { shop_id: rx },
+              { categories: rx },
+              { subcategories: rx },
+            ],
+          });
         }
+        appendTaxonomyConditions(andConditions, categoriesFilter, subcategoriesFilter);
+        const filter = andConditions.length > 0 ? { $and: andConditions } : {};
 
         const col = sellerDb.collection('services');
         const [total, servs] = await Promise.all([
@@ -1610,7 +1657,7 @@ router.get('/services', async (req, res) => {
             .toArray(),
         ]);
 
-        if (total > 0 || search || statusFilter) {
+        if (total > 0 || search || statusFilter || categoriesFilter.length > 0 || subcategoriesFilter.length > 0) {
           const mapped = servs.map(mapServiceRecord);
           if (pagination.hasPaginationParams) {
             const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
@@ -1626,9 +1673,15 @@ router.get('/services', async (req, res) => {
     if (statusFilter && statusFilter !== 'all') {
       mapped = mapped.filter((s) => s.service_status.toLowerCase() === statusFilter);
     }
+    if (categoriesFilter.length > 0) {
+      mapped = mapped.filter((s) => matchesTaxonomyOverlap(s.categories, categoriesFilter));
+    }
+    if (subcategoriesFilter.length > 0) {
+      mapped = mapped.filter((s) => matchesTaxonomyOverlap(s.subcategories, subcategoriesFilter));
+    }
     if (search) {
       mapped = mapped.filter((s) =>
-        matchesSearchTerms([s.service_name, s.service_id, s.provider_id, s.seller_id, s.shop_id, s.service_category, s.service_subcategory], search),
+        matchesSearchTerms([s.service_name, s.service_id, s.provider_id, s.seller_id, s.shop_id, s.categories, s.subcategories], search),
       );
     }
 

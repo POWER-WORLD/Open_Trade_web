@@ -435,7 +435,7 @@ function InquiriesPageContent() {
 
               <div className="grid grid-cols-2 gap-2">
                 <select
-                  aria-label="Inquiry category"
+                  aria-label="Inquiry type"
                   value={target_type}
                   onChange={(event) =>
                     set_target_type(

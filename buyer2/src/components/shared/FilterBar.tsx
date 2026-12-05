@@ -1,14 +1,14 @@
 /**
  * FilterBar — Universal marketplace discovery filter bar.
  *
- * Implements accessible search, category, sort, rating, availability, and
+ * Implements accessible search, categories, sort, rating, availability, and
  * price filtering controls with active filter chips and responsive mobile layout.
  */
 "use client";
 
 import { memo, useCallback, useMemo } from "react";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
-import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
+import type { MainSectionCategoriesOption, MainSectionSortOption } from "@/hooks/useMainSection";
 import { AppIcon } from "@/components/ui/AppIcon";
 
 export type FilterBarProps = {
@@ -19,10 +19,10 @@ export type FilterBarProps = {
   sortBy: string;
   onSortByChange: (value: string) => void;
   sortOptions: MainSectionSortOption[];
-  showCategoryFilter?: boolean;
-  activeCategory?: string;
-  categoryOptions?: MainSectionCategoryOption[];
-  onActiveCategoryChange?: (value: string) => void;
+  showCategoriesFilter?: boolean;
+  activeCategories?: string[];
+  categoriesOptions?: MainSectionCategoriesOption[];
+  onActiveCategoriesChange?: (values: string[]) => void;
   minRating: number;
   onMinRatingChange: (value: number) => void;
   showRatingFilter?: boolean;
@@ -48,10 +48,10 @@ export const FilterBar = memo(function FilterBar({
   sortBy,
   onSortByChange,
   sortOptions,
-  showCategoryFilter = false,
-  activeCategory = "all",
-  categoryOptions = [],
-  onActiveCategoryChange,
+  showCategoriesFilter = false,
+  activeCategories = [],
+  categoriesOptions = [],
+  onActiveCategoriesChange,
   minRating,
   onMinRatingChange,
   showRatingFilter = true,
@@ -71,14 +71,14 @@ export const FilterBar = memo(function FilterBar({
   const hasActiveFilters = useMemo(() => {
     return Boolean(
       searchQuery.trim() ||
-        (activeCategory && activeCategory !== "all") ||
+        activeCategories.length > 0 ||
         minRating > 0 ||
         availableOnly ||
         (priceMin && priceMin > 0) ||
         (priceMax && priceMax > 0) ||
         (sortOptions[0] && sortBy !== sortOptions[0].value),
     );
-  }, [searchQuery, activeCategory, minRating, availableOnly, priceMin, priceMax, sortBy, sortOptions]);
+  }, [searchQuery, activeCategories, minRating, availableOnly, priceMin, priceMax, sortBy, sortOptions]);
 
   const activeFilterPills = useMemo(() => {
     const pills: { id: string; label: string; onRemove: () => void }[] = [];
@@ -91,12 +91,13 @@ export const FilterBar = memo(function FilterBar({
       });
     }
 
-    if (activeCategory && activeCategory !== "all") {
-      const option = categoryOptions.find((opt) => opt.value === activeCategory);
+    for (const selectedValue of activeCategories) {
+      const option = categoriesOptions.find((opt) => opt.value === selectedValue);
       pills.push({
-        id: "category",
-        label: option?.label ?? activeCategory,
-        onRemove: () => onActiveCategoryChange?.("all"),
+        id: `categories-${selectedValue}`,
+        label: option?.label ?? selectedValue,
+        onRemove: () =>
+          onActiveCategoriesChange?.(activeCategories.filter((entry) => entry !== selectedValue)),
       });
     }
 
@@ -132,15 +133,15 @@ export const FilterBar = memo(function FilterBar({
     return pills;
   }, [
     searchQuery,
-    activeCategory,
-    categoryOptions,
+    activeCategories,
+    categoriesOptions,
     minRating,
     availableOnly,
     priceMin,
     priceMax,
     currencySymbol,
     onSearchQueryChange,
-    onActiveCategoryChange,
+    onActiveCategoriesChange,
     onMinRatingChange,
     onAvailableOnlyChange,
     onPriceMinChange,
@@ -154,13 +155,13 @@ export const FilterBar = memo(function FilterBar({
     }
     onSearchQueryChange("");
     if (sortOptions[0]) onSortByChange(sortOptions[0].value);
-    onActiveCategoryChange?.("all");
+    onActiveCategoriesChange?.([]);
     onMinRatingChange(0);
     onAvailableOnlyChange?.(false);
     onPriceMinChange?.(0);
     onPriceMaxChange?.(0);
   }, [
-    onActiveCategoryChange,
+    onActiveCategoriesChange,
     onAvailableOnlyChange,
     onMinRatingChange,
     onPriceMaxChange,
@@ -251,17 +252,20 @@ export const FilterBar = memo(function FilterBar({
           </div>
         </label>
 
-        {/* Category (if available) */}
-        {showCategoryFilter ? (
+        {/* Categories (if available) */}
+        {showCategoriesFilter ? (
           <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Category</span>
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Categories</span>
             <select
-              value={activeCategory}
-              onChange={(event) => onActiveCategoryChange?.(event.target.value)}
-              aria-label="Select category"
+              value={activeCategories[0] ?? "all"}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                onActiveCategoriesChange?.(nextValue === "all" ? [] : [nextValue]);
+              }}
+              aria-label="Select categories"
               className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 focus-visible:outline-none"
             >
-              {categoryOptions.map((option) => (
+              {categoriesOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

@@ -10,6 +10,7 @@ import {
   type RatingBreakdownItem,
 } from "@/utils/formatters";
 import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 
 export type ProductDetailReview = {
   id: string;
@@ -132,8 +133,16 @@ export function useProductDetail(
 
   const sku = product.stock?.sku || product.product_id;
   const brand = product.brand || "Brand";
-  const category = product.category || "General";
-  const subCategory = product.subCategory || "General";
+  const categories = useMemo(
+    () => normalizeTaxonomyValues(product.categories, ["General"]),
+    [product.categories],
+  );
+  const subcategories = useMemo(
+    () => normalizeTaxonomyValues(product.subcategories),
+    [product.subcategories],
+  );
+  const categoriesLabel = categories.join(", ");
+  const subcategoriesLabel = subcategories.length > 0 ? subcategories.join(", ") : "General";
 
   const specifications = useMemo(() => {
     const specEntries = Object.entries(product.specifications ?? {}).map(([label, value]) => ({
@@ -142,15 +151,15 @@ export function useProductDetail(
     }));
     const baseEntries = [
       { label: "Brand", value: brand },
-      { label: "Category", value: category },
-      { label: "Sub Category", value: subCategory },
+      { label: "Categories", value: categoriesLabel },
+      { label: "Subcategories", value: subcategoriesLabel },
       { label: "SKU", value: sku },
     ];
 
     return [...specEntries, ...baseEntries].filter(
       (entry, index, all) => all.findIndex((candidate) => candidate.label === entry.label) === index,
     );
-  }, [brand, category, product.specifications, sku, subCategory]);
+  }, [brand, categoriesLabel, product.specifications, sku, subcategoriesLabel]);
 
   const isInStock = product.stock?.inStock ?? (product.product_stock_quantity > 0);
   const features = useMemo(() => {
@@ -159,8 +168,8 @@ export function useProductDetail(
       ? "Ready stock and dispatch support available."
       : "Back-order support available with updates.";
 
-    return [`${toSentenceCase(subCategory)} crafted for everyday reliability.`, ...fromTags, stockFeature];
-  }, [isInStock, product.tags, subCategory]);
+    return [`${toSentenceCase(subcategories[0] || categories[0] || "General")} crafted for everyday reliability.`, ...fromTags, stockFeature];
+  }, [categories, isInStock, product.tags, subcategories]);
 
   const resolvedRating = typeof product.rating === "number" && Number.isFinite(product.rating)
     ? Math.max(0, product.rating)
@@ -217,12 +226,17 @@ export function useProductDetail(
 
   const relatedProducts = useMemo(() => {
     const pool = (productsData ?? []).filter((candidate) => candidate.product_id !== product.product_id);
+    const productCatKeys = new Set(categories.map((entry) => entry.toLowerCase()));
 
     return pool
-      .filter((candidate) => (candidate.category && candidate.category === product.category) || candidate.shop_id === product.shop_id)
+      .filter((candidate) => {
+        const candidateCats = normalizeTaxonomyValues(candidate.categories);
+        const matchesCategories = candidateCats.some((entry) => productCatKeys.has(entry.toLowerCase()));
+        return matchesCategories || candidate.shop_id === product.shop_id;
+      })
       .sort((a, b) => (b.soldCount ?? 0) - (a.soldCount ?? 0))
       .slice(0, 6);
-  }, [product.category, product.product_id, product.shop_id, productsData]);
+  }, [categories, product.product_id, product.shop_id, productsData]);
 
   return useMemo(
     () => ({

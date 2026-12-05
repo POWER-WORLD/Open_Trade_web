@@ -100,8 +100,8 @@ export type ShopData = {
   reviewsCount?: number;
   followersCount?: number;
   wishlistCount?: number;
-  seller_space_categories?: string[];
-  seller_space_subcategories?: string[];
+  categories: string[];
+  subcategories: string[];
   tags?: ShopTag[];
   seller?: ShopSeller;
   stats?: ShopStats;

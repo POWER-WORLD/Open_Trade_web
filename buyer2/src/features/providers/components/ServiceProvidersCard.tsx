@@ -24,8 +24,6 @@ export type ServiceProvidersCardProps = {
   logoText?: string;
   name?: string;
   providerType?: string;
-  serviceCategory?: string;
-  specialty?: string;
   tagline?: string;
   description?: string;
   status?: string;
@@ -38,6 +36,7 @@ export type ServiceProvidersCardProps = {
   rate?: string | number;
   tags?: { name: string; color?: string }[];
   categories?: string[];
+  subcategories?: string[];
   isVerified?: boolean;
   verificationLevel?: string;
   onBook?: () => void;
@@ -67,8 +66,6 @@ export type ServiceProvidersCardProps = {
   seller_type?: string;
   sellerRole?: string;
   seller_role?: string;
-  sellerCategory?: string;
-  seller_category?: string;
   businessType?: string;
   business_type?: string;
   seller?: {
@@ -99,7 +96,8 @@ export type ServiceProvidersCardProps = {
     name?: string;
     service_price?: number;
     price?: number;
-    category?: string;
+    categories?: string[];
+    subcategories?: string[];
   }> | string[];
   listedServices?: Array<{
     service_id?: string;
@@ -108,7 +106,8 @@ export type ServiceProvidersCardProps = {
     name?: string;
     service_price?: number;
     price?: number;
-    category?: string;
+    categories?: string[];
+    subcategories?: string[];
   }> | string[];
   services?: Array<{
     service_id?: string;
@@ -162,8 +161,6 @@ function resolveSellerTypeBadge(params: {
   sellerType?: string;
   sellerRole?: string;
   seller_role?: string;
-  sellerCategory?: string;
-  seller_category?: string;
   businessType?: string;
   business_type?: string;
   seller?: {
@@ -188,8 +185,6 @@ function resolveSellerTypeBadge(params: {
     params.sellerType,
     params.sellerRole,
     params.seller_role,
-    params.sellerCategory,
-    params.seller_category,
     params.businessType,
     params.business_type,
     params.seller?.role,
@@ -317,13 +312,12 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   logoImage,
   logoText,
   name = "",
-  serviceCategory,
-  specialty,
   tagline,
   description = "",
   rating,
   reviewsCount,
   categories,
+  subcategories,
   isVerified = true,
   onBook,
   onViewProvider,
@@ -341,8 +335,6 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   seller_type,
   sellerRole,
   seller_role,
-  sellerCategory,
-  seller_category,
   businessType,
   business_type,
   seller,
@@ -380,8 +372,8 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   // 1. Primary Title
   const resolvedName = provider_name || name || "Service Provider";
 
-  // 2. Specialty / Subtitle
-  const resolvedSpecialty = specialty || serviceCategory || tagline || description || "Service Provider";
+  // 2. Subtitle / Primary Taxonomy
+  const resolvedSubtitle = subcategories?.[0] || categories?.[0] || tagline || description || "Service Provider";
 
   // 3. Top-Left Badge: Analyze seller information for SERVICE_SELLER vs HYBRID_SELLER
   const resolvedSellerTypeBadge = resolveSellerTypeBadge({
@@ -391,8 +383,6 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
     sellerType,
     sellerRole,
     seller_role,
-    sellerCategory,
-    seller_category,
     businessType,
     business_type,
     seller,
@@ -402,7 +392,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
 
   // 4. Extract listed services count
   const rawServicesInput = (servicesList || listedServices || services || []) as Array<
-    string | { service_id?: string; id?: string; service_name?: string; name?: string; service_price?: number; price?: number; category?: string }
+    string | { service_id?: string; id?: string; service_name?: string; name?: string; service_price?: number; price?: number; categories?: string[] }
   >;
 
   const resolvedServicesCount = rawServicesInput.filter((item) =>
@@ -514,7 +504,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
             )}
           </div>
           <p className="mt-0.5 truncate text-xs font-medium text-slate-500 leading-tight">
-            {resolvedSpecialty}
+            {resolvedSubtitle}
           </p>
         </div>
       </div>

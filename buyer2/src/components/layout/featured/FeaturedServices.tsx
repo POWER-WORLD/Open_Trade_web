@@ -10,9 +10,6 @@ export interface FeaturedServicesProps {
   servicesData: ServiceData[];
 }
 
-const categoryKey = (value?: string) =>
-  (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-
 export const FeaturedServices = memo(function FeaturedServices({ servicesData }: FeaturedServicesProps) {
   const featuredServices = useMemo(() => getFeaturedServices(servicesData), [servicesData]);
 
@@ -40,7 +37,8 @@ export const FeaturedServices = memo(function FeaturedServices({ servicesData }:
             href={getServiceDetailHref(service.service_id)}
             actionLabel="View Service"
             serviceTitle={service.service_name || service.name}
-            serviceCategory={categoryKey(service.category)}
+            categories={service.categories}
+            subcategories={service.subcategories}
             description={service.service_description || service.description}
             price={service.service_price || service.pricing?.basePrice || 0}
             currency={service.pricing?.currency || "INR"}

@@ -1,5 +1,6 @@
 import { apiRequest } from './apiClient';
 import { notifyBuyerRevalidation } from './revalidationNotifier';
+import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
 
 const CATALOG_BLOCKED_ATTRIBUTE_KEYS = new Set([
   'price',
@@ -67,8 +68,8 @@ export const mapDynamicPayloadToProduct = (payload: Record<string, any> = {}) =>
     shop_id,
     product_name,
     product_description,
-    product_category_id,
-    product_subcategory_id,
+    categories,
+    subcategories,
     product_images,
     product_status,
     product_price,
@@ -76,8 +77,8 @@ export const mapDynamicPayloadToProduct = (payload: Record<string, any> = {}) =>
     ...attributes
   } = payload;
 
-  const normalizedCategory = String(product_category_id || 'general').trim();
-  const normalizedSubcategory = String(product_subcategory_id || 'general').trim();
+  const normalizedCategories = normalizeRequiredCategories(categories);
+  const normalizedSubcategories = normalizeSubcategories(subcategories);
   const sanitizedAttributes = sanitizeAttributes(attributes);
 
   return {
@@ -86,15 +87,11 @@ export const mapDynamicPayloadToProduct = (payload: Record<string, any> = {}) =>
     product_description: String(product_description || '').trim(),
     product_images: normalizeImages(product_images),
     product_status: product_status === 'inactive' ? 'inactive' : 'active',
-    product_category_id: normalizedCategory,
-    product_subcategory_id: normalizedSubcategory,
+    categories: normalizedCategories,
+    subcategories: normalizedSubcategories,
     ...(product_price !== undefined ? { product_price: Number(product_price) } : {}),
     ...(product_stock_quantity !== undefined ? { product_stock_quantity: Number(product_stock_quantity) } : {}),
-    attributes: {
-      ...sanitizedAttributes,
-      ...(normalizedCategory ? { category: normalizedCategory } : {}),
-      ...(normalizedSubcategory ? { subcategory: normalizedSubcategory } : {})
-    }
+    attributes: sanitizedAttributes
   };
 };
 

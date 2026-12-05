@@ -10,9 +10,10 @@ import { ServicesCard } from "@/features/services/components/ServicesCard";
 import { ShopCard } from "@/features/shop/components/ShopCard";
 import type { ProductData } from "@/lib/productData";
 import type { ServiceData } from "@/lib/serviceData";
-import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
+import { useMarketplaceCategories, type MarketplaceSection } from "@/store/marketplaceCategoriesContext";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
+import { normalizeTaxonomyValues } from "@/utils/taxonomy";
 import {
   TRENDING_SHELL_MAX_WIDTH_CLASS,
   getProductCardColumnCount,
@@ -44,7 +45,7 @@ const TRANSITION_MS = 450;
 const MAX_TRENDING_ITEMS = 10;
 const DETAIL_TRENDING_ITEMS = 5;
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
-type TrendingCategory = "shops" | "products" | "services" | "providers";
+type TrendingSection = MarketplaceSection;
 type TrendingItem = ShopData | ProductData | ServiceData | ServiceProviderData;
 type TrendingHandlers = {
   onVisitShop?: (shop: ShopData) => void;
@@ -65,28 +66,28 @@ type TrendingHandlers = {
   catalogIndex?: ProviderCatalogIndex;
 };
 
-const getVisibleCardCount = (category?: TrendingCategory) => {
+const getVisibleCardCount = (section?: TrendingSection) => {
   if (typeof window === "undefined") {
     return 3;
   }
 
-  if (category === "products") {
+  if (section === "products") {
     return getProductCardColumnCount(window.innerWidth);
   }
 
-  if (category === "services") {
+  if (section === "services") {
     return getServiceCardColumnCount(window.innerWidth);
   }
 
-  if (category === "providers") {
+  if (section === "providers") {
     return getProviderCardColumnCount(window.innerWidth);
   }
 
   return getShopCardColumnCount(window.innerWidth);
 };
 
-function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx: number, handlers: TrendingHandlers) {
-  if (category === "shops") {
+function renderTrendingCard(section: TrendingSection, item: TrendingItem, idx: number, handlers: TrendingHandlers) {
+  if (section === "shops") {
     const shop = item as ShopData;
 
     return (
@@ -117,7 +118,9 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         }
         followersCount={shop.followersCount ?? 0}
         seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
-        seller_category={shop.seller?.role || "Individual Seller"}
+        sellerRole={shop.seller?.role || "Individual Seller"}
+        categories={shop.categories}
+        subcategories={shop.subcategories}
         shop_address={shop.shop_address || shop.contact?.address}
         shop_city={shop.shop_city || shop.contact?.city}
         shop_state={shop.shop_state || shop.contact?.state}
@@ -135,7 +138,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
     );
   }
 
-  if (category === "products") {
+  if (section === "products") {
     const product = item as ProductData;
     const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
     const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
@@ -180,9 +183,8 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
     );
   }
 
-  if (category === "services") {
+  if (section === "services") {
     const service = item as ServiceData;
-    const serviceCategory = (service.category || service.service_category_id || "services").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
     const basePrice = service.service_price || service.pricing?.basePrice || 0;
     const currency = service.pricing?.currency || "INR";
     const priceUnit = service.pricing?.type === "hourly" ? "/hr" : "start";
@@ -209,7 +211,8 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         onBook={() => handlers.onViewService?.(service)}
         actionLabel="View Service"
         serviceTitle={service.service_name}
-        serviceCategory={serviceCategory}
+        categories={service.categories}
+        subcategories={service.subcategories}
         description={service.service_description}
         price={basePrice}
         currency={currency}
@@ -274,8 +277,6 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
       shop_type={resolvedSellerType}
       seller_type={resolvedSellerType}
       isHybrid={isHybrid}
-      serviceCategory={(provider.seller_space_categories?.[0] || "services").toLowerCase().replace(/[^a-z0-9]+/g, "_")}
-      specialty={provider.tagline || provider.provider_description || provider.description}
       rating={provider.provider_rating ?? provider.rating}
       reviewsCount={provider.reviewsCount}
       experience={provider.provider_experience ? `${provider.provider_experience} yrs` : (provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined)}
@@ -283,7 +284,8 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
       servicesList={providerServices}
       servicesCount={providerServices.length}
       services_count={providerServices.length}
-      categories={provider.seller_space_categories ?? []}
+      categories={provider.categories ?? []}
+      subcategories={provider.subcategories ?? []}
       jobsCompleted={provider.stats?.jobsCompleted}
       followers_count={provider.followersCount}
       distance={provider.distance}
@@ -303,13 +305,13 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
 }
 
 type TrendingCarouselProps = {
-  category: TrendingCategory;
+  section: TrendingSection;
   items: TrendingItem[];
   title: string;
   handlers: TrendingHandlers;
 };
 
-const TrendingCarousel = memo(function TrendingCarousel({ category, items, title, handlers }: TrendingCarouselProps) {
+const TrendingCarousel = memo(function TrendingCarousel({ section, items, title, handlers }: TrendingCarouselProps) {
   const [visibleCards, setVisibleCards] = useState(3);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
@@ -369,7 +371,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
 
   useEffect(() => {
     const handleResize = () => {
-      setVisibleCards(getVisibleCardCount(category));
+      setVisibleCards(getVisibleCardCount(section));
     };
 
     handleResize();
@@ -379,7 +381,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
     return () => {
       window.removeEventListener("resize", handleResize);
     };
-  }, [category]);
+  }, [section]);
 
   useEffect(() => {
     if (maxIndex <= 0 || isHovered || isUserPaused || !isVisible || !isTabActive || prefersReducedMotion) {
@@ -512,11 +514,11 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
           }}
         >
           {items.map((item, idx) => {
-            const key = `trending-${category}-${idx}`;
+            const key = `trending-${section}-${idx}`;
 
             return (
               <div key={key} style={{ flex: `0 0 ${cardBasisPercent}%` }} className="min-w-0 px-1.5 h-full">
-                {renderTrendingCard(category, item, idx, handlers)}
+                {renderTrendingCard(section, item, idx, handlers)}
               </div>
             );
           })}
@@ -528,7 +530,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
 
 export const TrendingShell = memo(function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
   const router = useRouter();
-  const { activeView, selected_shop_id, selected_provider_id, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
+  const { activeView, selected_shop_id, selected_provider_id, selectedProductData, selectedServiceData, selectedEntity, selectedSection, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategories();
   const shopSlug = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_slug || selectedEntity.data.slug) : null;
   const shopsById = useMemo(() => new Map((shopsData ?? []).map((shop) => [shop.shop_id, shop])), [shopsData]);
   const providersById = useMemo(() => new Map((providersData ?? []).map((provider) => [provider.provider_id, provider])), [providersData]);
@@ -539,7 +541,7 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
       const shopName = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_name || selectedEntity.data.name) : "this Shop";
 
       return {
-        category: "products" as TrendingCategory,
+        section: "products" as TrendingSection,
         items: shopProducts as TrendingItem[],
         title: `Top Products from ${shopName}`,
         isDetailMode: true,
@@ -551,7 +553,7 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
       const providerName = selectedEntity?.type === "provider" ? (selectedEntity.data.provider_name || selectedEntity.data.name) : "this Provider";
 
       return {
-        category: "services" as TrendingCategory,
+        section: "services" as TrendingSection,
         items: providerServices as TrendingItem[],
         title: `Top Services from ${providerName}`,
         isDetailMode: true,
@@ -559,13 +561,17 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
     }
 
     if (activeView === "product_detail" && selectedProductData) {
+      const selectedCatKeys = new Set(normalizeTaxonomyValues(selectedProductData.categories).map((entry) => entry.toLowerCase()));
       const relatedProducts = (productsData ?? [])
         .filter((product) => product.product_id !== selectedProductData.product_id)
-        .filter((product) => product.category === selectedProductData.category || product.shop_id === selectedProductData.shop_id)
+        .filter((product) => {
+          const productCats = normalizeTaxonomyValues(product.categories);
+          return productCats.some((entry) => selectedCatKeys.has(entry.toLowerCase())) || product.shop_id === selectedProductData.shop_id;
+        })
         .slice(0, DETAIL_TRENDING_ITEMS);
 
       return {
-        category: "products" as TrendingCategory,
+        section: "products" as TrendingSection,
         items: relatedProducts as TrendingItem[],
         title: `Related to ${selectedProductData.product_name}`,
         isDetailMode: true,
@@ -573,13 +579,17 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
     }
 
     if (activeView === "service_detail" && selectedServiceData) {
+      const selectedCatKeys = new Set(normalizeTaxonomyValues(selectedServiceData.categories).map((entry) => entry.toLowerCase()));
       const relatedServices = (servicesData ?? [])
         .filter((service) => service.service_id !== selectedServiceData.service_id)
-        .filter((service) => service.provider_id === selectedServiceData.provider_id || service.category === selectedServiceData.category)
+        .filter((service) => {
+          const serviceCats = normalizeTaxonomyValues(service.categories);
+          return service.provider_id === selectedServiceData.provider_id || serviceCats.some((entry) => selectedCatKeys.has(entry.toLowerCase()));
+        })
         .slice(0, DETAIL_TRENDING_ITEMS);
 
       return {
-        category: "services" as TrendingCategory,
+        section: "services" as TrendingSection,
         items: relatedServices as TrendingItem[],
         title: `Related to ${selectedServiceData.service_name}`,
         isDetailMode: true,
@@ -590,24 +600,24 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
   }, [activeView, productsData, selectedEntity, selectedProductData, selected_provider_id, selectedServiceData, selected_shop_id, servicesData]);
 
   const globalTopItems = useMemo(() => {
-    if (selectedCategory === "shops") {
+    if (selectedSection === "shops") {
       return [...(shopsData ?? [])].sort((a, b) => (b.wishlistCount ?? 0) - (a.wishlistCount ?? 0)).slice(0, MAX_TRENDING_ITEMS);
     }
 
-    if (selectedCategory === "products") {
+    if (selectedSection === "products") {
       return [...(productsData ?? [])].sort((a, b) => (b.soldCount ?? 0) - (a.soldCount ?? 0)).slice(0, MAX_TRENDING_ITEMS);
     }
 
-    if (selectedCategory === "services") {
+    if (selectedSection === "services") {
       return [...(servicesData ?? [])].sort((a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0)).slice(0, MAX_TRENDING_ITEMS);
     }
 
     return [...(providersData ?? [])].sort((a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0)).slice(0, MAX_TRENDING_ITEMS);
-  }, [selectedCategory, shopsData, productsData, servicesData, providersData]);
+  }, [selectedSection, shopsData, productsData, servicesData, providersData]);
 
-  const category = detailTrendingConfig?.category ?? (selectedCategory as TrendingCategory);
+  const section = detailTrendingConfig?.section ?? selectedSection;
   const items = detailTrendingConfig?.items ?? globalTopItems;
-  const title = detailTrendingConfig?.title ?? `Top 10 ${category}`;
+  const title = detailTrendingConfig?.title ?? `Top 10 ${section}`;
   const isDetailMode = detailTrendingConfig?.isDetailMode ?? false;
 
   const catalogIndex = useMemo(
@@ -669,8 +679,8 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
       })
       .join("-");
 
-    return `${activeView}-${category}-${ids}`;
-  }, [activeView, category, items]);
+    return `${activeView}-${section}-${ids}`;
+  }, [activeView, section, items]);
 
   const shouldRenderChildren = Boolean(children) && !isDetailMode;
 
@@ -690,7 +700,7 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
             <p className="mt-1 text-xs text-slate-500">Check back soon for freshly trending storefronts, products, and services.</p>
           </div>
         ) : (
-          <TrendingCarousel key={carouselKey} category={category} items={items} title={title} handlers={handlers} />
+          <TrendingCarousel key={carouselKey} section={section} items={items} title={title} handlers={handlers} />
         )}
       </div>
     </section>

@@ -92,7 +92,7 @@ export const DealsShell = memo(function DealsShell({ productsData, servicesData,
             {/* Accessible Tab Switcher */}
             <div
               role="tablist"
-              aria-label="Deals Category Tabs"
+              aria-label="Deals Section Tabs"
               className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 shadow-2xs"
             >
               <button

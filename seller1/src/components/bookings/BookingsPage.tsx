@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { formatTaxonomyList, normalizeTaxonomyValues } from '@/lib/taxonomy';
 import { bookingService } from '@/services/bookingService';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
@@ -45,7 +46,8 @@ interface RawBooking {
   service_name?: string;
   service_image?: string;
   service_thumbnail?: string;
-  service_category?: string;
+  categories?: string[] | string;
+  subcategories?: string[] | string;
   status?: string;
   notes?: string;
   executor_id?: string | number;
@@ -65,7 +67,7 @@ interface Booking {
   buyerPhone: string;
   serviceName: string;
   serviceImage: string;
-  serviceCategory: string;
+  categories: string[];
   executor_id: string;
   executorName: string;
   executorPhone: string;
@@ -199,7 +201,7 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     buyerPhone: asString(rawBooking.buyer_phone, '—'),
     serviceName: asString(rawBooking.service_name, 'Service booking'),
     serviceImage: asString(rawBooking.service_image ?? rawBooking.service_thumbnail),
-    serviceCategory: asString(rawBooking.service_category, '—'),
+    categories: normalizeTaxonomyValues(rawBooking.categories),
     executor_id: asString(rawBooking.executor_id, '—'),
     executorName: asString(rawBooking.executor_name, 'Unassigned'),
     executorPhone: asString(rawBooking.executor_phone, '—'),
@@ -339,7 +341,7 @@ export const BookingsPage: React.FC = () => {
         booking.buyerPhone.toLowerCase().includes(normalizedSearch) ||
         booking.service_id.toLowerCase().includes(normalizedSearch) ||
         booking.serviceName.toLowerCase().includes(normalizedSearch) ||
-        booking.serviceCategory.toLowerCase().includes(normalizedSearch) ||
+        formatTaxonomyList(booking.categories, '').toLowerCase().includes(normalizedSearch) ||
         booking.executorName.toLowerCase().includes(normalizedSearch) ||
         booking.executor_id.toLowerCase().includes(normalizedSearch) ||
         booking.location.toLowerCase().includes(normalizedSearch) ||
@@ -568,7 +570,7 @@ export const BookingsPage: React.FC = () => {
                             </div>
                             <div className="space-y-1">
                               <div className="max-w-[180px] truncate text-sm font-semibold text-slate-900">{booking.serviceName}</div>
-                              <div className="text-xs text-slate-500">{booking.serviceCategory}</div>
+                              <div className="text-xs text-slate-500">{formatTaxonomyList(booking.categories)}</div>
                               <div className="text-xs text-slate-400">Service ID: {booking.service_id}</div>
                             </div>
                           </div>

@@ -5,8 +5,9 @@ import { useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '@/views/sellerloginragistration/Sellertypes';
 import { createProductFromDynamicPayload, mapDynamicPayloadToProduct, updateProduct } from '@/services/productService';
-import { getProductFormConfig } from '@/config/modules/productsmanagement/subcategoryFields';
-import DynamicCategoryForm from '@/components/forms/DynamicCategoryForm';
+import { getProductFormConfig } from '@/config/modules/productsmanagement/subcategoriesFields';
+import DynamicCategoriesForm from '@/components/forms/DynamicCategoriesForm';
+import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
 
 declare global {
   interface Window {
@@ -25,12 +26,12 @@ const toSnakeCase = (value = ''): string => {
     .trim();
 };
 
-const normalizeSubcategory = (value: any): string => {
+const normalizeSubcategoriesKey = (value: any): string => {
   if (typeof value !== 'string') return '';
-  return toSnakeCase(value.replace(/^seller_subcategory:/i, '').replace(/^subcategory:/i, ''));
+  return toSnakeCase(value.replace(/^seller_subcategories:/i, '').replace(/^subcategories:/i, ''));
 };
 
-const SUBCATEGORY_PAGE_MAP: Record<string, boolean> = {
+const SUBCATEGORIES_PAGE_MAP: Record<string, boolean> = {
   fashion: true,
   electronics: true,
   home_decor: true,
@@ -68,7 +69,7 @@ const SUBCATEGORY_PAGE_MAP: Record<string, boolean> = {
   ebooks: true
 };
 
-const PRODUCT_PARENT_SUBCATEGORY_MAP: Record<string, any[]> = {
+const PRODUCT_PARENT_SUBCATEGORIES_MAP: Record<string, any[]> = {
   individual_retail: (subcategoriesOptions as any).individual_retail || [],
   business_seller: (subcategoriesOptions as any).business_seller || [],
   manufacturer: (subcategoriesOptions as any).manufacturer || [],
@@ -79,33 +80,29 @@ const PRODUCT_PARENT_SUBCATEGORY_MAP: Record<string, any[]> = {
   digital_product: (subcategoriesOptions as any).digital_product || []
 };
 
-const PRODUCT_CHILD_SUBCATEGORY_VALUES = Object.values(PRODUCT_PARENT_SUBCATEGORY_MAP)
-  .flat()
-  .map((option: any) => option.value);
-
-const SUBCATEGORY_LABEL_MAP = Object.values(subcategoriesOptions as any)
+const SUBCATEGORIES_LABEL_MAP = Object.values(subcategoriesOptions as any)
   .flat()
   .reduce((accumulator: Record<string, string>, option: any) => {
     accumulator[option.value] = option.label;
     return accumulator;
   }, {});
 
-const toReadableLabel = (subcategory: string): string => {
-  return subcategory
+const toReadableLabel = (subcategoriesKey: string): string => {
+  return subcategoriesKey
     .split('_')
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 };
 
-const getSubcategoryLabel = (value: string): string => SUBCATEGORY_LABEL_MAP[value] || toReadableLabel(value);
+const getSubcategoriesLabel = (value: string): string => SUBCATEGORIES_LABEL_MAP[value] || toReadableLabel(value);
 
 const buildEditPayload = (product: any): Record<string, any> => {
   const attributes = product?.attributes && typeof product.attributes === 'object' ? product.attributes : {};
 
   return {
-    product_category_id: product?.product_category_id || '',
-    product_subcategory_id: product?.product_subcategory_id || '',
+    categories: normalizeRequiredCategories(product?.categories),
+    subcategories: normalizeSubcategories(product?.subcategories),
     product_name: product?.product_name || '',
     product_description: product?.product_description || '',
     product_status: product?.product_status || 'active',
@@ -177,21 +174,21 @@ const sanitizeCatalogPayload = (payload: Record<string, any> = {}): Record<strin
   return nextPayload;
 };
 
-const normalizeRawSubcategoryInput = (rawSubcategories: any): string[] => {
+const normalizeRawSubcategoriesInput = (rawSubcategories: any): string[] => {
   if (Array.isArray(rawSubcategories)) {
     return rawSubcategories
       .flatMap((item) => {
         if (typeof item === 'string') return item.split(',');
         return [];
       })
-      .map((item) => normalizeSubcategory(item))
+      .map((item) => normalizeSubcategoriesKey(item))
       .filter(Boolean);
   }
 
   if (typeof rawSubcategories === 'string') {
     return rawSubcategories
       .split(',')
-      .map((item) => normalizeSubcategory(item))
+      .map((item) => normalizeSubcategoriesKey(item))
       .filter(Boolean);
   }
 
@@ -201,11 +198,11 @@ const normalizeRawSubcategoryInput = (rawSubcategories: any): string[] => {
 const buildLabelAliasMap = (): Record<string, string> => {
   const aliasMap: Record<string, string> = {};
 
-  Object.values(PRODUCT_PARENT_SUBCATEGORY_MAP)
+  Object.values(PRODUCT_PARENT_SUBCATEGORIES_MAP)
     .flat()
     .forEach((option: any) => {
-      aliasMap[normalizeSubcategory(option.value)] = option.value;
-      aliasMap[normalizeSubcategory(option.label)] = option.value;
+      aliasMap[normalizeSubcategoriesKey(option.value)] = option.value;
+      aliasMap[normalizeSubcategoriesKey(option.label)] = option.value;
     });
 
   return aliasMap;
@@ -219,13 +216,13 @@ const expandProductSubcategories = (normalizedValues: string[]): string[] => {
   normalizedValues.forEach((value) => {
     const canonicalValue = LABEL_ALIAS_MAP[value] || value;
 
-    if (SUBCATEGORY_PAGE_MAP[canonicalValue]) {
+    if (SUBCATEGORIES_PAGE_MAP[canonicalValue]) {
       resolved.push(canonicalValue);
       return;
     }
 
-    if (PRODUCT_PARENT_SUBCATEGORY_MAP[canonicalValue]) {
-      PRODUCT_PARENT_SUBCATEGORY_MAP[canonicalValue].forEach((option) => {
+    if (PRODUCT_PARENT_SUBCATEGORIES_MAP[canonicalValue]) {
+      PRODUCT_PARENT_SUBCATEGORIES_MAP[canonicalValue].forEach((option) => {
         resolved.push(option.value);
       });
       return;
@@ -242,15 +239,15 @@ const expandProductSubcategories = (normalizedValues: string[]): string[] => {
 
 const getSellerSubcategories = (currentUser: any): string[] => {
   const rawSubcategories = currentUser?.subcategories || [];
-  const normalized = normalizeRawSubcategoryInput(rawSubcategories);
+  const normalized = normalizeRawSubcategoriesInput(rawSubcategories);
   const expanded = expandProductSubcategories(normalized);
 
   return [...new Set(expanded)];
 };
 
-const UnavailableSubcategoryPage: FC<{ subcategory: string }> = ({ subcategory }) => (
+const UnavailableSubcategoriesPage: FC<{ subcategoriesKey: string }> = ({ subcategoriesKey }) => (
   <div className="p-8 bg-white rounded-lg border">
-    <h1 className="text-2xl font-semibold text-gray-900">{getSubcategoryLabel(subcategory)}</h1>
+    <h1 className="text-2xl font-semibold text-gray-900">{getSubcategoriesLabel(subcategoriesKey)}</h1>
     <p className="mt-3 text-sm text-gray-600">We are working on this page.</p>
   </div>
 );
@@ -262,40 +259,41 @@ const AddProductPage: FC = () => {
   const currentShopId = currentUser?.shop_id || '';
   const editProduct = (location as any).state?.product;
   const isEditMode = Boolean(routeProductId && editProduct);
+  const sellerCategories = useMemo(() => normalizeRequiredCategories(currentUser?.categories), [currentUser]);
   const sellerSubcategories = useMemo(() => getSellerSubcategories(currentUser), [currentUser]);
   const editPayload = useMemo(() => (isEditMode ? buildEditPayload(editProduct) : null), [isEditMode, editProduct]);
 
-  const subcategoryEntries = useMemo(() => {
-    return sellerSubcategories.map((subcategory) => ({
-      subcategory,
-      component: SUBCATEGORY_PAGE_MAP[subcategory]
+  const subcategoriesEntries = useMemo(() => {
+    return sellerSubcategories.map((subcategoriesKey) => ({
+      subcategoriesKey,
+      component: SUBCATEGORIES_PAGE_MAP[subcategoriesKey]
     }));
   }, [sellerSubcategories]);
 
-  const [activeSubcategory, setActiveSubcategory] = useState<string>('');
+  const [activeSubcategoriesKey, setActiveSubcategoriesKey] = useState<string>('');
   const formSectionRef = useRef<HTMLElement | null>(null);
   const [sidebarMaxHeight, setSidebarMaxHeight] = useState<number | null>(null);
-  const hasManySubcategories = subcategoryEntries.length > 2;
+  const hasManySubcategories = subcategoriesEntries.length > 2;
 
   useEffect(() => {
-    if (!subcategoryEntries.length) {
-      setActiveSubcategory('');
+    if (!subcategoriesEntries.length) {
+      setActiveSubcategoriesKey('');
       return;
     }
 
-    if (!subcategoryEntries.some((entry) => entry.subcategory === activeSubcategory)) {
-      setActiveSubcategory(subcategoryEntries[0].subcategory);
+    if (!subcategoriesEntries.some((entry) => entry.subcategoriesKey === activeSubcategoriesKey)) {
+      setActiveSubcategoriesKey(subcategoriesEntries[0].subcategoriesKey);
     }
-  }, [subcategoryEntries, activeSubcategory]);
+  }, [subcategoriesEntries, activeSubcategoriesKey]);
 
   useEffect(() => {
-    if (!isEditMode || !editPayload?.product_subcategory_id || !subcategoryEntries.length) return;
+    if (!isEditMode || !editPayload?.subcategories?.length || !subcategoriesEntries.length) return;
 
-    const normalizedEditSubcategory = normalizeSubcategory(editPayload.product_subcategory_id);
-    if (subcategoryEntries.some((entry) => entry.subcategory === normalizedEditSubcategory)) {
-      setActiveSubcategory(normalizedEditSubcategory);
+    const normalizedEditSubcategories = normalizeSubcategoriesKey(editPayload.subcategories[0]);
+    if (subcategoriesEntries.some((entry) => entry.subcategoriesKey === normalizedEditSubcategories)) {
+      setActiveSubcategoriesKey(normalizedEditSubcategories);
     }
-  }, [isEditMode, editPayload, subcategoryEntries]);
+  }, [isEditMode, editPayload, subcategoriesEntries]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -338,15 +336,15 @@ const AddProductPage: FC = () => {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!isEditMode || !editPayload || !activeSubcategory) return;
+    if (!isEditMode || !editPayload || !activeSubcategoriesKey) return;
 
-    const editSubcategory = normalizeSubcategory(editPayload.product_subcategory_id || '');
-    if (!editSubcategory || editSubcategory !== activeSubcategory) return;
+    const editSubcategories = normalizeSubcategoriesKey(editPayload.subcategories?.[0] || '');
+    if (!editSubcategories || editSubcategories !== activeSubcategoriesKey) return;
 
     const formData: any = {
       ...editPayload,
-      product_subcategory_id: editSubcategory,
-      product_category_id: editPayload.product_category_id
+      subcategories: [editSubcategories],
+      categories: normalizeRequiredCategories(editPayload.categories)
     };
 
     const applyValue = (field: any, value: string) => {
@@ -385,7 +383,7 @@ const AddProductPage: FC = () => {
     }, 0);
 
     return () => clearTimeout(timer);
-  }, [isEditMode, editPayload, activeSubcategory]);
+  }, [isEditMode, editPayload, activeSubcategoriesKey]);
 
   useEffect(() => {
     if (!hasManySubcategories || typeof window === 'undefined') {
@@ -414,9 +412,9 @@ const AddProductPage: FC = () => {
 
     window.addEventListener('resize', updateSidebarHeight);
     return () => window.removeEventListener('resize', updateSidebarHeight);
-  }, [hasManySubcategories, activeSubcategory]);
+  }, [hasManySubcategories, activeSubcategoriesKey]);
 
-  const activeConfig = useMemo(() => getProductFormConfig(activeSubcategory), [activeSubcategory]);
+  const activeConfig = useMemo(() => getProductFormConfig(activeSubcategoriesKey), [activeSubcategoriesKey]);
 
   if (Boolean(routeProductId) && !editProduct) {
     return (
@@ -431,7 +429,7 @@ const AddProductPage: FC = () => {
     return (
       <div className="p-8 bg-white rounded-lg border">
         <h1 className="text-2xl font-semibold text-gray-900">Add Product</h1>
-        <p className="mt-3 text-sm text-gray-600">No product subcategory found for this seller profile.</p>
+        <p className="mt-3 text-sm text-gray-600">No product subcategories found for this seller profile.</p>
       </div>
     );
   }
@@ -439,34 +437,34 @@ const AddProductPage: FC = () => {
   if (!hasManySubcategories) {
     return (
       <div className="space-y-6">
-        {subcategoryEntries.length > 1 && (
+        {subcategoriesEntries.length > 1 && (
           <div className="bg-white border rounded-lg p-8 flex gap-3">
-            {subcategoryEntries.map((entry) => (
+            {subcategoriesEntries.map((entry) => (
               <button
-                key={entry.subcategory}
+                key={entry.subcategoriesKey}
                 type="button"
-                onClick={() => setActiveSubcategory(entry.subcategory)}
+                onClick={() => setActiveSubcategoriesKey(entry.subcategoriesKey)}
                 className={`px-4 py-2 rounded-md text-sm font-medium border ${
-                  activeSubcategory === entry.subcategory
+                  activeSubcategoriesKey === entry.subcategoriesKey
                     ? 'bg-gray-900 text-white border-gray-900'
                     : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                 }`}
               >
-                {getSubcategoryLabel(entry.subcategory)}
+                {getSubcategoriesLabel(entry.subcategoriesKey)}
               </button>
             ))}
           </div>
         )}
 
-        {activeSubcategory ? (
-          <DynamicCategoryForm
-            sellerType={currentUser?.sellerType || currentUser?.category || ''}
-            sellerSubType={activeSubcategory}
+        {activeSubcategoriesKey ? (
+          <DynamicCategoriesForm
+            categories={sellerCategories}
+            subcategories={[activeSubcategoriesKey]}
             editPayload={editPayload}
             config={activeConfig}
           />
         ) : (
-          <UnavailableSubcategoryPage subcategory={activeSubcategory} />
+          <UnavailableSubcategoriesPage subcategoriesKey={activeSubcategoriesKey} />
         )}
       </div>
     );
@@ -480,33 +478,33 @@ const AddProductPage: FC = () => {
       >
         <h2 className="text-sm font-semibold text-gray-900 px-2 py-1">Subcategories</h2>
         <nav className="mt-2 flex gap-2 overflow-x-auto pb-1 md:flex-col md:flex-1 md:min-h-0 md:overflow-y-auto md:overflow-x-hidden pr-1">
-          {subcategoryEntries.map((entry) => (
+          {subcategoriesEntries.map((entry) => (
             <button
-              key={entry.subcategory}
+              key={entry.subcategoriesKey}
               type="button"
-              onClick={() => setActiveSubcategory(entry.subcategory)}
+              onClick={() => setActiveSubcategoriesKey(entry.subcategoriesKey)}
               className={`shrink-0 md:shrink text-left px-3 py-2 rounded-md text-sm border ${
-                activeSubcategory === entry.subcategory
+                activeSubcategoriesKey === entry.subcategoriesKey
                   ? 'bg-gray-900 text-white border-gray-900'
                   : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
               }`}
             >
-              {getSubcategoryLabel(entry.subcategory)}
+              {getSubcategoriesLabel(entry.subcategoriesKey)}
             </button>
           ))}
         </nav>
       </aside>
 
       <section ref={formSectionRef as any} className="space-y-6">
-        {activeSubcategory ? (
-          <DynamicCategoryForm
-            sellerType={currentUser?.sellerType || currentUser?.category || ''}
-            sellerSubType={activeSubcategory}
+        {activeSubcategoriesKey ? (
+          <DynamicCategoriesForm
+            categories={sellerCategories}
+            subcategories={[activeSubcategoriesKey]}
             editPayload={editPayload}
             config={activeConfig}
           />
         ) : (
-          <UnavailableSubcategoryPage subcategory={activeSubcategory} />
+          <UnavailableSubcategoriesPage subcategoriesKey={activeSubcategoriesKey} />
         )}
       </section>
     </div>

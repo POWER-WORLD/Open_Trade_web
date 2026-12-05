@@ -125,7 +125,8 @@ export interface ServiceExecutor {
   provider_rating: number;
   provider_experience: number;
   completedServices: number;
-  serviceCategories: string[];
+  categories: string[];
+  subcategories?: string[];
   online?: boolean;
 }
 
@@ -150,7 +151,8 @@ export interface ServiceApplication {
   emergencyContact?: string;
   availability?: string;
   skills?: string;
-  serviceCategories?: string[];
+  categories?: string[];
+  subcategories?: string[];
   experienceYears?: number;
   certifications?: string;
   preferredWorkingZones?: string;
@@ -394,7 +396,7 @@ export interface ServiceExecutorsParams {
   limit?: number;
   q?: string;
   status?: string;
-  category?: string;
+  categories?: string;
   token: string;
 }
 
@@ -403,7 +405,7 @@ export interface ServiceApplicationsParams {
   limit?: number;
   q?: string;
   status?: string;
-  category?: string;
+  categories?: string;
   token: string;
 }
 
@@ -419,13 +421,13 @@ export interface ServiceAssignmentsParams {
  * Fetch all service executors for this seller's workforce.
  */
 export const fetchServiceExecutors = async (params: ServiceExecutorsParams): Promise<PaginatedResponse<ServiceExecutor>> => {
-  const { token, page, limit, q, status, category } = params;
+  const { token, page, limit, q, status, categories } = params;
   const query = new URLSearchParams();
   if (page) query.set('page', String(page));
   if (limit) query.set('limit', String(limit));
   if (q) query.set('q', q);
   if (status) query.set('status', status);
-  if (category) query.set('category', category);
+  if (categories) query.set('categories', categories);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
   return apiRequest(`/api/seller/workforce/service/executors${qs}`, { method: 'GET', token });
@@ -439,16 +441,16 @@ export const fetchServiceExecutor = async (employeeId: string, token: string): P
 };
 
 /**
- * Fetch service executor applications for this shop (filtered by status, search, category).
+ * Fetch service executor applications for this shop (filtered by status, search, categories).
  */
 export const fetchServiceApplications = async (params: ServiceApplicationsParams): Promise<PaginatedResponse<ServiceApplication>> => {
-  const { token, page, limit, q, status, category } = params;
+  const { token, page, limit, q, status, categories } = params;
   const query = new URLSearchParams();
   if (page) query.set('page', String(page));
   if (limit) query.set('limit', String(limit));
   if (q) query.set('q', q);
   if (status) query.set('status', status);
-  if (category) query.set('category', category);
+  if (categories) query.set('categories', categories);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
   return apiRequest(`/api/seller/workforce/service/applications${qs}`, { method: 'GET', token });
@@ -470,7 +472,8 @@ export const approveServiceApplication = async (
     tempPassword?: string;
     reviewNotes?: string;
     assignedRegions?: string[];
-    assignedCategories?: string[];
+    categories?: string[];
+    subcategories?: string[];
     compensationRate?: string | number;
     verificationChecklist?: Record<string, boolean>;
     trustScore?: number;

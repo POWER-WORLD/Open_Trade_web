@@ -6,6 +6,7 @@ import { validateBody } from '../../shared/middleware/validate.js';
 import { ServicesService } from './services.service.js';
 import { ServicesController } from './services.controller.js';
 import { isValidHttpUrl } from '../../shared/utils/imageValidation.js';
+import { normalizeTaxonomyValues } from '../../shared/utils/taxonomyHelper.js';
 
 const router = Router();
 
@@ -28,12 +29,23 @@ const validateServiceImages = (images, ctx) => {
   });
 };
 
+const normalizeTaxonomyInput = (value) => {
+  if (value === undefined || value === null) return undefined;
+  return normalizeTaxonomyValues(value);
+};
+
 const createServiceSchema = z
   .object({
     service_name: z.string().trim().min(1, 'service_name is required'),
     service_description: z.string().optional().default(''),
-    service_category_id: z.string().trim().min(1, 'service_category_id is required'),
-    service_subcategory_id: z.string().trim().min(1, 'service_subcategory_id is required'),
+    categories: z.preprocess(
+      normalizeTaxonomyInput,
+      z.array(z.string().trim()).min(1, 'At least one entry in categories is required')
+    ),
+    subcategories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()))
+      .optional()
+      .default([]),
     service_price: z.coerce.number().min(0, 'service_price must be greater than or equal to 0'),
     service_images: z.array(z.string().trim()).optional().default([]),
     service_status: z.enum(['active', 'inactive']).optional().default('active'),
@@ -48,8 +60,12 @@ const updateServiceSchema = z
   .object({
     service_name: z.string().trim().min(1).optional(),
     service_description: z.string().optional(),
-    service_category_id: z.string().trim().optional(),
-    service_subcategory_id: z.string().trim().optional(),
+    categories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()).min(1, 'At least one entry in categories is required'))
+      .optional(),
+    subcategories: z
+      .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()))
+      .optional(),
     service_price: z.coerce.number().min(0).optional(),
     service_images: z.array(z.string().trim()).optional(),
     service_status: z.enum(['active', 'inactive']).optional(),

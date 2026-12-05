@@ -8,6 +8,7 @@ import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { getProducts } from '@/services/productService';
+import { formatTaxonomyList, normalizeRequiredCategories } from '@/lib/taxonomy';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
@@ -59,7 +60,7 @@ const ProductPerformancePage: React.FC = () => {
     return productList.map((p: any, idx: number) => {
       const id = String(p.product_id || p._id || p.id || `prd_${idx + 1}`);
       const name = String(p.product_name || p.name || p.title || 'Product Item');
-      const cat = String(p.product_category_id || p.category || p.attributes?.category || 'General');
+      const productCategories = normalizeRequiredCategories(p.categories, ['General']);
       const price = Number(p.price || p.sellingPrice || p.attributes?.price || p.pricing?.salePrice || 0);
       const stock = Number(p.stockQuantity || p.attributes?.stockQuantity || p.inventory?.inventory_available_quantity || 0);
       const qtySold = Number(p.quantitySold || p.salesCount || 0);
@@ -70,7 +71,7 @@ const ProductPerformancePage: React.FC = () => {
         id,
         name,
         sku: String(p.sku || p.attributes?.sku || id.toUpperCase()),
-        category: cat,
+        categories: productCategories,
         price,
         quantitySold: qtySold,
         totalRevenue: totalRev,
@@ -93,15 +94,17 @@ const ProductPerformancePage: React.FC = () => {
     };
   }, [products]);
 
-  // Aggregate category data for charts
-  const categoryChartData = useMemo(() => {
+  // Aggregate categories data for charts
+  const categoriesChartData = useMemo(() => {
     const map: Record<string, { name: string; sales: number; revenue: number }> = {};
     products.forEach((p) => {
-      if (!map[p.category]) {
-        map[p.category] = { name: p.category, sales: 0, revenue: 0 };
-      }
-      map[p.category].sales += p.quantitySold;
-      map[p.category].revenue += p.totalRevenue;
+      p.categories.forEach((catName) => {
+        if (!map[catName]) {
+          map[catName] = { name: catName, sales: 0, revenue: 0 };
+        }
+        map[catName].sales += p.quantitySold;
+        map[catName].revenue += p.totalRevenue;
+      });
     });
     return Object.values(map);
   }, [products]);
@@ -109,7 +112,12 @@ const ProductPerformancePage: React.FC = () => {
   const columns = [
     { key: 'name', label: 'Product Name', sortable: true },
     { key: 'sku', label: 'SKU' },
-    { key: 'category', label: 'Category', sortable: true },
+    {
+      key: 'categories',
+      label: 'Categories',
+      sortable: true,
+      render: (row: any) => <span>{formatTaxonomyList(row.categories, 'General')}</span>
+    },
     { 
       key: 'price', 
       label: 'Price', 
@@ -236,24 +244,24 @@ const ProductPerformancePage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Sales Distribution by Category</CardTitle>
+            <CardTitle>Sales Distribution by Categories</CardTitle>
             <p className="text-xs text-slate-500 mt-1">Total revenue collected grouped by shop divisions.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            {categoryChartData.length === 0 ? (
+            {categoriesChartData.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
                 <Package className="w-8 h-8 mb-2 stroke-1" />
                 No sales or catalog categories recorded yet.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryChartData}>
+                <BarChart data={categoriesChartData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v}`} />
                   <Tooltip formatter={(value: any) => [formatCurrency(Number(value)), 'Revenue']} />
                   <Bar dataKey="revenue" fill="#6366f1" radius={[6, 6, 0, 0]}>
-                    {categoryChartData.map((_, index) => (
+                    {categoriesChartData.map((_, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Bar>
@@ -265,11 +273,11 @@ const ProductPerformancePage: React.FC = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle>Units Sold by Category</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Quantity of items purchased grouped by category.</p>
+            <CardTitle>Units Sold by Categories</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Quantity of items purchased grouped by categories.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            {categoryChartData.length === 0 || categoryChartData.every((c) => c.sales === 0) ? (
+            {categoriesChartData.length === 0 || categoriesChartData.every((c) => c.sales === 0) ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
                 <ShoppingCart className="w-8 h-8 mb-2 stroke-1" />
                 No units sold yet.
@@ -278,7 +286,7 @@ const ProductPerformancePage: React.FC = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={categoryChartData}
+                    data={categoriesChartData}
                     cx="50%"
                     cy="50%"
                     innerRadius={60}
@@ -286,7 +294,7 @@ const ProductPerformancePage: React.FC = () => {
                     paddingAngle={3}
                     dataKey="sales"
                   >
-                    {categoryChartData.map((_, index) => (
+                    {categoriesChartData.map((_, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
@@ -310,7 +318,7 @@ const ProductPerformancePage: React.FC = () => {
             <EmptyState
               icon={Package}
               title="No products found in catalog"
-              description="Add products to your catalog to track category performance and sales."
+              description="Add products to your catalog to track categories performance and sales."
               compact
             />
           ) : (

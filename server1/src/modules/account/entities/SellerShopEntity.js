@@ -1,63 +1,19 @@
 import mongoose from 'mongoose';
+import {
+  normalizeEntityTaxonomy,
+  normalizeRequiredCategories,
+  normalizeSubcategories,
+  normalizeTaxonomyValues
+} from '../../../shared/utils/taxonomyHelper.js';
 
 const SHOP_STATUSES = ['active', 'inactive', 'suspended', 'archived', 'draft'];
 const LOCATION_TYPES = ['online_only', 'physical_store', 'both'];
 const SPACE_TYPES = ['goods', 'services', 'hybrid_seller'];
 
-export const toUniqueStringArray = (...values) => {
-  const collected = [];
-  const seen = new Set();
+export { normalizeTaxonomyValues };
 
-  const pushValue = (input) => {
-    if (Array.isArray(input)) {
-      input.forEach(pushValue);
-      return;
-    }
-
-    if (typeof input === 'string') {
-      const trimmed = input.trim();
-      if (!trimmed) return;
-
-      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          pushValue(parsed);
-          return;
-        } catch {
-          // Fall back to treating the value as plain text.
-        }
-      }
-
-      trimmed
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean)
-        .forEach((item) => {
-          if (!seen.has(item)) {
-            seen.add(item);
-            collected.push(item);
-          }
-        });
-      return;
-    }
-
-    if (input !== null && input !== undefined) {
-      const normalized = String(input).trim();
-      if (normalized && !seen.has(normalized)) {
-        seen.add(normalized);
-        collected.push(normalized);
-      }
-    }
-  };
-
-  values.forEach(pushValue);
-  return collected;
-};
-
-export const normalizeShopTaxonomyFields = ({ seller_space_categories, seller_space_subcategories } = {}) => ({
-  seller_space_categories: toUniqueStringArray(seller_space_categories),
-  seller_space_subcategories: toUniqueStringArray(seller_space_subcategories)
-});
+export const normalizeShopTaxonomyFields = ({ categories, subcategories } = {}) =>
+  normalizeEntityTaxonomy({ categories, subcategories });
 
 const sellerShopSchema = new mongoose.Schema(
   {
@@ -155,8 +111,8 @@ const sellerShopSchema = new mongoose.Schema(
         message: 'shop_type must be one of: goods | services | hybrid_seller. Got "{VALUE}".'
       }
     },
-    seller_space_categories: { type: [String], default: [] },
-    seller_space_subcategories: { type: [String], default: [] },
+    categories: { type: [String], required: true, default: ['general'], index: true },
+    subcategories: { type: [String], required: true, default: [], index: true },
     shop_images: { type: [String], default: [] },
     shop_email: { type: String, default: null, trim: true },
     business_email: { type: String, default: null, trim: true },
@@ -199,13 +155,8 @@ sellerShopSchema.pre('save', function (next) {
     this.shop_visibility = 'public';
   }
 
-  if (Array.isArray(this.seller_space_categories)) {
-    this.seller_space_categories = toUniqueStringArray(this.seller_space_categories);
-  }
-
-  if (Array.isArray(this.seller_space_subcategories)) {
-    this.seller_space_subcategories = toUniqueStringArray(this.seller_space_subcategories);
-  }
+  this.categories = normalizeRequiredCategories(this.categories);
+  this.subcategories = normalizeSubcategories(this.subcategories);
 
   next();
 });

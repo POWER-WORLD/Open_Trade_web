@@ -1,8 +1,13 @@
 import { AppError } from '../../../shared/base/AppError.js';
+import {
+  normalizeRequiredCategories,
+  normalizeSubcategories
+} from '../../../shared/utils/taxonomyHelper.js';
 
 const SHARED_FIELDS = new Set([
   'country',
-  'sellerCategory',
+  'categories',
+  'subcategories',
   'legalFullName',
   'dateOfBirth',
   'businessLegalName',
@@ -55,17 +60,15 @@ const toDateOnly = (value) => {
 };
 
 const normalizeCategories = (shop) => {
-  const categories = Array.isArray(shop?.seller_space_categories)
-    ? shop.seller_space_categories.filter(Boolean)
-    : [];
-
+  const categories = normalizeRequiredCategories(shop?.categories);
   const rawType = String(shop?.space_type || shop?.shop_type || shop?.spaceType || '').trim().toLowerCase();
   const isHybrid = ['hybrid', 'hybrid_seller'].includes(rawType);
   return isHybrid ? categories : categories.slice(0, 1);
 };
 
 const getSharedData = ({ user, shop }) => {
-  const seller_space_categories = normalizeCategories(shop);
+  const categories = normalizeCategories(shop);
+  const subcategories = normalizeSubcategories(shop?.subcategories);
   const residentialAddress = user?.personal_address?.fullAddressLine || '';
   const businessAddress = shop?.store_address?.fullAddress || '';
   const countryCode = normalizeCountryCode(user?.personal_address?.country || shop?.store_address?.country || 'IN');
@@ -73,7 +76,8 @@ const getSharedData = ({ user, shop }) => {
   return {
     country: countryCode,
     countryCode,
-    seller_space_categories,
+    categories,
+    subcategories,
     seller_full_name: user?.seller_full_name || user?.full_name || '',
     seller_date_of_birth: toDateOnly(user?.date_of_birth),
     shop_name: shop?.shop_name || shop?.space_name || '',

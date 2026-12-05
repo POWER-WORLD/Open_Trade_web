@@ -30,9 +30,17 @@ const serviceExecutorSchema = new Schema(
       trim: true,
       maxlength: 30
     },
-    specializations: {
+    categories: {
       type: [String],
-      default: []
+      required: true,
+      default: ['general'],
+      index: true
+    },
+    subcategories: {
+      type: [String],
+      required: true,
+      default: [],
+      index: true
     },
     status: {
       type: String,

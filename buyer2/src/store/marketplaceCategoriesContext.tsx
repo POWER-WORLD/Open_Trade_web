@@ -8,17 +8,17 @@ import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
 import type { ShopData } from "@/types/shop";
 import {
-  resolveShopCategoryCounts,
-  resolveProductCategoryCounts,
-  resolveServiceCategoryCounts,
-  resolveServiceProviderCategoryCounts,
-} from "@/components/layout/navbar/navbarCategoryData";
+  resolveShopCategoriesCounts,
+  resolveProductCategoriesCounts,
+  resolveServiceCategoriesCounts,
+  resolveServiceProviderCategoriesCounts,
+} from "@/components/layout/navbar/navbarCategoriesData";
 
-export type MarketplaceCategory = "shops" | "services" | "products" | "providers";
+export type MarketplaceSection = "shops" | "services" | "products" | "providers";
 export type MarketplaceViewMode = "default" | "shopDetail" | "providerDetail" | "productDetail" | "serviceDetail";
 export type MarketplaceActiveView = "default" | "shop_detail" | "provider_detail" | "product_detail" | "service_detail";
 export type MarketplaceNavbarView = "shops" | "products" | "serviceProviders" | "allServices";
-export type MarketplaceNavbarCategorySelection = Record<MarketplaceNavbarView, string>;
+export type MarketplaceNavbarCategoriesSelection = Record<MarketplaceNavbarView, string>;
 
 export type MarketplaceSelectedEntity =
   | { type: "shop"; data: ShopData }
@@ -41,9 +41,9 @@ export type MarketplaceCatalogCounts = {
   serviceProviders: Record<string, number>;
 };
 
-export type MarketplaceCategoryState = {
-  selectedCategory: MarketplaceCategory;
-  selectedNavbarCategories: MarketplaceNavbarCategorySelection;
+export type MarketplaceCategoriesState = {
+  selectedSection: MarketplaceSection;
+  selectedNavbarCategories: MarketplaceNavbarCategoriesSelection;
   viewMode: MarketplaceViewMode;
   activeView: MarketplaceActiveView;
   selectedEntity: MarketplaceSelectedEntity;
@@ -55,9 +55,9 @@ export type MarketplaceCategoryState = {
   selectedServiceData: ServiceData | null;
 };
 
-export type MarketplaceCategoryDispatch = {
-  setSelectedCategory: (category: MarketplaceCategory) => void;
-  setSelectedNavbarCategory: (view: MarketplaceNavbarView, category: string) => void;
+export type MarketplaceCategoriesDispatch = {
+  setSelectedSection: (section: MarketplaceSection) => void;
+  setSelectedNavbarCategoriesValue: (view: MarketplaceNavbarView, value: string) => void;
   setShopDetailView: (shop: ShopData) => void;
   setProviderDetailView: (provider: ServiceProviderData) => void;
   setProductDetailView: (product: ProductData) => void;
@@ -72,16 +72,16 @@ export type MarketplaceCatalogContextValue = {
   setCatalogCounts: (counts: Partial<MarketplaceCatalogCounts>) => void;
 };
 
-export type MarketplaceCategoryContextValue = MarketplaceCategoryState & MarketplaceCategoryDispatch;
+export type MarketplaceCategoriesContextValue = MarketplaceCategoriesState & MarketplaceCategoriesDispatch;
 
-const MarketplaceStateContext = createContext<MarketplaceCategoryState | undefined>(undefined);
-const MarketplaceDispatchContext = createContext<MarketplaceCategoryDispatch | undefined>(undefined);
-const MarketplaceCategoryContext = createContext<MarketplaceCategoryContextValue | undefined>(undefined);
+const MarketplaceStateContext = createContext<MarketplaceCategoriesState | undefined>(undefined);
+const MarketplaceDispatchContext = createContext<MarketplaceCategoriesDispatch | undefined>(undefined);
+const MarketplaceCategoriesContext = createContext<MarketplaceCategoriesContextValue | undefined>(undefined);
 const MarketplaceCatalogContext = createContext<MarketplaceCatalogContextValue | undefined>(undefined);
 
-export function MarketplaceCategoryProvider({ children }: { children: ReactNode }) {
-  const [selectedCategory, setSelectedCategoryState] = useState<MarketplaceCategory>("shops");
-  const [selectedNavbarCategories, setSelectedNavbarCategories] = useState<MarketplaceNavbarCategorySelection>({
+export function MarketplaceCategoriesProvider({ children }: { children: ReactNode }) {
+  const [selectedSection, setSelectedSectionState] = useState<MarketplaceSection>("shops");
+  const [selectedNavbarCategories, setSelectedNavbarCategories] = useState<MarketplaceNavbarCategoriesSelection>({
     shops: "All",
     products: "All",
     serviceProviders: "All",
@@ -107,31 +107,31 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
     return {
       shops:
         overrideCatalogCounts.shops ??
-        resolveShopCategoryCounts(catalogData.shops ?? []),
+        resolveShopCategoriesCounts(catalogData.shops ?? []),
       products:
         overrideCatalogCounts.products ??
-        resolveProductCategoryCounts(catalogData.products ?? []),
+        resolveProductCategoriesCounts(catalogData.products ?? []),
       allServices:
         overrideCatalogCounts.allServices ??
-        resolveServiceCategoryCounts(catalogData.services ?? []),
+        resolveServiceCategoriesCounts(catalogData.services ?? []),
       serviceProviders:
         overrideCatalogCounts.serviceProviders ??
-        resolveServiceProviderCategoryCounts(catalogData.providers ?? []),
+        resolveServiceProviderCategoriesCounts(catalogData.providers ?? []),
     };
   }, [catalogData, overrideCatalogCounts]);
 
-  const setSelectedCategory = useCallback((category: MarketplaceCategory) => {
-    setSelectedCategoryState((previous) => (previous === category ? previous : category));
+  const setSelectedSection = useCallback((section: MarketplaceSection) => {
+    setSelectedSectionState((previous) => (previous === section ? previous : section));
   }, []);
 
-  const setSelectedNavbarCategory = useCallback((view: MarketplaceNavbarView, category: string) => {
+  const setSelectedNavbarCategoriesValue = useCallback((view: MarketplaceNavbarView, value: string) => {
     setSelectedNavbarCategories((previous) => {
-      if (previous[view] === category) {
+      if (previous[view] === value) {
         return previous;
       }
       return {
         ...previous,
-        [view]: category,
+        [view]: value,
       };
     });
   }, []);
@@ -229,10 +229,10 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
     };
   }, [selectedEntity]);
 
-  const dispatchValue: MarketplaceCategoryDispatch = useMemo(
+  const dispatchValue: MarketplaceCategoriesDispatch = useMemo(
     () => ({
-      setSelectedCategory,
-      setSelectedNavbarCategory,
+      setSelectedSection,
+      setSelectedNavbarCategoriesValue,
       setShopDetailView,
       setProviderDetailView,
       setProductDetailView,
@@ -240,8 +240,8 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       resetViewMode,
     }),
     [
-      setSelectedCategory,
-      setSelectedNavbarCategory,
+      setSelectedSection,
+      setSelectedNavbarCategoriesValue,
       setShopDetailView,
       setProviderDetailView,
       setProductDetailView,
@@ -250,9 +250,9 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
     ],
   );
 
-  const stateValue: MarketplaceCategoryState = useMemo(
+  const stateValue: MarketplaceCategoriesState = useMemo(
     () => ({
-      selectedCategory,
+      selectedSection,
       selectedNavbarCategories,
       viewMode,
       activeView,
@@ -265,7 +265,7 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       selectedServiceData,
     }),
     [
-      selectedCategory,
+      selectedSection,
       selectedNavbarCategories,
       viewMode,
       activeView,
@@ -279,7 +279,7 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
     ],
   );
 
-  const combinedValue: MarketplaceCategoryContextValue = useMemo(
+  const combinedValue: MarketplaceCategoriesContextValue = useMemo(
     () => ({
       ...stateValue,
       ...dispatchValue,
@@ -300,48 +300,48 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
   return (
     <MarketplaceDispatchContext.Provider value={dispatchValue}>
       <MarketplaceStateContext.Provider value={stateValue}>
-        <MarketplaceCategoryContext.Provider value={combinedValue}>
+        <MarketplaceCategoriesContext.Provider value={combinedValue}>
           <MarketplaceCatalogContext.Provider value={catalogValue}>
             {children}
           </MarketplaceCatalogContext.Provider>
-        </MarketplaceCategoryContext.Provider>
+        </MarketplaceCategoriesContext.Provider>
       </MarketplaceStateContext.Provider>
     </MarketplaceDispatchContext.Provider>
   );
 }
 
-export function useMarketplaceState(): MarketplaceCategoryState {
+export function useMarketplaceState(): MarketplaceCategoriesState {
   const context = useContext(MarketplaceStateContext);
 
   if (!context) {
-    throw new Error("useMarketplaceState must be used within MarketplaceCategoryProvider");
+    throw new Error("useMarketplaceState must be used within MarketplaceCategoriesProvider");
   }
 
   return context;
 }
 
-export function useMarketplaceDispatch(): MarketplaceCategoryDispatch {
+export function useMarketplaceDispatch(): MarketplaceCategoriesDispatch {
   const context = useContext(MarketplaceDispatchContext);
 
   if (!context) {
-    throw new Error("useMarketplaceDispatch must be used within MarketplaceCategoryProvider");
+    throw new Error("useMarketplaceDispatch must be used within MarketplaceCategoriesProvider");
   }
 
   return context;
 }
 
-export function useMarketplaceCategory(): MarketplaceCategoryContextValue {
-  const context = useContext(MarketplaceCategoryContext);
+export function useMarketplaceCategories(): MarketplaceCategoriesContextValue {
+  const context = useContext(MarketplaceCategoriesContext);
 
   if (!context) {
-    throw new Error("useMarketplaceCategory must be used within MarketplaceCategoryProvider");
+    throw new Error("useMarketplaceCategories must be used within MarketplaceCategoriesProvider");
   }
 
   return context;
 }
 
-export function useMarketplaceCategorySafe(): MarketplaceCategoryContextValue | null {
-  const context = useContext(MarketplaceCategoryContext);
+export function useMarketplaceCategoriesSafe(): MarketplaceCategoriesContextValue | null {
+  const context = useContext(MarketplaceCategoriesContext);
   return context ?? null;
 }
 
@@ -349,7 +349,7 @@ export function useMarketplaceCatalog(): MarketplaceCatalogContextValue {
   const context = useContext(MarketplaceCatalogContext);
 
   if (!context) {
-    throw new Error("useMarketplaceCatalog must be used within MarketplaceCategoryProvider");
+    throw new Error("useMarketplaceCatalog must be used within MarketplaceCategoriesProvider");
   }
 
   return context;

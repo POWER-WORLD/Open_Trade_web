@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { changeServiceStatus, deleteService, getServices } from '@/services/serviceService';
 import { buildAtoZDetails, findFirstValue, formatValue, getImageList } from '@/lib/entityCardUtils';
+import { formatTaxonomyList, normalizeTaxonomyValues } from '@/lib/taxonomy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
@@ -42,10 +43,8 @@ interface Service {
   description?: string;
   service_status?: 'active' | 'inactive';
   status?: 'active' | 'inactive';
-  service_category_id?: string;
-  category?: string;
-  service_subcategory_id?: string;
-  subcategory?: string;
+  categories?: string[];
+  subcategories?: string[];
   service_price?: number;
   location?: string;
   service_images?: any[];
@@ -88,8 +87,8 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
 
   const serviceName = service.serviceName || service.service_name || 'Untitled Service';
   const serviceStatus = service.status || service.service_status || 'inactive';
-  const serviceCategory = service.category || service.service_category_id;
-  const serviceSubcategory = service.subcategory || service.service_subcategory_id;
+  const itemCategories = normalizeTaxonomyValues(service.categories);
+  const itemSubcategories = normalizeTaxonomyValues(service.subcategories);
   const serviceDescription = service.description || service.service_description;
 
   return (
@@ -104,15 +103,15 @@ const ServiceCard: React.FC<ServiceCardProps> = ({
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
                   <StatusBadge status={serviceStatus} />
-                  {serviceCategory && (
+                  {itemCategories.length > 0 && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium">
                       <Layers className="w-3 h-3" aria-hidden="true" />
-                      {serviceCategory}
+                      {formatTaxonomyList(itemCategories)}
                     </span>
                   )}
-                  {serviceSubcategory && (
+                  {itemSubcategories.length > 0 && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 text-xs font-medium">
-                      {serviceSubcategory}
+                      {formatTaxonomyList(itemSubcategories)}
                     </span>
                   )}
                   {service.location && (
@@ -405,10 +404,10 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
       if (!query) return true;
 
       const name = String(item.serviceName || item.service_name || '').toLowerCase();
-      const cat = String(item.category || item.service_category_id || '').toLowerCase();
-      const sub = String(item.subcategory || item.service_subcategory_id || '').toLowerCase();
+      const cats = normalizeTaxonomyValues(item.categories).join(' ').toLowerCase();
+      const subs = normalizeTaxonomyValues(item.subcategories).join(' ').toLowerCase();
       const id = String(item.service_id || item._id || '').toLowerCase();
-      return name.includes(query) || cat.includes(query) || sub.includes(query) || id.includes(query);
+      return name.includes(query) || cats.includes(query) || subs.includes(query) || id.includes(query);
     });
   }, [services, searchQuery, statusFilter]);
 
@@ -416,7 +415,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <PageHeader
         title="Services"
-        subtitle="Manage and add services based on your seller subcategory."
+        subtitle="Manage and add services based on your seller subcategories."
         variant="gradient"
         onRefresh={loadServices}
         isRefreshing={loading}
@@ -467,7 +466,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
         <Card className="rounded-2xl border-border">
           <CardContent className="p-4">
             <FilterBar
-              searchPlaceholder="Search services by name, category, or ID..."
+              searchPlaceholder="Search services by name, categories, or ID..."
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               filters={[

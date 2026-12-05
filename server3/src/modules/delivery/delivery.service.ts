@@ -1,5 +1,6 @@
 import { query, queryOne, safeReadOne, safeReadQuery, withTransaction } from '../../db/pool';
 import { AppError } from '../../utils/appError';
+import { normalizeCategories, normalizeSubcategories } from '../../utils/taxonomy';
 
 type DeliveryOrderRow = {
   order_id: string;
@@ -655,12 +656,13 @@ export const deliveryService = {
       id: number;
       title: string;
       body: string;
-      category: string;
+      categories: string[] | null;
+      subcategories: string[] | null;
       severity: string;
       is_read: boolean;
       created_at: string;
     }>(
-      `SELECT id, title, body, category, severity, is_read, created_at
+      `SELECT id, title, body, categories, subcategories, severity, is_read, created_at
        FROM delivery_notifications
        WHERE agent_id = $1
        ORDER BY created_at DESC
@@ -673,7 +675,8 @@ export const deliveryService = {
         id: String(row.id),
         title: row.title,
         body: row.body,
-        category: row.category,
+        categories: normalizeCategories(row.categories, ['general']),
+        subcategories: normalizeSubcategories(row.subcategories, []),
         severity: row.severity as 'info' | 'warning' | 'urgent',
         createdAt: row.created_at,
         isRead: row.is_read,

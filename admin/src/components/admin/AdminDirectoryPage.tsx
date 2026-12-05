@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
+import { normalizeTaxonomyValues, summarizeTaxonomyValues } from '@/utils/taxonomy';
 
 export type DirectoryScope = 'users' | 'buyers' | 'sellers';
 
@@ -68,8 +69,8 @@ export type DirectoryRecord = {
   shop_name?: string;
   shop_status?: string;
   shop_type?: string;
-  seller_space_categories?: string[];
-  seller_space_subcategories?: string[];
+  categories?: string[];
+  subcategories?: string[];
 
   // Fallbacks
   account_status?: string;
@@ -155,14 +156,6 @@ export function formatJoinedDate(item: DirectoryRecord): { dateStr: string; time
   }
 
   return { dateStr: 'Recently joined', timeStr: '' };
-}
-
-function summarizeCategories(categories?: string[]) {
-  if (!Array.isArray(categories) || categories.length === 0) {
-    return 'None';
-  }
-
-  return categories.slice(0, 2).join(', ') + (categories.length > 2 ? ` +${categories.length - 2}` : '');
 }
 
 function readNum(value: unknown): number | undefined {
@@ -416,8 +409,8 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
     return result.filter((item) => {
       const typeInfo = normalizeSellerType(item);
       const joined = formatJoinedDate(item);
-      const seller_space_categories = item.seller_space_categories || [];
-      const seller_space_subcategories = item.seller_space_subcategories || [];
+      const categories = normalizeTaxonomyValues(item.categories);
+      const subcategories = normalizeTaxonomyValues(item.subcategories);
 
       const searchableText = [
         item.buyer_full_name,
@@ -433,8 +426,8 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         typeInfo.label,
         typeInfo.key,
         joined.dateStr,
-        ...seller_space_categories,
-        ...seller_space_subcategories,
+        ...categories,
+        ...subcategories,
       ]
         .filter(Boolean)
         .join(' ')
@@ -655,7 +648,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
               </>
             ) : (
               <>
-                <span className="text-xs font-medium text-zinc-500 mr-1">Specialization:</span>
+                <span className="text-xs font-medium text-zinc-500 mr-1">Seller Type:</span>
                 {(['all', 'goods', 'services', 'hybrid_seller'] as const).map((typeKey) => {
                   const labelMap: Record<typeof typeKey, string> = {
                     all: 'All Types',
@@ -886,7 +879,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                   const typeLabel = isSeller ? sellerTypeInfo.label : 'Buyer';
                   const isEmailVerified = Boolean(item.seller_email_verified ?? item.buyer_email_verified);
                   const isPhoneVerified = Boolean(item.seller_phone_verified ?? item.buyer_phone_verified);
-                  const categoriesText = summarizeCategories(item.seller_space_categories || []);
+                  const categoriesText = summarizeTaxonomyValues(item.categories);
                   const joined = formatJoinedDate(item);
                   const rawStatus = String(
                     item.seller_account_status ||

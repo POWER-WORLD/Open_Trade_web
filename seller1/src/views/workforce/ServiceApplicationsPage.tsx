@@ -61,7 +61,7 @@ function ApplicationCard({
   const email = application.email || application.delivery_email || application.provider_email || '—';
   const phone = application.phone || application.delivery_phone_number || application.provider_phone_number || '—';
   const draft = (application.draft as Record<string, any>) || {};
-  const skills = draft.skills || (application.serviceCategories || []).join(', ') || 'General Service Technician';
+  const skills = draft.skills || (application.categories || []).join(', ') || 'General Service Technician';
   const experience = draft.yearsOfExperience || application.experienceYears || '2+ yrs';
 
   // Calculate algorithmic trust score
@@ -158,7 +158,7 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
     emergencyContact: '',
     availability: 'full_time',
     skills: '',
-    serviceCategories: '',
+    categories: '',
     yearsOfExperience: '',
     certifications: '',
     preferredWorkingZones: '',
@@ -323,7 +323,7 @@ const ServiceApplicationsPage: React.FC = () => {
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [categoriesFilter, setCategoriesFilter] = useState<string>('');
 
   // Modals
   const [selectedApplication, setSelectedApplication] = useState<ServiceApplication | null>(null);
@@ -340,7 +340,7 @@ const ServiceApplicationsPage: React.FC = () => {
           limit: 12,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           q: searchQuery || undefined,
-          category: categoryFilter || undefined,
+          categories: categoriesFilter || undefined,
         });
         const data = response?.data as any;
         setApplications(data?.applications || []);
@@ -352,7 +352,7 @@ const ServiceApplicationsPage: React.FC = () => {
         setLoading(false);
       }
     },
-    [token, statusFilter, searchQuery, categoryFilter]
+    [token, statusFilter, searchQuery, categoriesFilter]
   );
 
   useEffect(() => {
@@ -489,9 +489,9 @@ const ServiceApplicationsPage: React.FC = () => {
           <Layers className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            placeholder="Filter by trade/category..."
+            value={categoriesFilter}
+            onChange={(e) => setCategoriesFilter(e.target.value)}
+            placeholder="Filter by trade/categories..."
             className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-sm"
           />
         </div>
@@ -535,7 +535,7 @@ const ServiceApplicationsPage: React.FC = () => {
             </div>
             <h3 className="font-bold text-slate-800 text-base mb-1">No service applications found</h3>
             <p className="text-xs text-slate-500 max-w-sm mb-4">
-              {searchQuery || categoryFilter || statusFilter !== 'all'
+              {searchQuery || categoriesFilter || statusFilter !== 'all'
                 ? 'No service executor applications match your current active filters.'
                 : 'There are currently no technician applications received for your shop.'}
             </p>

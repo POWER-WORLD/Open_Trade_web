@@ -3,6 +3,7 @@ import { BaseModal } from '@/components/common/BaseModal';
 import { Button } from '@/components/ui/button';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { WorkSample, WorkSampleInput } from '@/types/portfolio';
+import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
 import { Upload, X, Plus, ExternalLink, Sparkles } from 'lucide-react';
 
 interface WorkSampleModalProps {
@@ -21,7 +22,8 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
   const [formData, setFormData] = useState<WorkSampleInput>({
     title: '',
     description: '',
-    category: 'Software Development',
+    categories: ['Software Development'],
+    subcategories: [],
     clientName: '',
     completionDate: new Date().toISOString().split('T')[0],
     projectUrl: '',
@@ -40,7 +42,8 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
       setFormData({
         title: initialData.title || '',
         description: initialData.description || '',
-        category: initialData.category || 'Software Development',
+        categories: normalizeRequiredCategories(initialData.categories, ['Software Development']),
+        subcategories: normalizeSubcategories(initialData.subcategories),
         clientName: initialData.clientName || '',
         completionDate: initialData.completionDate || '',
         projectUrl: initialData.projectUrl || '',
@@ -53,7 +56,8 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
       setFormData({
         title: '',
         description: '',
-        category: 'Software Development',
+        categories: ['Software Development'],
+        subcategories: [],
         clientName: '',
         completionDate: new Date().toISOString().split('T')[0],
         projectUrl: '',
@@ -154,15 +158,15 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
           />
         </div>
 
-        {/* Category & Client */}
+        {/* Categories & Client */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Category
+              Categories
             </label>
             <select
-              value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+              value={formData.categories[0] || 'Software Development'}
+              onChange={(e) => setFormData({ ...formData, categories: [e.target.value] })}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
               {categories.map((cat) => (

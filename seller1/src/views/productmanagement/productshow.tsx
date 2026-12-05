@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { changeProductStatus, deleteProduct, getProducts } from '@/services/productService';
 import { buildAtoZDetails, findFirstValue, formatValue, getImageList } from '@/lib/entityCardUtils';
+import { formatTaxonomyList, normalizeTaxonomyValues } from '@/lib/taxonomy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
@@ -82,8 +83,8 @@ const ProductCard: FC<ProductCardProps> = ({
 
   const productName = product.product_name || product.productName || 'Untitled Product';
   const productStatus = product.product_status || product.status || 'inactive';
-  const productCategory = product.product_category_id || product.category;
-  const productSubcategory = product.product_subcategory_id || product.subcategory;
+  const itemCategories = normalizeTaxonomyValues(product.categories);
+  const itemSubcategories = normalizeTaxonomyValues(product.subcategories);
   const productDescription = product.product_description || product.description;
 
   return (
@@ -98,15 +99,15 @@ const ProductCard: FC<ProductCardProps> = ({
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
                   <StatusBadge status={productStatus} />
-                  {productCategory && (
+                  {itemCategories.length > 0 && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">
                       <Tag className="w-3 h-3" aria-hidden="true" />
-                      {productCategory}
+                      {formatTaxonomyList(itemCategories)}
                     </span>
                   )}
-                  {productSubcategory && (
+                  {itemSubcategories.length > 0 && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-xs font-medium">
-                      {productSubcategory}
+                      {formatTaxonomyList(itemSubcategories)}
                     </span>
                   )}
                 </div>
@@ -423,10 +424,10 @@ const ProductShowPage: FC = () => {
       if (!query) return true;
 
       const name = String(item.product_name || item.productName || '').toLowerCase();
-      const cat = String(item.product_category_id || item.category || '').toLowerCase();
-      const sub = String(item.product_subcategory_id || item.subcategory || '').toLowerCase();
+      const cats = normalizeTaxonomyValues(item.categories).join(' ').toLowerCase();
+      const subs = normalizeTaxonomyValues(item.subcategories).join(' ').toLowerCase();
       const id = String(item.product_id || item._id || '').toLowerCase();
-      return name.includes(query) || cat.includes(query) || sub.includes(query) || id.includes(query);
+      return name.includes(query) || cats.includes(query) || subs.includes(query) || id.includes(query);
     });
   }, [products, searchQuery, statusFilter]);
 
@@ -434,7 +435,7 @@ const ProductShowPage: FC = () => {
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <PageHeader
         title="Products"
-        subtitle="Manage and add products based on your seller subcategory."
+        subtitle="Manage and add products based on your seller subcategories."
         variant="gradient"
         onRefresh={loadProducts}
         isRefreshing={loading}
@@ -485,7 +486,7 @@ const ProductShowPage: FC = () => {
         <Card className="rounded-2xl border-border">
           <CardContent className="p-4">
             <FilterBar
-              searchPlaceholder="Search products by name, category, or ID..."
+              searchPlaceholder="Search products by name, categories, or ID..."
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               filters={[

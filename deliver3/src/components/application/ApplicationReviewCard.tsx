@@ -1,6 +1,7 @@
 import { FileText, ShieldCheck, Store } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
+import { formatTaxonomyList } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 import type { ApplicationDocumentDraft, ApplicationRole, DeliveryApplicationDraft, ServiceExecutorApplicationDraft } from "@/types/application";
 
@@ -116,7 +117,8 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
             {renderField("Skills / services", (draft as ServiceExecutorApplicationDraft).skills)}
             {renderField("Years of experience", (draft as ServiceExecutorApplicationDraft).yearsOfExperience)}
             {renderField("Certifications", (draft as ServiceExecutorApplicationDraft).certifications)}
-            {renderField("Service categories", (draft as ServiceExecutorApplicationDraft).serviceCategories)}
+            {renderField("Categories", formatTaxonomyList((draft as ServiceExecutorApplicationDraft).categories, "Not provided"))}
+            {renderField("Subcategories", formatTaxonomyList((draft as ServiceExecutorApplicationDraft).subcategories, "None"))}
             {renderField("Preferred working zones", (draft as ServiceExecutorApplicationDraft).preferredWorkingZones)}
             {renderField("Previous company details", (draft as ServiceExecutorApplicationDraft).previousCompanyDetails)}
             <div className="md:col-span-2">{renderField("Portfolio note", (draft as ServiceExecutorApplicationDraft).portfolioNote)}</div>

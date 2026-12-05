@@ -76,7 +76,7 @@ export default async function ServiceRoutePage({ params }: ServiceRoutePageProps
 
   const [relatedServicesPage, provider] = await Promise.all([
     getServicesPage({
-      category: service.category || undefined,
+      categories: service.categories,
       limit: 12,
       compact: true,
     }),

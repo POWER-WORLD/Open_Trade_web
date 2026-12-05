@@ -107,7 +107,7 @@ export const SERVICE_PRESET_MESSAGES = [
   "Service completed"
 ];
 
-export const SERVICE_CATEGORY_FILTERS = [
+export const SERVICE_CATEGORIES_FILTERS = [
   "All Categories",
   "Electrical",
   "Plumbing",
