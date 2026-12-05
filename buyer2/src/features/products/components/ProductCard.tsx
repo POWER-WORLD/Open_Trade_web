@@ -188,7 +188,7 @@ export const ProductCard = memo(function ProductCard({
   };
 
   return (
-    <CardWrapper className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg hover:shadow-amber-500/10 ${className}`}>
+    <CardWrapper className={`group flex h-full w-full min-w-[280px] sm:min-w-[300px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg hover:shadow-amber-500/10 ${className}`}>
       {/* ── 1. Product Image + Max 1 Clean Badge ── */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {href ? (
@@ -221,14 +221,12 @@ export const ProductCard = memo(function ProductCard({
       {/* ── Content Area (5–6 Key Points) ── */}
       <div className="flex flex-1 flex-col gap-2 p-4">
         {/* 2. Store Name (1 concise line) */}
-        {resolvedStoreName && (
-          <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            {resolvedStoreName}
-          </p>
-        )}
+        <p className="min-h-[1rem] truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          {resolvedStoreName || "Verified Store"}
+        </p>
 
         {/* 3. Product Title */}
-        <div className="min-w-0">
+        <div className="min-w-0 min-h-[2.5rem]">
           {href ? (
             <Link href={href} className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded">
               {resolvedTitle}
@@ -239,14 +237,14 @@ export const ProductCard = memo(function ProductCard({
         </div>
 
         {/* 4. Rating */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-h-[1.25rem] items-center gap-1.5">
           <RatingStars rating={safeRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
           <span className="text-xs font-semibold text-slate-800">{safeRating.toFixed(1)}</span>
           <span className="text-[11px] text-slate-500">({safeReviewsCount.toLocaleString()})</span>
         </div>
 
         {/* 5. Price (+ optional strikethrough MRP) */}
-        <div className="flex items-baseline gap-2">
+        <div className="flex min-h-[1.5rem] items-baseline gap-2">
           <span className="text-base font-bold text-slate-900">{resolvedPrice}</span>
           {resolvedOldPrice && <span className="text-xs text-slate-400 line-through">{resolvedOldPrice}</span>}
         </div>

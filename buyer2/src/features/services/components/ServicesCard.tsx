@@ -209,12 +209,12 @@ export const ServicesCard = memo(function ServicesCard({
       {/* ── Content Area (5–6 Key Points) ── */}
       <div className="flex flex-1 flex-col gap-2 p-4">
         {/* 2. Provider Name (1 concise line) */}
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <p className="min-h-[1rem] truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           {resolvedProviderName}
         </p>
 
         {/* 3. Service Title */}
-        <div className="min-w-0">
+        <div className="min-w-0 min-h-[2.5rem]">
           {href ? (
             <Link href={href} className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded">
               {resolvedTitle}
@@ -225,14 +225,14 @@ export const ServicesCard = memo(function ServicesCard({
         </div>
 
         {/* 4. Rating */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-h-[1.25rem] items-center gap-1.5">
           <RatingStars rating={Number.isNaN(parsedRating) || parsedRating <= 0 ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
           <span className="text-xs font-semibold text-slate-800">{safeRating}</span>
           <span className="text-[11px] text-slate-500">({safeReviewsCount})</span>
         </div>
 
         {/* 5. Price + Duration / Delivery */}
-        <div className="flex items-baseline gap-2">
+        <div className="flex min-h-[1.5rem] items-baseline gap-2">
           <span className="text-base font-bold text-slate-900">{formattedPrice}</span>
           <span className="truncate text-[11px] font-medium text-slate-500">
             {priceUnit}{duration ? ` · ${duration}` : ""}

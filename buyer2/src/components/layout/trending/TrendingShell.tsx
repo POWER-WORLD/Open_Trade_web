@@ -66,24 +66,24 @@ type TrendingHandlers = {
   catalogIndex?: ProviderCatalogIndex;
 };
 
-const getVisibleCardCount = (section?: TrendingSection) => {
+const getVisibleCardCount = (section?: TrendingSection, containerWidth?: number) => {
   if (typeof window === "undefined") {
     return 3;
   }
 
-  if (section === "products") {
-    return getProductCardColumnCount(window.innerWidth);
-  }
+  const width = containerWidth && containerWidth > 0 ? containerWidth : window.innerWidth;
+  const maxColsForMinCardWidth = Math.max(1, Math.floor(width / 312));
 
-  if (section === "services") {
-    return getServiceCardColumnCount(window.innerWidth);
-  }
+  const layoutCols =
+    section === "products"
+      ? getProductCardColumnCount(width)
+      : section === "services"
+      ? getServiceCardColumnCount(width)
+      : section === "providers"
+      ? getProviderCardColumnCount(width)
+      : getShopCardColumnCount(width);
 
-  if (section === "providers") {
-    return getProviderCardColumnCount(window.innerWidth);
-  }
-
-  return getShopCardColumnCount(window.innerWidth);
+  return Math.min(layoutCols, maxColsForMinCardWidth);
 };
 
 function renderTrendingCard(section: TrendingSection, item: TrendingItem, idx: number, handlers: TrendingHandlers) {
@@ -371,15 +371,22 @@ const TrendingCarousel = memo(function TrendingCarousel({ section, items, title,
 
   useEffect(() => {
     const handleResize = () => {
-      setVisibleCards(getVisibleCardCount(section));
+      const measuredWidth = containerRef.current?.clientWidth || window.innerWidth;
+      setVisibleCards(getVisibleCardCount(section, measuredWidth));
     };
 
     handleResize();
 
     window.addEventListener("resize", handleResize);
+    let resizeObserver: ResizeObserver | null = null;
+    if (containerRef.current && typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(handleResize);
+      resizeObserver.observe(containerRef.current);
+    }
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
     };
   }, [section]);
 
@@ -507,7 +514,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ section, items, title,
 
       <div className="-mx-1.5 overflow-hidden">
         <div
-          className="flex"
+          className="flex items-stretch"
           style={{
             transform: `translateX(-${boundedIndex * cardBasisPercent}%)`,
             transition: !prefersReducedMotion ? `transform ${TRANSITION_MS}ms ease` : "none",
@@ -517,7 +524,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ section, items, title,
             const key = `trending-${section}-${idx}`;
 
             return (
-              <div key={key} style={{ flex: `0 0 ${cardBasisPercent}%` }} className="min-w-0 px-1.5 h-full">
+              <div key={key} style={{ flex: `0 0 ${cardBasisPercent}%` }} className="min-w-0 px-1.5 flex flex-col">
                 {renderTrendingCard(section, item, idx, handlers)}
               </div>
             );

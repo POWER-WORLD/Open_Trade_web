@@ -19,8 +19,6 @@ export const FeaturedSection = memo(function FeaturedSection({
   subtitle,
   badgeLabel = "Curated Highlight",
   children,
-  isShopSection = false,
-  wideCards = false,
   className = "",
 }: FeaturedSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -146,16 +144,12 @@ export const FeaturedSection = memo(function FeaturedSection({
           tabIndex={0}
           role="region"
           aria-label={`${title} carousel`}
-          className="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth hide-scrollbar gap-4 sm:gap-5 pb-3 pt-1 -mx-1 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 rounded-xl"
+          className="flex items-stretch w-full overflow-x-auto snap-x snap-mandatory scroll-smooth hide-scrollbar gap-4 sm:gap-5 pb-3 pt-1 -mx-1 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 rounded-xl"
         >
           {cardNodes.map((card, index) => (
             <div
               key={`featured-card-wrapper-${index}`}
-              className={`${
-                isShopSection || wideCards
-                  ? "w-[84vw] min-w-[280px] max-w-[360px] sm:w-[calc(50%-10px)] sm:min-w-[300px] lg:w-[calc(33.333%-14px)] xl:w-[calc(25%-15px)]"
-                  : "w-[82vw] max-w-[320px] sm:w-[calc(50%-10px)] md:w-[calc(33.333%-14px)] lg:w-[calc(25%-15px)] xl:w-[calc(20%-16px)]"
-              } shrink-0 snap-start h-full flex flex-col animate-fadeInUp`}
+              className="w-[84vw] min-w-[280px] max-w-[360px] sm:w-[calc(50%-10px)] sm:min-w-[300px] lg:w-[calc(33.333%-14px)] xl:w-[calc(25%-15px)] shrink-0 snap-start flex flex-col animate-fadeInUp"
               style={{
                 animationDelay: `${Math.min(index * 40, 400)}ms`,
                 animationFillMode: "both",

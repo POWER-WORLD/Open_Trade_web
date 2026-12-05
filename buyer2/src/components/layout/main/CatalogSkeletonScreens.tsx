@@ -10,24 +10,26 @@ export const DealCardSkeleton = memo(function DealCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex flex-col h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
+      className="flex h-full w-full min-w-[280px] sm:min-w-[300px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 shimmer-effect">
         <div className="absolute left-3 top-3 h-5 w-16 rounded-full bg-red-200/90" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-4">
         <SkeletonBlock className="h-3.5 w-24" rounded="md" />
-        <div className="space-y-1.5">
+        <div className="min-h-[2.5rem] space-y-1.5">
           <SkeletonBlock className="h-4 w-full" rounded="md" />
           <SkeletonBlock className="h-4 w-3/4" rounded="md" />
         </div>
-        <SkeletonBlock className="h-3.5 w-24" rounded="md" />
+        <SkeletonBlock className="h-4 w-24" rounded="md" />
         <div className="flex items-baseline gap-2">
-          <SkeletonBlock className="h-5 w-20" rounded="md" />
+          <SkeletonBlock className="h-6 w-20" rounded="md" />
           <SkeletonBlock className="h-3.5 w-12" rounded="md" />
         </div>
-        <SkeletonBlock className="mt-auto h-10 w-full" rounded="xl" />
+        <div className="mt-auto pt-1.5">
+          <SkeletonBlock className="h-10 w-full" rounded="xl" />
+        </div>
       </div>
     </div>
   );
@@ -42,21 +44,23 @@ export const NewItemCardSkeleton = memo(function NewItemCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex flex-col h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
+      className="flex h-full w-full min-w-[280px] sm:min-w-[300px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 shimmer-effect">
         <div className="absolute left-3 top-3 h-5 w-14 rounded-full bg-emerald-200/90" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-4">
         <SkeletonBlock className="h-3.5 w-24" rounded="md" />
-        <div className="space-y-1.5">
+        <div className="min-h-[2.5rem] space-y-1.5">
           <SkeletonBlock className="h-4 w-full" rounded="md" />
           <SkeletonBlock className="h-4 w-2/3" rounded="md" />
         </div>
-        <SkeletonBlock className="h-3.5 w-24" rounded="md" />
-        <SkeletonBlock className="h-5 w-20" rounded="md" />
-        <SkeletonBlock className="mt-auto h-10 w-full" rounded="xl" />
+        <SkeletonBlock className="h-4 w-24" rounded="md" />
+        <SkeletonBlock className="h-6 w-20" rounded="md" />
+        <div className="mt-auto pt-1.5">
+          <SkeletonBlock className="h-10 w-full" rounded="xl" />
+        </div>
       </div>
     </div>
   );
@@ -71,18 +75,22 @@ export const FeaturedShopCardSkeleton = memo(function FeaturedShopCardSkeleton()
   return (
     <div
       aria-hidden="true"
-      className="flex flex-col h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
+      className="flex h-full w-full min-w-[280px] sm:min-w-[300px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 shimmer-effect">
         <div className="absolute left-3 top-3 h-5 w-20 rounded-full bg-amber-200/90" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
-        <SkeletonBlock className="h-4 w-32" rounded="md" />
-        <SkeletonBlock className="h-3.5 w-40" rounded="md" />
-        <SkeletonBlock className="h-3.5 w-24" rounded="md" />
-        <SkeletonBlock className="h-4 w-28" rounded="md" />
-        <SkeletonBlock className="mt-auto h-10 w-full" rounded="xl" />
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <SkeletonBlock className="h-3.5 w-32" rounded="md" />
+        <div className="min-h-[2.5rem] space-y-1.5">
+          <SkeletonBlock className="h-4 w-4/5" rounded="md" />
+        </div>
+        <SkeletonBlock className="h-4 w-24" rounded="md" />
+        <SkeletonBlock className="h-6 w-28" rounded="md" />
+        <div className="mt-auto pt-1.5">
+          <SkeletonBlock className="h-10 w-full" rounded="xl" />
+        </div>
       </div>
     </div>
   );
@@ -169,8 +177,8 @@ export const FeaturedRouteSkeleton = memo(function FeaturedRouteSkeleton() {
             </div>
           </div>
           <div className="flex gap-4 overflow-hidden">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div key={`feat-shop-skel-${index}`} className="w-64 sm:w-72 shrink-0">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={`feat-shop-skel-${index}`} className="min-w-[280px] sm:min-w-[300px] flex-1 shrink-0">
                 <FeaturedShopCardSkeleton />
               </div>
             ))}
@@ -189,8 +197,8 @@ export const FeaturedRouteSkeleton = memo(function FeaturedRouteSkeleton() {
             </div>
           </div>
           <div className="flex gap-4 overflow-hidden">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div key={`feat-prod-skel-${index}`} className="w-64 sm:w-72 shrink-0">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={`feat-prod-skel-${index}`} className="min-w-[280px] sm:min-w-[300px] flex-1 shrink-0">
                 <DealCardSkeleton />
               </div>
             ))}

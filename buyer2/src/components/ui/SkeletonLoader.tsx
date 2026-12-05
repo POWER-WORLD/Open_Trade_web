@@ -8,11 +8,7 @@
 "use client";
 
 import { memo, type HTMLAttributes } from "react";
-import {
-  DENSE_CARD_LIST_CLASS,
-  SERVICE_CARD_GRID_CLASS,
-  SHOP_CARD_GRID_CLASS,
-} from "@/constants/cardLayout";
+import { DENSE_CARD_LIST_CLASS } from "@/constants/cardLayout";
 
 // ─── Atomic Skeleton Block Primitive ─────────────────────────────────────────
 
@@ -228,7 +224,7 @@ export const CardSkeleton = memo(function CardSkeleton({
       role="status"
       aria-live="polite"
       aria-label="Loading card content"
-      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
+      className={`flex h-full w-full min-w-[280px] sm:min-w-[300px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
     >
       <span className="sr-only">Loading item card...</span>
 
@@ -238,24 +234,26 @@ export const CardSkeleton = memo(function CardSkeleton({
         <SkeletonBlock shimmer={shimmer} className="absolute left-3 top-3 h-5 w-16 bg-white/80" rounded="full" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-4">
         {/* 2. Seller / categories line */}
         <SkeletonBlock shimmer={shimmer} className="h-3.5 w-24" rounded="md" />
 
-        {/* 3. Title */}
-        <div className="space-y-1.5">
+        {/* 3. Title (fixed 2-line height) */}
+        <div className="min-h-[2.5rem] space-y-1.5">
           <SkeletonBlock shimmer={shimmer} className="h-4 w-5/6" rounded="md" />
           <SkeletonBlock shimmer={shimmer} className="h-4 w-2/3" rounded="md" />
         </div>
 
         {/* 4. Rating */}
-        <SkeletonBlock shimmer={shimmer} className="h-3.5 w-24" rounded="md" />
+        <SkeletonBlock shimmer={shimmer} className="h-4 w-24" rounded="md" />
 
         {/* 5. Price / metric */}
-        <SkeletonBlock shimmer={shimmer} className="h-5 w-24" rounded="md" />
+        <SkeletonBlock shimmer={shimmer} className="h-6 w-28" rounded="md" />
 
         {/* 6. Primary action */}
-        <SkeletonBlock shimmer={shimmer} className="mt-auto h-10 w-full" rounded="xl" />
+        <div className="mt-auto pt-1.5">
+          <SkeletonBlock shimmer={shimmer} className="h-10 w-full" rounded="xl" />
+        </div>
       </div>
     </div>
   );
@@ -268,68 +266,14 @@ export const ProductCardSkeleton = memo(function ProductCardSkeleton({ className
   return <CardSkeleton variant="product" className={className} />;
 });
 
-/** ShopCardSkeleton — structured 5-6 element skeleton representing a loading shop card. */
+/** ShopCardSkeleton — structured 5-6 element skeleton matching ServicesCard dimensions. */
 export const ShopCardSkeleton = memo(function ShopCardSkeleton({ className = "" }: { className?: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label="Loading shop"
-      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
-    >
-      <span className="sr-only">Loading shop storefront...</span>
-      {/* 1. Cover media + badge */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-        <SkeletonBlock shimmer className="h-full w-full border-0" rounded="none" />
-        <SkeletonBlock shimmer className="absolute left-3 top-3 h-5 w-20 bg-white/80" rounded="full" />
-      </div>
-
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
-        {/* 2. Store name */}
-        <SkeletonBlock shimmer className="h-4 w-3/4" rounded="md" />
-        {/* 3. Categories + location */}
-        <SkeletonBlock shimmer className="h-3.5 w-4/5" rounded="md" />
-        {/* 4. Rating */}
-        <SkeletonBlock shimmer className="h-3.5 w-24" rounded="md" />
-        {/* 5. Key metric */}
-        <SkeletonBlock shimmer className="h-4 w-28" rounded="md" />
-        {/* 6. Primary CTA */}
-        <SkeletonBlock shimmer className="mt-auto h-10 w-full" rounded="xl" />
-      </div>
-    </div>
-  );
+  return <CardSkeleton variant="shop" className={className} />;
 });
 
-/** ProviderCardSkeleton — structured 5-6 element skeleton representing a loading service provider card. */
+/** ProviderCardSkeleton — structured 5-6 element skeleton matching ServicesCard dimensions. */
 export const ProviderCardSkeleton = memo(function ProviderCardSkeleton({ className = "" }: { className?: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label="Loading service provider"
-      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
-    >
-      <span className="sr-only">Loading provider profile...</span>
-      {/* 1. Cover media + badge */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-        <SkeletonBlock shimmer className="h-full w-full border-0" rounded="none" />
-        <SkeletonBlock shimmer className="absolute left-3 top-3 h-5 w-24 bg-white/80" rounded="full" />
-      </div>
-
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
-        {/* 2. Provider name */}
-        <SkeletonBlock shimmer className="h-4 w-3/4" rounded="md" />
-        {/* 3. Categories + location */}
-        <SkeletonBlock shimmer className="h-3.5 w-4/5" rounded="md" />
-        {/* 4. Rating */}
-        <SkeletonBlock shimmer className="h-3.5 w-24" rounded="md" />
-        {/* 5. Key metric */}
-        <SkeletonBlock shimmer className="h-4 w-28" rounded="md" />
-        {/* 6. Primary CTA */}
-        <SkeletonBlock shimmer className="mt-auto h-10 w-full" rounded="xl" />
-      </div>
-    </div>
-  );
+  return <CardSkeleton variant="provider" className={className} />;
 });
 
 /** ServiceCardSkeleton — structured skeleton representing a loading service card. */
@@ -350,19 +294,12 @@ export const CardGridSkeleton = memo(function CardGridSkeleton({
   variant = "product",
   gridClassName = "",
 }: CardGridSkeletonProps) {
-  const resolvedGridClass =
-    variant === "shop"
-      ? `grid ${SHOP_CARD_GRID_CLASS}`
-      : variant === "service"
-      ? `grid ${SERVICE_CARD_GRID_CLASS}`
-      : DENSE_CARD_LIST_CLASS;
-
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading catalog items"
-      className={`${resolvedGridClass} ${gridClassName}`.trim()}
+      className={`${DENSE_CARD_LIST_CLASS} ${gridClassName}`.trim()}
     >
       <span className="sr-only">Loading items...</span>
       {Array.from({ length: count }, (_, idx) => {
