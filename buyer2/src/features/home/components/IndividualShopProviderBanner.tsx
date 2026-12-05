@@ -492,7 +492,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
         </div>
       </div>
 
-      {/* ── Bottom Section (Navigation, Categories, Highlights) with FULL TRANSPARENCY allowing background to show through completely ── */}
+      {/* ── Bottom Section (Navigation, Categories, SubCategories) with FULL TRANSPARENCY allowing background to show through completely ── */}
       <div className="relative z-10 border-t border-white/10 bg-transparent">
         <div className="mx-auto w-full max-w-[1920px] space-y-2.5 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4 xl:px-7">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-transparent px-3 py-2 sm:px-4">
@@ -534,7 +534,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs">
                 <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
                   <AppIcon name="star" className="text-amber-400 text-[10px]" />
-                  Highlights
+                  SubCategories
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {tags.length > 0 ? (

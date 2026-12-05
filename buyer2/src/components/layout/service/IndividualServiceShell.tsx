@@ -286,7 +286,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
         {/* ── Desktop 2-Column Responsive Layout ── */}
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 lg:items-start">
           
-          {/* Left Column: Sticky Media Gallery & Provider Highlights on Desktop */}
+          {/* Left Column: Sticky Media Gallery & Provider SubCategories on Desktop */}
           <div className="lg:col-span-7 xl:col-span-7 lg:sticky lg:top-24 space-y-5">
             <ServiceMedia
               images={detail.galleryImages}
@@ -301,7 +301,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
               onViewProvider={onViewProvider}
             />
 
-            {/* Coverage & Verification Highlights */}
+            {/* Coverage & Verification SubCategories */}
             <div className="grid grid-cols-2 gap-3">
               <article className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Service Categories</p>
