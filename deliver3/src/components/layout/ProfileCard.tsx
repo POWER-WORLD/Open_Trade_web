@@ -16,11 +16,11 @@ export default function ProfileCard({ role }: { role: OpsRole }) {
       <p className="text-xs text-slate-500 font-mono mt-0.5">{profile?.employeeId ?? "Employee ID pending"}</p>
       <div className="mt-4 space-y-2 text-xs text-slate-600">
         <div className="flex items-center gap-2">
-          <Mail className="h-3.5 w-3.5 text-slate-500" />
+          <Mail className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
           <span>{profile ? `${profile.employeeId.toLowerCase()}@openedtrade` : "ops@openedtrade"}</span>
         </div>
         <div className="flex items-center gap-2">
-          <Phone className="h-3.5 w-3.5 text-slate-500" />
+          <Phone className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
           <span>Secure line enabled</span>
         </div>
       </div>

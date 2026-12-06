@@ -13,7 +13,7 @@ export function EmptyState({ title, description, action, className }: EmptyState
   return (
     <div
       className={cn(
-        "rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center",
+        "rounded-3xl border border-dashed border-amber-300/80 bg-amber-50/40 px-6 py-10 text-center",
         className
       )}
     >

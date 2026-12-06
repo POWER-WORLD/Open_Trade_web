@@ -64,7 +64,61 @@ interface AuthContextValue {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const SESSION_EXPIRES_KEY = 'sellerSessionExpiresAt';
+const PENDING_REGISTRATION_STORAGE_KEY = 'sellerPendingRegistration';
 const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export interface PendingRegistrationState {
+  email: string;
+  pendingToken?: string;
+}
+
+export const readPendingRegistration = (): PendingRegistrationState | null => {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const raw = sessionStorage.getItem(PENDING_REGISTRATION_STORAGE_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as Partial<PendingRegistrationState>;
+    const email = typeof parsed?.email === 'string' ? parsed.email.trim() : '';
+    const pendingToken =
+      typeof parsed?.pendingToken === 'string' && parsed.pendingToken.trim()
+        ? parsed.pendingToken.trim()
+        : undefined;
+
+    if (!email && !pendingToken) return null;
+    return { email, pendingToken };
+  } catch {
+    return null;
+  }
+};
+
+export const writePendingRegistration = (nextState: PendingRegistrationState): void => {
+  if (typeof window === 'undefined') return;
+
+  const email = nextState.email.trim();
+  const pendingToken = nextState.pendingToken?.trim();
+  if (!email && !pendingToken) return;
+
+  try {
+    sessionStorage.setItem(
+      PENDING_REGISTRATION_STORAGE_KEY,
+      JSON.stringify({ email, ...(pendingToken ? { pendingToken } : {}) })
+    );
+  } catch {
+    // Ignore storage quota/access errors; route state still carries the payload.
+  }
+};
+
+export const clearPendingRegistration = (): void => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    sessionStorage.removeItem(PENDING_REGISTRATION_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+};
 
 const decodeJwtPayload = (token: string): Record<string, unknown> | null => {
   if (!token || typeof token !== 'string') return null;
@@ -492,12 +546,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const rawPassword = String(data.seller_password || data.password || '').trim();
     const resolvedShopName = String(data.shop_name || '').trim();
     const resolvedType = mapSpaceType(data.shop_type || data.space_type);
+    const resolvedEmail = String(data.seller_email || data.email || '').trim();
 
-    return apiRequest('/api/auth/register', {
+    const response = await apiRequest('/api/auth/register', {
       method: 'POST',
       body: {
         seller_full_name: data.seller_full_name || data.fullName,
-        seller_email: data.seller_email || data.email,
+        seller_email: resolvedEmail,
         ...(data.seller_phone_number || data.phone ? {
           seller_phone_number: data.seller_phone_number || data.phone
         } : {}),
@@ -508,22 +563,44 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         categories: normalizedCategories,
         subcategories: normalizedSubcategories
       }
-    }) as Promise<Record<string, unknown>>;
+    }) as Record<string, unknown>;
+
+    const pendingToken = typeof response?.pendingToken === 'string' ? response.pendingToken : undefined;
+    const responseEmail = typeof response?.email === 'string' ? response.email : resolvedEmail;
+    if (responseEmail || pendingToken) {
+      writePendingRegistration({ email: responseEmail, pendingToken });
+    }
+
+    return response;
   }, []);
 
   const verifyOTP = useCallback(async (data: Record<string, string>): Promise<Record<string, unknown>> => {
     const payload: Record<string, string> = {};
-    if (data.email) payload.email = data.email;
+    const cleanEmail = data.email?.trim();
+    if (cleanEmail) payload.email = cleanEmail;
     if (data.phone) payload.phone = data.phone;
     if (data.otp) payload.otp = data.otp;
     if (data.emailOtp) payload.emailOtp = data.emailOtp;
     if (data.phoneOtp) payload.phoneOtp = data.phoneOtp;
+
+    if (data.pendingToken) {
+      payload.pendingToken = data.pendingToken;
+    } else if (cleanEmail) {
+      const pendingState = readPendingRegistration();
+      if (
+        pendingState?.pendingToken &&
+        pendingState.email.toLowerCase() === cleanEmail.toLowerCase()
+      ) {
+        payload.pendingToken = pendingState.pendingToken;
+      }
+    }
 
     const response = await apiRequest('/api/auth/verify-otp', {
       method: 'POST',
       body: payload
     }) as { token: string; seller: Partial<SellerProfile>; sessionExpiresAt?: number };
 
+    clearPendingRegistration();
     setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
     syncUserFromBackend(response.token, response.sessionExpiresAt).catch(() => {});
     return response as Record<string, unknown>;

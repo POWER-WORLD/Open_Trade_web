@@ -1,17 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Sora } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
+import { BRAND_ASSETS } from "@/constants/brand";
 import "@/styles/globals.css";
 
-const sora = Sora({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-sora",
+  variable: "--font-jakarta",
   display: "swap",
 });
 
-const manrope = Manrope({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-manrope",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -90,7 +91,13 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: "/favicon.ico",
+    icon: [
+      { url: BRAND_ASSETS.favicon },
+      { url: BRAND_ASSETS.logo, type: "image/png" },
+    ],
+    apple: [
+      { url: BRAND_ASSETS.appleTouchIcon, sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 
@@ -142,7 +149,7 @@ const structuredData = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sora.variable} ${manrope.variable}`}>
+    <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable}`}>
       <head>
         <script
           type="application/ld+json"
@@ -150,7 +157,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body
-        className="min-h-screen bg-[color:var(--color-ops-950)] text-slate-900 antialiased"
+        className="min-h-screen bg-white text-slate-900 antialiased"
         suppressHydrationWarning
       >
         {children}

@@ -164,10 +164,10 @@ export default function LoginCard({
   return (
     <Card className="overflow-hidden border border-slate-200 bg-white shadow-xl rounded-3xl">
       {/* Header Banner */}
-      <div className="border-b border-slate-200 bg-slate-50/80 px-6 py-6 sm:px-8">
+      <div className="border-b border-amber-200/60 bg-gradient-to-b from-amber-50/70 via-white to-slate-50/40 px-6 py-6 sm:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-800 shadow-sm">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-900 shadow-2xs">
               {isChangingPassword ? (
                 <>
                   <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
@@ -175,7 +175,7 @@ export default function LoginCard({
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="h-3.5 w-3.5 text-slate-900" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
                   Employee Portal
                 </>
               )}
@@ -234,23 +234,23 @@ export default function LoginCard({
                 type="button"
                 onClick={() => setRole("delivery-agent")}
                 className={cn(
-                  "flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all duration-200 group",
+                  "flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all duration-200 group cursor-pointer",
                   role === "delivery-agent"
-                    ? "border-slate-900 bg-slate-900 text-white shadow-lg shadow-slate-900/10"
-                    : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                    ? "border-amber-500/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+                    : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-amber-300 hover:bg-amber-50/70"
                 )}
               >
                 <div
                   className={cn(
                     "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-200",
-                    role === "delivery-agent" ? "bg-white text-slate-900 font-bold" : "bg-slate-200 text-slate-700"
+                    role === "delivery-agent" ? "bg-white/90 text-slate-950 font-bold" : "bg-amber-50 text-amber-600"
                   )}
                 >
                   <Truck className="h-5 w-5" />
                 </div>
                 <div>
                   <p className="text-sm font-bold">Delivery Agent</p>
-                  <p className={cn("text-[11px]", role === "delivery-agent" ? "text-slate-300" : "text-slate-500")}>Logistics & Packages</p>
+                  <p className={cn("text-[11px]", role === "delivery-agent" ? "text-slate-900/80" : "text-slate-500")}>Logistics & Packages</p>
                 </div>
               </button>
 
@@ -258,23 +258,23 @@ export default function LoginCard({
                 type="button"
                 onClick={() => setRole("service-executor")}
                 className={cn(
-                  "flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all duration-200 group",
+                  "flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all duration-200 group cursor-pointer",
                   role === "service-executor"
-                    ? "border-slate-900 bg-slate-900 text-white shadow-lg shadow-slate-900/10"
-                    : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                    ? "border-amber-500/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+                    : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-amber-300 hover:bg-amber-50/70"
                 )}
               >
                 <div
                   className={cn(
                     "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-200",
-                    role === "service-executor" ? "bg-white text-slate-900 font-bold" : "bg-slate-200 text-slate-700"
+                    role === "service-executor" ? "bg-white/90 text-slate-950 font-bold" : "bg-amber-50 text-amber-600"
                   )}
                 >
                   <Wrench className="h-5 w-5" />
                 </div>
                 <div>
                   <p className="text-sm font-bold">Service Executor</p>
-                  <p className={cn("text-[11px]", role === "service-executor" ? "text-slate-300" : "text-slate-500")}>On-Demand Services</p>
+                  <p className={cn("text-[11px]", role === "service-executor" ? "text-slate-900/80" : "text-slate-500")}>On-Demand Services</p>
                 </div>
               </button>
             </div>
@@ -292,7 +292,7 @@ export default function LoginCard({
                   value={employeeId}
                   onChange={(event) => setEmployeeId(event.target.value)}
                   placeholder="e.g. DLV-001 or email@example.com"
-                  className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
                   required
                 />
               </div>
@@ -311,7 +311,7 @@ export default function LoginCard({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter login password"
-                  className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-mono"
+                  className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-mono"
                   required
                 />
                 <button
@@ -328,7 +328,7 @@ export default function LoginCard({
           {/* Submit Button */}
           <Button
             type="submit"
-            className="relative w-full overflow-hidden rounded-2xl bg-slate-900 py-4 font-bold text-white shadow-lg transition-all duration-200 hover:bg-black active:scale-[0.99] disabled:opacity-50"
+            className="relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-4 font-bold text-slate-950 shadow-sm transition-all duration-200 hover:brightness-105 active:scale-[0.99] disabled:opacity-50"
             disabled={status === "loading"}
           >
             <div className="relative z-10 flex items-center justify-center gap-2">
@@ -376,7 +376,7 @@ export default function LoginCard({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-mono"
+                  className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-mono"
                   required
                   minLength={6}
                 />
@@ -400,7 +400,7 @@ export default function LoginCard({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repeat new permanent password"
-                  className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-mono"
+                  className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-mono"
                   required
                   minLength={6}
                 />

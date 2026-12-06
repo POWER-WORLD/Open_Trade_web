@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 type BadgeTone = "default" | "success" | "warning" | "danger" | "info";
 
 const toneStyles: Record<BadgeTone, string> = {
-  default: "bg-slate-900 text-white border border-slate-900",
-  success: "bg-slate-900 text-white border border-slate-900",
-  warning: "bg-slate-100 text-slate-800 border border-slate-300",
-  danger: "bg-black text-white border border-black font-extrabold",
-  info: "bg-slate-100 text-slate-800 border border-slate-300"
+  default: "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 border border-amber-500/80 shadow-2xs",
+  success: "bg-emerald-50 text-emerald-800 border border-emerald-200",
+  warning: "bg-amber-100 text-amber-900 border border-amber-300",
+  danger: "bg-rose-50 text-rose-800 border border-rose-200 font-extrabold",
+  info: "bg-amber-50 text-amber-800 border border-amber-200"
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

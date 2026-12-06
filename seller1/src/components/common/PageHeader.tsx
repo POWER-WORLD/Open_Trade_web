@@ -73,14 +73,14 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 {crumb.href && !isLast ? (
                   <Link
                     to={crumb.href}
-                    className="rounded-sm transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded-sm transition-colors hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
                   <span
                     aria-current={isLast ? 'page' : undefined}
-                    className={cn(isLast ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+                    className={cn(isLast ? 'font-semibold text-slate-900' : 'text-slate-500')}
                   >
                     {crumb.label}
                   </span>
@@ -125,15 +125,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     return (
       <div
         className={cn(
-          'flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between',
+          'flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-center md:justify-between',
           className
         )}
       >
         <div className="space-y-1">
           {renderBreadcrumbs()}
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
           {displaySubtitle && (
-            <p className="text-sm text-muted-foreground">{displaySubtitle}</p>
+            <p className="text-sm text-slate-600">{displaySubtitle}</p>
           )}
         </div>
         {renderActionGroup()}
@@ -144,22 +144,22 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-card via-blue-50/70 to-blue-100/90 px-6 py-7 shadow-sm sm:px-8',
+        'relative overflow-hidden rounded-3xl border border-amber-200/70 bg-gradient-to-b from-amber-50/70 via-white to-slate-50/50 px-6 py-7 shadow-sm sm:px-8',
         className
       )}
     >
       <div
-        className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-primary/10 blur-3xl"
+        className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-amber-400/15 blur-3xl"
         aria-hidden="true"
       />
       <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl space-y-2.5">
           {renderBreadcrumbs()}
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+          <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">
             {title}
           </h1>
           {displaySubtitle && (
-            <p className="max-w-2xl text-sm leading-6 text-foreground/80 sm:text-base">
+            <p className="max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
               {displaySubtitle}
             </p>
           )}

@@ -2,15 +2,17 @@
 
 import type { ReactNode } from "react";
 import { useCallback } from "react";
-import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
-import type { NavItem } from "@/constants/navigation";
-import type { OpsRole } from "@/types/auth";
-import { useUiStore } from "@/store/uiStore";
-import { roleLabels } from "@/features/auth/roles";
+
 import MobileSidebar from "@/components/layout/MobileSidebar";
 import NotificationRail, { type NotificationRailItem } from "@/components/layout/NotificationRail";
 import Sidebar from "@/components/layout/Sidebar";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
 import Topbar from "@/components/layout/Topbar";
+import type { NavItem } from "@/constants/navigation";
+import { roleLabels } from "@/features/auth/roles";
+import { useUiStore } from "@/store/uiStore";
+import type { OpsRole } from "@/types/auth";
 
 interface AppShellProps {
   role: OpsRole;
@@ -39,7 +41,7 @@ export default function AppShell({
   const closeSidebar = useCallback(() => setSidebarOpen(false), [setSidebarOpen]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-slate-900 selection:text-white">
+    <div className="min-h-screen bg-slate-50/60 text-slate-900 antialiased selection:bg-amber-100 selection:text-slate-950">
       <div className="flex min-h-screen">
         <Sidebar
           role={role}
@@ -58,12 +60,16 @@ export default function AppShell({
             onOpenSidebar={openSidebar}
           />
 
-          <div className="flex flex-1 flex-col gap-6 px-5 pb-10 pt-6 lg:flex-row lg:items-start lg:px-8">
-            <main className="flex-1 space-y-6">{children}</main>
+          <div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col gap-6 px-4 pb-10 pt-6 lg:flex-row lg:items-start lg:px-6 xl:px-8">
+            <main id="main-content" className="min-w-0 flex-1 space-y-6">
+              {children}
+            </main>
             <aside className="w-full lg:sticky lg:top-24 lg:max-w-sm">
               <NotificationRail title={notificationTitle} items={notificationItems} />
             </aside>
           </div>
+
+          <SiteFooter role={role} />
         </div>
       </div>
 

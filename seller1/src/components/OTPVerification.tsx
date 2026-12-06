@@ -2,15 +2,21 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
+import {
+  clearPendingRegistration,
+  readPendingRegistration,
+  useAuth,
+  writePendingRegistration,
+} from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { OTPInput } from '@/components/ui/otp-input';
 import { useToast } from '@/components/ui/use-toast';
-import { Mail, CheckCircle2, ArrowRight, RefreshCw, LogIn, Edit2 } from 'lucide-react';
+import { Mail, CheckCircle2, RefreshCw, LogIn, Edit2 } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 
 interface LocationState {
   email?: string;
+  pendingToken?: string;
 }
 
 export const OTPVerification: React.FC = () => {
@@ -20,15 +26,32 @@ export const OTPVerification: React.FC = () => {
   const { toast } = useToast();
 
   const state = location.state as LocationState | null;
-  const initialEmail = String(state?.email || currentUser?.seller_email || currentUser?.email || '').trim();
+  const storedPending = readPendingRegistration();
+  const initialEmail = String(
+    state?.email || storedPending?.email || currentUser?.seller_email || currentUser?.email || ''
+  ).trim();
+  const initialPendingToken =
+    state?.pendingToken ||
+    (storedPending?.pendingToken &&
+    storedPending.email &&
+    storedPending.email.toLowerCase() === initialEmail.toLowerCase()
+      ? storedPending.pendingToken
+      : undefined);
 
   const [email, setEmail] = useState<string>(initialEmail);
+  const [registeredEmail, setRegisteredEmail] = useState<string>(initialEmail);
+  const [pendingToken, setPendingToken] = useState<string | undefined>(initialPendingToken);
   const [isEditingEmail, setIsEditingEmail] = useState<boolean>(!initialEmail);
   const [otp, setOtp] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isResending, setIsResending] = useState<boolean>(false);
   const [countdown, setCountdown] = useState<number>(60);
   const [canResend, setCanResend] = useState<boolean>(false);
+
+  const getMatchingPendingToken = (targetEmail: string): string | undefined => {
+    if (!pendingToken || !registeredEmail) return undefined;
+    return targetEmail.toLowerCase() === registeredEmail.toLowerCase() ? pendingToken : undefined;
+  };
 
   // If seller is already logged in and verified, redirect directly to dashboard
   useEffect(() => {
@@ -70,16 +93,21 @@ export const OTPVerification: React.FC = () => {
       return;
     }
 
+    const activePendingToken = getMatchingPendingToken(cleanEmail);
+
     setIsSubmitting(true);
     try {
       await verifyOTP({
         email: cleanEmail,
-        otp: cleanOtp
+        otp: cleanOtp,
+        ...(activePendingToken ? { pendingToken: activePendingToken } : {}),
       });
+
+      clearPendingRegistration();
 
       toast({
         title: 'Email Verified Successfully!',
-        description: 'Your seller account has been verified. Welcome to Open Trade!'
+        description: 'Your seller account has been verified. Welcome to OpenedTrade!'
       });
 
       navigate('/seller/dashboard', { replace: true });
@@ -108,15 +136,25 @@ export const OTPVerification: React.FC = () => {
 
     if (!canResend || isResending) return;
 
+    const activePendingToken = getMatchingPendingToken(cleanEmail);
+
     setIsResending(true);
     try {
       const response = await apiRequest('/api/auth/resend-otp', {
         method: 'POST',
         body: {
           email: cleanEmail,
+          ...(activePendingToken ? { pendingToken: activePendingToken } : {}),
           purpose: 'registration_email'
         }
-      }) as { message?: string; dev_otp?: { email?: string } };
+      }) as { message?: string; pendingToken?: string; email?: string; dev_otp?: { email?: string } };
+
+      if (typeof response?.pendingToken === 'string' && response.pendingToken) {
+        const nextEmail = response.email || cleanEmail;
+        setPendingToken(response.pendingToken);
+        setRegisteredEmail(nextEmail);
+        writePendingRegistration({ email: nextEmail, pendingToken: response.pendingToken });
+      }
 
       toast({
         title: 'Verification Code Resent',
@@ -140,12 +178,12 @@ export const OTPVerification: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Info */}
-      <div className="text-center space-y-2">
-        <div className="mx-auto w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-2 shadow-inner">
-          <Mail className="w-6 h-6" />
+      <div className="space-y-2 text-center">
+        <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700 shadow-inner">
+          <Mail className="h-6 w-6" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Email Verification</h2>
-        <p className="text-sm text-gray-600 max-w-sm mx-auto">
+        <h3 className="text-xl font-bold tracking-tight text-slate-900">Email Verification</h3>
+        <p className="mx-auto max-w-sm text-sm text-slate-600">
           Please enter the 6-digit verification code sent to your email to verify your seller account.
         </p>
 
@@ -170,14 +208,14 @@ export const OTPVerification: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
-              <Mail size={13} className="text-primary" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+              <Mail size={13} className="text-amber-600" aria-hidden="true" />
               <span>{email || 'No email provided'}</span>
               <button
                 type="button"
                 onClick={() => setIsEditingEmail(true)}
                 aria-label="Change verification email"
-                className="ml-1 text-primary/80 transition hover:text-primary"
+                className="ml-1 text-amber-700 transition hover:text-amber-900"
                 title="Change Email"
               >
                 <Edit2 size={12} aria-hidden="true" />
@@ -216,20 +254,20 @@ export const OTPVerification: React.FC = () => {
           )}
         </Button>
 
-        <div className="flex items-center justify-between text-xs pt-1 px-1">
+        <div className="flex items-center justify-between px-1 pt-1 text-xs">
           <button
             type="button"
             onClick={handleResend}
             disabled={!canResend || isResending}
-            className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 disabled:text-gray-400 font-medium transition"
+            className="inline-flex items-center gap-1.5 font-semibold text-amber-600 transition hover:text-amber-700 disabled:text-slate-400"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isResending ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isResending ? 'animate-spin' : ''}`} />
             <span>{canResend ? 'Resend Code' : `Resend code in ${countdown}s`}</span>
           </button>
 
           <Link
             to="/seller/login"
-            className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium transition"
+            className="inline-flex items-center gap-1 font-medium text-slate-500 transition hover:text-slate-800"
           >
             <LogIn size={13} />
             <span>Back to Login</span>

@@ -22,8 +22,8 @@ export default function RoleSelectionCard({ role, title, description, accent, se
       className={cn(
         "relative cursor-pointer overflow-hidden border p-6 transition-all duration-200 rounded-3xl group",
         selected
-          ? "border-slate-900 bg-slate-900 text-white shadow-xl"
-          : "border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50"
+          ? "border-amber-500/80 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 text-slate-900 shadow-md ring-1 ring-amber-400/50"
+          : "border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50/40"
       )}
       onClick={() => onSelect(role)}
     >
@@ -33,30 +33,30 @@ export default function RoleSelectionCard({ role, title, description, accent, se
             className={cn(
               "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-all duration-200",
               selected
-                ? "bg-white text-slate-900 font-bold shadow-md"
-                : "bg-slate-100 text-slate-700 group-hover:bg-slate-200"
+                ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs"
+                : "bg-slate-100 text-slate-700 group-hover:bg-amber-100 group-hover:text-amber-700"
             )}
           >
             <Icon className="h-6 w-6" />
           </div>
           <div>
-            <p className={cn("text-[11px] font-extrabold uppercase tracking-[0.2em]", selected ? "text-slate-300" : "text-slate-500")}>
+            <p className={cn("text-[11px] font-extrabold uppercase tracking-[0.2em]", selected ? "text-amber-700" : "text-slate-500")}>
               {accent}
             </p>
-            <h3 className={cn("mt-1 text-lg font-bold", selected ? "text-white" : "text-slate-900")}>
+            <h3 className="mt-1 text-lg font-bold text-slate-900">
               {title}
             </h3>
           </div>
         </div>
 
         {selected ? (
-          <CheckCircle2 className="h-6 w-6 text-white" />
+          <CheckCircle2 className="h-6 w-6 text-amber-600" />
         ) : (
-          <ArrowRight className="h-5 w-5 text-slate-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-slate-800" />
+          <ArrowRight className="h-5 w-5 text-slate-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-amber-600" />
         )}
       </div>
 
-      <p className={cn("mt-4 text-xs leading-relaxed", selected ? "text-slate-300" : "text-slate-600")}>
+      <p className="mt-4 text-xs leading-relaxed text-slate-600">
         {description}
       </p>
 
@@ -66,8 +66,8 @@ export default function RoleSelectionCard({ role, title, description, accent, se
           className={cn(
             "w-full py-3 text-xs font-bold rounded-xl transition-all duration-200",
             selected
-              ? "bg-white text-slate-900 hover:bg-slate-100 shadow-md font-extrabold"
-              : "bg-slate-100 text-slate-800 hover:bg-slate-900 hover:text-white"
+              ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs font-extrabold"
+              : "bg-slate-100 text-slate-800 hover:bg-amber-500 hover:text-slate-950"
           )}
           onClick={(e) => {
             e.stopPropagation();

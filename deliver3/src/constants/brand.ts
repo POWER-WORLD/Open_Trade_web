@@ -1,7 +1,17 @@
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? "OpenedTrade Workforce";
 export const BRAND_REGION = process.env.NEXT_PUBLIC_BRAND_REGION ?? "Global Operations";
+export const BRAND_TAGLINE = "One Marketplace. Endless Opportunities.";
+export const WORKFORCE_TAGLINE = "Workforce Operations Network";
+
+export const BRAND_ASSETS = {
+  logo: "/images/openedtrade-logo.png",
+  appleTouchIcon: "/images/apple-touch-icon.png",
+  favicon: "/ico/favicon.ico",
+  rootFavicon: "/favicon.ico",
+} as const;
 
 export const BRAND_DOMAINS = {
+  marketplace: "https://www.openedtrade.com",
   frontendVercel: "https://openedtradedeliver.vercel.app",
   backendVercel: "https://open-trade-web3.vercel.app",
   deliveryAgent: {

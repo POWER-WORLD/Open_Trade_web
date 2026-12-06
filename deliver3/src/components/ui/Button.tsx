@@ -12,10 +12,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary: "bg-slate-900 text-white hover:bg-black font-bold shadow-md",
-  secondary: "bg-slate-100 text-slate-900 hover:bg-slate-200 border border-slate-200 font-semibold",
-  outline: "border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 font-semibold",
-  ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-semibold"
+  primary:
+    "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs hover:brightness-105",
+  secondary:
+    "border border-slate-200 bg-slate-50 text-slate-800 hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-950 font-semibold",
+  outline:
+    "border border-slate-200 bg-white text-slate-800 hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-950 font-semibold",
+  ghost:
+    "text-slate-700 hover:bg-amber-50/70 hover:text-amber-700 font-semibold",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -31,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         suppressHydrationWarning
         className={cn(
-          "inline-flex items-center justify-center gap-2 rounded-2xl font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.99]",
+          "inline-flex items-center justify-center gap-2 rounded-2xl font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.99]",
           variantStyles[variant],
           sizeStyles[size],
           className

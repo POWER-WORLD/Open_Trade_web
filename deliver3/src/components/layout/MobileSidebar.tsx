@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { X, LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut, X } from "lucide-react";
 
-import type { NavItem } from "@/constants/navigation";
-import { ROUTES } from "@/constants/routes";
-import type { OpsRole } from "@/types/auth";
 import ProfileCard from "@/components/layout/ProfileCard";
 import StatusSummary, { type StatusSummaryItem } from "@/components/layout/StatusSummary";
+import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
+import type { NavItem } from "@/constants/navigation";
+import { ROUTES } from "@/constants/routes";
 import { useAuthStore } from "@/store/authStore";
+import type { OpsRole } from "@/types/auth";
 import { cn } from "@/lib/utils";
 
 interface MobileSidebarProps {
@@ -21,7 +22,15 @@ interface MobileSidebarProps {
   summary: StatusSummaryItem[];
 }
 
-export default function MobileSidebar({ open, onClose, role, roleLabel, navItems, summary }: MobileSidebarProps) {
+export default function MobileSidebar({
+  open,
+  onClose,
+  role,
+  roleLabel,
+  navItems,
+  summary,
+}: MobileSidebarProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
 
@@ -31,61 +40,82 @@ export default function MobileSidebar({ open, onClose, role, roleLabel, navItems
   }
 
   return (
-    <div className={cn("fixed inset-0 z-40 lg:hidden", open ? "block" : "hidden")}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mobile navigation menu"
+      className={cn("fixed inset-0 z-[70] lg:hidden", open ? "block" : "hidden")}
+    >
       <button
-        className="absolute inset-0 h-full w-full bg-slate-900/60 backdrop-blur-xs"
+        type="button"
+        className="absolute inset-0 h-full w-full bg-slate-950/60 backdrop-blur-sm"
         onClick={onClose}
         aria-label="Close menu"
       />
-      <div className="relative h-full w-80 max-w-[85%] bg-white p-6 shadow-2xl border-r border-slate-200 flex flex-col justify-between overflow-y-auto">
+      <div className="relative flex h-full w-[86%] max-w-[360px] flex-col justify-between overflow-y-auto border-r border-slate-200 bg-white shadow-2xl">
         <div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.3em] font-extrabold text-slate-400">openedtrade</p>
-              <h2 className="text-lg font-extrabold text-slate-900">Ops Console</h2>
-            </div>
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <OpenedTradeLogo size="sm" href="" />
             <button
-              className="flex h-9 w-9 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              type="button"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50 hover:text-amber-700"
               onClick={onClose}
+              aria-label="Close navigation menu"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Active Role</p>
-            <p className="mt-1 text-sm font-bold text-slate-900">{roleLabel}</p>
+          <div className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-3.5 text-slate-950">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-80">
+              Active Role
+            </p>
+            <p className="mt-0.5 text-sm font-black">{roleLabel}</p>
           </div>
 
-          <nav className="mt-6 flex flex-col gap-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-900 hover:text-white transition-all duration-200"
-                  onClick={onClose}
-                >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <div className="p-5">
+            <nav className="flex flex-col gap-1.5">
+              {navItems.map((item) => {
+                const active = pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-bold transition-all duration-150",
+                      active
+                        ? "border-amber-500/80 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+                        : "border-transparent text-slate-700 hover:border-amber-200 hover:bg-amber-50/70 hover:text-amber-950"
+                    )}
+                    onClick={onClose}
+                  >
+                    <Icon
+                      className={cn("h-4 w-4", active ? "text-slate-950" : "text-slate-500")}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
 
-          <StatusSummary items={summary} />
-          <ProfileCard role={role} />
+            <StatusSummary items={summary} />
+            <ProfileCard role={role} />
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-900 hover:text-white"
-        >
-          <LogOut className="h-4 w-4" />
-          Log out
-        </button>
+        <div className="border-t border-slate-200 bg-slate-50 p-5">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span>Log out</span>
+          </button>
+        </div>
       </div>
     </div>
   );

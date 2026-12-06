@@ -184,8 +184,8 @@ export default function LoginPageContent({
       <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
         {/* Left Visual Column: Dynamic Branding based on Portal Role */}
         <div className="space-y-6 lg:col-span-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-800 shadow-xs">
-            <Sparkles className={cn("h-3.5 w-3.5", isDelivery ? "text-emerald-600" : "text-blue-600")} />
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 shadow-xs">
+            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
             <span>{portalConfig.badgeLabel}</span>
           </div>
 
@@ -193,11 +193,17 @@ export default function LoginPageContent({
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl leading-[1.15]">
               {isDelivery ? (
                 <>
-                  Delivery Fleet <span className="underline decoration-emerald-400 underline-offset-8">Console</span>
+                  Delivery Fleet{" "}
+                  <span className="bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 bg-clip-text text-transparent">
+                    Console
+                  </span>
                 </>
               ) : (
                 <>
-                  Service Specialist <span className="underline decoration-blue-500 underline-offset-8">Console</span>
+                  Service Specialist{" "}
+                  <span className="bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 bg-clip-text text-transparent">
+                    Console
+                  </span>
                 </>
               )}
             </h1>
@@ -211,28 +217,23 @@ export default function LoginPageContent({
             {portalConfig.highlights.map((item, index) => (
               <div
                 key={index}
-                className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/90 p-3.5 shadow-xs transition-transform hover:-translate-y-0.5"
+                className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-amber-200"
               >
-                <div
-                  className={cn(
-                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs",
-                    isDelivery ? "bg-slate-900" : "bg-slate-900"
-                  )}
-                >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 shadow-2xs">
                   {isDelivery ? (
                     index === 0 ? (
-                      <Truck className="h-5 w-5 text-emerald-400" />
+                      <Truck className="h-5 w-5" />
                     ) : index === 1 ? (
-                      <MapPin className="h-5 w-5 text-emerald-400" />
+                      <MapPin className="h-5 w-5" />
                     ) : (
-                      <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                      <ShieldCheck className="h-5 w-5" />
                     )
                   ) : index === 0 ? (
-                    <Wrench className="h-5 w-5 text-blue-400" />
+                    <Wrench className="h-5 w-5" />
                   ) : index === 1 ? (
-                    <Clock className="h-5 w-5 text-blue-400" />
+                    <Clock className="h-5 w-5" />
                   ) : (
-                    <ShieldCheck className="h-5 w-5 text-blue-400" />
+                    <ShieldCheck className="h-5 w-5" />
                   )}
                 </div>
                 <div>
@@ -353,16 +354,16 @@ export default function LoginPageContent({
                           setErrorMessage(null);
                         }}
                         className={cn(
-                          "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200",
+                          "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200 cursor-pointer",
                           role === "delivery-agent"
-                            ? "bg-slate-900 text-white shadow-sm"
-                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                            ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+                            : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-950"
                         )}
                       >
                         <Truck
                           className={cn(
                             "h-4 w-4",
-                            role === "delivery-agent" ? "text-emerald-400" : "text-slate-500"
+                            role === "delivery-agent" ? "text-slate-950" : "text-slate-500"
                           )}
                         />
                         <span>Delivery Agent</span>
@@ -375,16 +376,16 @@ export default function LoginPageContent({
                           setErrorMessage(null);
                         }}
                         className={cn(
-                          "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200",
+                          "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200 cursor-pointer",
                           role === "service-executor"
-                            ? "bg-slate-900 text-white shadow-sm"
-                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                            ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+                            : "text-slate-600 hover:bg-amber-50/70 hover:text-amber-950"
                         )}
                       >
                         <Wrench
                           className={cn(
                             "h-4 w-4",
-                            role === "service-executor" ? "text-blue-400" : "text-slate-500"
+                            role === "service-executor" ? "text-slate-950" : "text-slate-500"
                           )}
                         />
                         <span>Service Executor</span>
@@ -409,7 +410,7 @@ export default function LoginPageContent({
                       placeholder={portalConfig.identifierPlaceholder}
                       autoComplete="username"
                       required
-                      className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-medium"
+                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-medium"
                     />
                   </div>
                 </div>
@@ -433,7 +434,7 @@ export default function LoginPageContent({
                       placeholder="Enter assigned password"
                       autoComplete="current-password"
                       required
-                      className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-mono"
+                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-mono"
                     />
                     <button
                       type="button"
@@ -450,11 +451,11 @@ export default function LoginPageContent({
                 <Button
                   type="submit"
                   disabled={status === "loading"}
-                  className="w-full py-4 text-sm font-bold bg-slate-900 hover:bg-black text-white shadow-lg shadow-slate-900/10 rounded-2xl transition-all duration-200"
+                  className="w-full py-4 text-sm font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 shadow-sm rounded-2xl transition-all duration-200"
                 >
                   {status === "loading" ? (
                     <span className="flex items-center justify-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-white" />
+                      <Loader2 className="h-4 w-4 animate-spin text-slate-950" />
                       <span>Verifying Credentials...</span>
                     </span>
                   ) : (
@@ -513,7 +514,7 @@ export default function LoginPageContent({
                         placeholder="Minimum 6 characters"
                         minLength={6}
                         required
-                        className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-mono"
+                        className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-mono"
                       />
                       <button
                         type="button"
@@ -540,7 +541,7 @@ export default function LoginPageContent({
                         placeholder="Repeat new permanent password"
                         minLength={6}
                         required
-                        className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-mono"
+                        className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30 font-mono"
                       />
                       <button
                         type="button"
@@ -601,7 +602,7 @@ export default function LoginPageContent({
                   <span>Need an account? </span>
                   <Link
                     href={portalConfig.applyLink}
-                    className="font-bold text-slate-900 underline underline-offset-4 hover:text-black"
+                    className="font-bold text-amber-600 underline underline-offset-4 hover:text-amber-700"
                   >
                     {portalConfig.applyLabel}
                   </Link>

@@ -175,17 +175,20 @@ export default function PublicEntryPage() {
       <div className="relative min-h-screen px-4 py-8 sm:px-6 lg:px-10 xl:px-14">
         <section className="relative z-10 mx-auto max-w-7xl space-y-8">
           {/* Main Hero Banner */}
-          <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <header className="overflow-hidden rounded-3xl border border-amber-200/60 bg-gradient-to-b from-amber-50/70 via-white to-slate-50/50 shadow-sm">
             <div className="grid gap-8 px-6 py-8 sm:px-8 sm:py-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)] lg:gap-10 lg:px-12 lg:py-12">
               <div className="space-y-6">
-                <div className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-4 py-2 text-xs font-bold uppercase tracking-[0.25em] text-slate-800 shadow-sm">
-                  <Sparkles className="h-4 w-4 text-slate-900" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-[0.25em] text-amber-900 shadow-2xs">
+                  <Sparkles className="h-4 w-4 text-amber-500" />
                   {BRAND_REGION} • Workforce Portal
                 </div>
 
                 <div className="space-y-3">
-                  <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl xl:text-6xl leading-[1.1]">
-                    {APP_NAME} <span className="text-slate-900 underline decoration-slate-300 underline-offset-8">Ops Portal</span>
+                  <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl lg:text-5xl xl:text-6xl leading-[1.1]">
+                    {APP_NAME}{" "}
+                    <span className="bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 bg-clip-text text-transparent">
+                      Ops Portal
+                    </span>
                   </h1>
                   <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
                     Next-generation execution platform for Delivery Agents & Service Executors. Register your profile, track approval status, or sign in to your console.
@@ -215,10 +218,10 @@ export default function PublicEntryPage() {
                   return (
                     <Card key={highlight.label} className="border border-slate-200 bg-slate-50 p-4 rounded-2xl">
                       <div className="flex items-center justify-between">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                           <Icon className="h-5 w-5" />
                         </div>
-                        <span className="rounded-full bg-slate-900 text-white border border-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                        <span className="rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 border border-amber-500/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
                           Active
                         </span>
                       </div>
@@ -270,10 +273,10 @@ export default function PublicEntryPage() {
                         key={item.id}
                         type="button"
                         className={cn(
-                          "flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-bold transition-all duration-200 sm:flex-none",
+                          "flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-bold transition-all duration-200 sm:flex-none cursor-pointer",
                           view === item.id
-                            ? "bg-slate-900 text-white shadow-md scale-[1.01]"
-                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                            ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+                            : "text-slate-600 hover:text-amber-950 hover:bg-amber-50/70"
                         )}
                         onClick={() => setView(item.id)}
                       >

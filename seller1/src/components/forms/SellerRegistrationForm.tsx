@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -148,7 +148,142 @@ const registrationSchema = z
     path: ['confirmPassword'],
   });
 
-const STEP_LABELS = ['Account', 'Space', 'Type', 'Categories', 'Subcategories'];
+const STEP_LABELS = ['Account', 'Space & Type', 'Categories', 'Subcategories'] as const;
+const TOTAL_STEPS = STEP_LABELS.length;
+
+interface SelectedTaxonomySummaryProps {
+  title: string;
+  emptyText: string;
+  availableOptions: CategoriesOption[];
+  selectedValues: string[];
+  customOptions: CategoriesOption[];
+  standardTone: 'amber' | 'emerald';
+  onDeselectStandard: (value: string) => void;
+  onRemoveCustom: (value: string) => void;
+}
+
+const STANDARD_TONE_STYLES: Record<
+  SelectedTaxonomySummaryProps['standardTone'],
+  {
+    dot: string;
+    pill: string;
+    icon: string;
+    removeButton: string;
+  }
+> = {
+  amber: {
+    dot: 'bg-amber-500',
+    pill: 'border-amber-300 bg-amber-50 text-amber-950',
+    icon: 'text-amber-600',
+    removeButton: 'text-amber-700 hover:bg-amber-200/70 hover:text-amber-950',
+  },
+  emerald: {
+    dot: 'bg-emerald-500',
+    pill: 'border-emerald-300 bg-emerald-50 text-emerald-950',
+    icon: 'text-emerald-600',
+    removeButton: 'text-emerald-700 hover:bg-emerald-200/70 hover:text-emerald-950',
+  },
+};
+
+const SelectedTaxonomySummary: React.FC<SelectedTaxonomySummaryProps> = ({
+  title,
+  emptyText,
+  availableOptions,
+  selectedValues,
+  customOptions,
+  standardTone,
+  onDeselectStandard,
+  onRemoveCustom,
+}) => {
+  const toneStyle = STANDARD_TONE_STYLES[standardTone];
+  const customSlugSet = new Set(customOptions.map((item) => item.value));
+  const optionLabelMap = new Map(availableOptions.map((item) => [item.value, item.label]));
+
+  const unifiedItems = [
+    ...selectedValues.map((value) => ({
+      value,
+      label: optionLabelMap.get(value) || value,
+      isCustom: customSlugSet.has(value),
+      isSelected: true,
+    })),
+    ...customOptions
+      .filter((item) => !selectedValues.includes(item.value))
+      .map((item) => ({
+        value: item.value,
+        label: item.label,
+        isCustom: true,
+        isSelected: false,
+      })),
+  ];
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+          {title} ({unifiedItems.length})
+        </span>
+        <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+          <span className="inline-flex items-center gap-1.5">
+            <span className={cn('h-2 w-2 rounded-full', toneStyle.dot)} aria-hidden="true" />
+            Standard
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-violet-500" aria-hidden="true" />
+            Custom
+          </span>
+        </div>
+      </div>
+
+      {unifiedItems.length === 0 ? (
+        <p className="text-xs text-slate-500">{emptyText}</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {unifiedItems.map((item) =>
+            item.isCustom ? (
+              <span
+                key={`custom-${item.value}`}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border border-violet-300 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-950 shadow-sm',
+                  !item.isSelected && 'border-dashed opacity-70'
+                )}
+              >
+                <Sparkles className="h-3 w-3 shrink-0 text-violet-600" aria-hidden="true" />
+                <span>{item.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveCustom(item.value)}
+                  aria-label={`Remove custom ${item.label}`}
+                  className="ml-0.5 rounded-full p-0.5 text-violet-700 transition-colors hover:bg-violet-200/80 hover:text-violet-950"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            ) : (
+              <span
+                key={`standard-${item.value}`}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold shadow-sm',
+                  toneStyle.pill
+                )}
+              >
+                <Tag className={cn('h-3 w-3 shrink-0', toneStyle.icon)} aria-hidden="true" />
+                <span>{item.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onDeselectStandard(item.value)}
+                  aria-label={`Deselect ${item.label}`}
+                  className={cn('ml-0.5 rounded-full p-0.5 transition-colors', toneStyle.removeButton)}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </span>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const SellerRegistrationForm: React.FC = () => {
   const [step, setStep] = useState(1);
@@ -187,6 +322,7 @@ export const SellerRegistrationForm: React.FC = () => {
 
   const password = watch('seller_password', '');
   const spaceType = watch('shop_type');
+  const previousSpaceTypeRef = useRef<RegistrationFormData['shop_type'] | undefined>(undefined);
 
   const passwordStrength = useMemo((): PasswordStrength => {
     if (!password) return { strength: 0, label: '', color: '' };
@@ -227,6 +363,20 @@ export const SellerRegistrationForm: React.FC = () => {
     return Array.from(new Map(combined.map((item) => [item.value, item])).values());
   }, [selectedCategories, customSubcategories]);
 
+  const pruneSubcategoriesForCategories = (nextCategories: string[]) => {
+    const customSlugs = new Set(customSubcategories.map((s) => s.value));
+    const validRemainingSubcategories = selectedSubcategories.filter((subValue) => {
+      if (customSlugs.has(subValue)) return true;
+      return nextCategories.some((cat) => {
+        const subList = subcategoriesOptions[cat as keyof typeof subcategoriesOptions] ?? [];
+        return subList.some((sub) => sub.value === subValue);
+      });
+    });
+
+    setSelectedSubcategories(validRemainingSubcategories);
+    setValue('subcategories', validRemainingSubcategories, { shouldValidate: true });
+  };
+
   const handleCategoriesToggle = (categoriesValue: string) => {
     const isSelected = selectedCategories.includes(categoriesValue);
     const updated = isSelected
@@ -235,18 +385,7 @@ export const SellerRegistrationForm: React.FC = () => {
 
     setSelectedCategories(updated);
     setValue('categories', updated, { shouldValidate: true });
-
-    const customSlugs = new Set(customSubcategories.map((s) => s.value));
-    const validRemainingSubcategories = selectedSubcategories.filter((subValue) => {
-      if (customSlugs.has(subValue)) return true;
-      return updated.some((cat) => {
-        const subList = subcategoriesOptions[cat as keyof typeof subcategoriesOptions] ?? [];
-        return subList.some((sub) => sub.value === subValue);
-      });
-    });
-
-    setSelectedSubcategories(validRemainingSubcategories);
-    setValue('subcategories', validRemainingSubcategories, { shouldValidate: true });
+    pruneSubcategoriesForCategories(updated);
   };
 
   const handleSubcategoriesToggle = (subcategoriesValue: string) => {
@@ -310,6 +449,7 @@ export const SellerRegistrationForm: React.FC = () => {
     const updated = selectedCategories.filter((c) => c !== slug);
     setSelectedCategories(updated);
     setValue('categories', updated, { shouldValidate: true });
+    pruneSubcategoriesForCategories(updated);
   };
 
   const handleAddCustomSubcategories = () => {
@@ -371,14 +511,8 @@ export const SellerRegistrationForm: React.FC = () => {
         'confirmPassword',
       ];
     } else if (step === 2) {
-      fieldsToValidate = ['shop_name'];
+      fieldsToValidate = ['shop_name', 'shop_type'];
     } else if (step === 3) {
-      fieldsToValidate = ['shop_type'];
-      setSelectedCategories([]);
-      setSelectedSubcategories([]);
-      setValue('categories', []);
-      setValue('subcategories', []);
-    } else if (step === 4) {
       fieldsToValidate = ['categories'];
       if (selectedCategories.length === 0) {
         toast({
@@ -391,13 +525,21 @@ export const SellerRegistrationForm: React.FC = () => {
     }
 
     const isValid = await trigger(fieldsToValidate);
-    if (isValid) {
-      setStep((prev) => prev + 1);
+    if (!isValid) return;
+
+    if (step === 2 && previousSpaceTypeRef.current !== spaceType) {
+      previousSpaceTypeRef.current = spaceType;
+      setSelectedCategories([]);
+      setSelectedSubcategories([]);
+      setValue('categories', []);
+      setValue('subcategories', []);
     }
+
+    setStep((prev) => Math.min(prev + 1, TOTAL_STEPS));
   };
 
   const prevStep = () => {
-    setStep((prev) => prev - 1);
+    setStep((prev) => Math.max(prev - 1, 1));
   };
 
   const onSubmit = async (data: RegistrationFormData) => {
@@ -423,8 +565,13 @@ export const SellerRegistrationForm: React.FC = () => {
         subcategories: selectedSubcategories,
       });
 
+      const pendingToken =
+        typeof response?.pendingToken === 'string' ? response.pendingToken : undefined;
+      const resolvedEmail =
+        typeof response?.email === 'string' ? response.email : data.seller_email;
+
       toast({
-        title: 'Registration Successful!',
+        title: 'Verification Code Sent!',
         description:
           typeof response?.message === 'string'
             ? response.message
@@ -433,7 +580,8 @@ export const SellerRegistrationForm: React.FC = () => {
 
       navigate('/seller/verify', {
         state: {
-          email: data.seller_email,
+          email: resolvedEmail,
+          ...(pendingToken ? { pendingToken } : {}),
         },
       });
     } catch (error) {
@@ -562,8 +710,13 @@ export const SellerRegistrationForm: React.FC = () => {
       )}
 
       {step === 2 && (
-        <div className="space-y-4">
-          <h2 className="mb-6 text-2xl font-bold text-foreground">Business Information</h2>
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">Space &amp; Business Type</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Name your storefront and choose whether you sell goods, services, or both.
+            </p>
+          </div>
 
           <FormInput
             label="Space Name"
@@ -573,49 +726,54 @@ export const SellerRegistrationForm: React.FC = () => {
             placeholder="My Business Name"
           />
 
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-            <p className="text-sm text-muted-foreground">
-              Your space name is the brand identity for your business on our marketplace.
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-3.5">
+            <p className="text-xs font-medium text-amber-900 sm:text-sm">
+              Your space name is the brand identity for your business on OpenedTrade.
             </p>
+          </div>
+
+          <div className="space-y-3">
+            <p className="text-sm font-semibold text-slate-800">Business Type</p>
+            <div className="space-y-3" role="radiogroup" aria-label="Business Type">
+              {spaceOptions.map((option) => {
+                const isSelected = spaceType === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      'flex cursor-pointer items-center rounded-xl border-2 p-4 transition-colors',
+                      isSelected
+                        ? 'border-amber-500 bg-amber-50/60 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-amber-300'
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      {...register('shop_type')}
+                      value={option.value}
+                      className="h-4 w-4 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div className="ml-3 flex-1">
+                      <p className="font-semibold text-slate-900">{option.label}</p>
+                      {'description' in option && option.description && (
+                        <p className="text-sm text-slate-600">{String(option.description)}</p>
+                      )}
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            {errors.shop_type && (
+              <p className="text-sm text-destructive" role="alert">
+                {errors.shop_type.message}
+              </p>
+            )}
           </div>
         </div>
       )}
 
       {step === 3 && (
-        <div className="space-y-4">
-          <h2 className="mb-6 text-2xl font-bold text-foreground">Business Type</h2>
-
-          <div className="space-y-3" role="radiogroup" aria-label="Business Type">
-            {spaceOptions.map((option) => (
-              <label
-                key={option.value}
-                className="flex cursor-pointer items-center rounded-xl border-2 border-border bg-card p-4 transition-colors hover:border-primary/50"
-              >
-                <input
-                  type="radio"
-                  {...register('shop_type')}
-                  value={option.value}
-                  className="h-4 w-4 text-primary focus:ring-ring"
-                />
-                <div className="ml-3 flex-1">
-                  <p className="font-medium text-foreground">{option.label}</p>
-                  {'description' in option && option.description && (
-                    <p className="text-sm text-muted-foreground">{String(option.description)}</p>
-                  )}
-                </div>
-              </label>
-            ))}
-          </div>
-
-          {errors.shop_type && (
-            <p className="text-sm text-destructive" role="alert">
-              {errors.shop_type.message}
-            </p>
-          )}
-        </div>
-      )}
-
-      {step === 4 && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
@@ -657,34 +815,18 @@ export const SellerRegistrationForm: React.FC = () => {
                 Add
               </Button>
             </div>
-
-            {customCategories.length > 0 && (
-              <div className="pt-2">
-                <span className="mb-2 block text-xs font-medium text-muted-foreground">
-                  Custom Categories Added:
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {customCategories.map((c) => (
-                    <span
-                      key={c.value}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-card px-3 py-1 text-xs font-semibold text-primary shadow-sm"
-                    >
-                      <Tag className="h-3 w-3 text-primary" aria-hidden="true" />
-                      {c.label}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveCustomCategories(c.value)}
-                        aria-label={`Remove ${c.label}`}
-                        className="ml-1 text-muted-foreground hover:text-destructive"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
+
+          <SelectedTaxonomySummary
+            title="Selected & Custom Categories"
+            emptyText="No categories selected yet. Choose from the list below or add a custom category above."
+            availableOptions={availableCategories}
+            selectedValues={selectedCategories}
+            customOptions={customCategories}
+            standardTone="amber"
+            onDeselectStandard={handleCategoriesToggle}
+            onRemoveCustom={handleRemoveCustomCategories}
+          />
 
           <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
             {availableCategories.map((catItem) => {
@@ -709,11 +851,6 @@ export const SellerRegistrationForm: React.FC = () => {
                     />
                     <span className="ml-3 text-sm font-medium text-foreground">{catItem.label}</span>
                   </div>
-                  {isCustom && (
-                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
-                      Custom
-                    </span>
-                  )}
                 </label>
               );
             })}
@@ -727,7 +864,7 @@ export const SellerRegistrationForm: React.FC = () => {
         </div>
       )}
 
-      {step === 5 && (
+      {step === 4 && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
@@ -776,34 +913,18 @@ export const SellerRegistrationForm: React.FC = () => {
                 Add
               </Button>
             </div>
-
-            {customSubcategories.length > 0 && (
-              <div className="pt-2">
-                <span className="mb-2 block text-xs font-medium text-muted-foreground">
-                  Custom Subcategories Added:
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {customSubcategories.map((s) => (
-                    <span
-                      key={s.value}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-card px-3 py-1 text-xs font-semibold text-emerald-800 shadow-sm"
-                    >
-                      <Tag className="h-3 w-3 text-emerald-700" aria-hidden="true" />
-                      {s.label}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveCustomSubcategories(s.value)}
-                        aria-label={`Remove ${s.label}`}
-                        className="ml-1 text-muted-foreground hover:text-destructive"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
+
+          <SelectedTaxonomySummary
+            title="Selected & Custom Subcategories"
+            emptyText="No subcategories selected yet. Choose from the list below or add a custom subcategory above."
+            availableOptions={availableSubcategories}
+            selectedValues={selectedSubcategories}
+            customOptions={customSubcategories}
+            standardTone="emerald"
+            onDeselectStandard={handleSubcategoriesToggle}
+            onRemoveCustom={handleRemoveCustomSubcategories}
+          />
 
           <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
             {availableSubcategories.map((subItem) => {
@@ -854,8 +975,12 @@ export const SellerRegistrationForm: React.FC = () => {
           </Button>
         )}
 
-        {step < 5 ? (
-          <Button type="button" onClick={nextStep} className="flex-1">
+        {step < TOTAL_STEPS ? (
+          <Button
+            type="button"
+            onClick={nextStep}
+            className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950 shadow-sm hover:brightness-105"
+          >
             Next
             <ChevronRight className="ml-2 h-4 w-4" aria-hidden="true" />
           </Button>
@@ -863,7 +988,7 @@ export const SellerRegistrationForm: React.FC = () => {
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="flex-1 bg-emerald-700 text-white hover:bg-emerald-800"
+            className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950 shadow-sm hover:brightness-105"
           >
             {isSubmitting ? 'Registering...' : 'Complete Registration'}
           </Button>

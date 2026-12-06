@@ -55,8 +55,9 @@ const SidebarSection: React.FC<SidebarSectionProps> = ({
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
-          className="mb-2 flex w-full items-center px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-2 flex w-full items-center gap-2 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-900"
         >
+          <span className="h-3 w-1 rounded-full bg-amber-500" aria-hidden="true" />
           <span className="flex-1 text-left">{title}</span>
           {isExpanded ? (
             <ChevronDown size={12} aria-hidden="true" />
@@ -65,7 +66,7 @@ const SidebarSection: React.FC<SidebarSectionProps> = ({
           )}
         </button>
       ) : (
-        <div className="mx-3 mb-3 h-px bg-border" aria-hidden="true" />
+        <div className="mx-3 mb-3 h-px bg-slate-200" aria-hidden="true" />
       )}
 
       <div className={cn('space-y-0.5', !isExpanded && isSidebarExpanded && 'hidden')}>

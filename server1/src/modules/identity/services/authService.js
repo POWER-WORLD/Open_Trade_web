@@ -63,19 +63,23 @@ export class AuthService {
   constructor({
     identityRepository,
     otpService,
+    pendingRegistrationService,
     tokenService,
     emailService,
     idGenerator,
     sellerCategoriesSet,
-    sellerSubcategoriesSet
+    sellerSubcategoriesSet,
+    syncDispatcher = dispatchSyncEvent
   }) {
     this.identityRepository = identityRepository;
     this.otpService = otpService;
+    this.pendingRegistrationService = pendingRegistrationService;
     this.tokenService = tokenService;
     this.emailService = emailService;
     this.idGenerator = idGenerator;
     this.sellerCategoriesSet = sellerCategoriesSet;
     this.sellerSubcategoriesSet = sellerSubcategoriesSet;
+    this.dispatchSyncEvent = syncDispatcher;
   }
 
   async registerSeller(payload) {
@@ -89,10 +93,28 @@ export class AuthService {
       categories = [],
       subcategories = []
     } = payload;
-    const normalizedPhone = typeof seller_phone_number === 'string' && seller_phone_number.trim() ? seller_phone_number.trim() : null;
+    const normalizedEmail = String(seller_email || '').trim().toLowerCase();
+    const normalizedPhone = typeof seller_phone_number === 'string' && seller_phone_number.trim()
+      ? seller_phone_number.trim()
+      : null;
+
+    const rawCategories = normalizeTaxonomyValues(categories);
+    const rawSubcategories = normalizeTaxonomyValues(subcategories);
+
+    if (rawCategories.length === 0) {
+      throw new AppError(400, 'At least one entry in categories is required');
+    }
+
+    const resolvedShopName = String(shop_name || '').trim();
+    const rawShopType = String(shop_type || 'goods').trim().toLowerCase();
+    const resolvedShopType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawShopType)
+      ? 'services'
+      : ['hybrid', 'hybrid_seller'].includes(rawShopType)
+        ? 'hybrid_seller'
+        : 'goods';
 
     const [existingByEmail, existingByPhone] = await Promise.all([
-      this.identityRepository.findUserByEmail(seller_email),
+      this.identityRepository.findUserByEmail(normalizedEmail),
       normalizedPhone ? this.identityRepository.findUserByPhone(normalizedPhone) : Promise.resolve(null)
     ]);
 
@@ -104,93 +126,46 @@ export class AuthService {
       throw new AppError(409, 'Phone already registered');
     }
 
-    const user_id = this.idGenerator.createUserId();
-    const seller_id = this.idGenerator.createSellerId();
-    const shop_id = this.idGenerator.createShopId();
     const passwordHash = await bcrypt.hash(seller_password, 12);
 
-    const createdUser = await this.identityRepository.createSellerUser({
-      user_id,
-      seller_id,
-      seller_full_name,
-      seller_email,
+    const pendingResult = await this.pendingRegistrationService.createPendingRegistration({
+      seller_full_name: String(seller_full_name || '').trim(),
+      seller_email: normalizedEmail,
       seller_phone_number: normalizedPhone,
       seller_password_hash: passwordHash,
-      email_verified: false,
-      phone_verified: normalizedPhone ? false : true
-    });
-
-    const rawCategories = normalizeTaxonomyValues(categories);
-    const rawSubcategories = normalizeTaxonomyValues(subcategories);
-
-    if (rawCategories.length === 0) {
-      throw new AppError(400, 'At least one entry in categories is required');
-    }
-
-    const categoriesForShop = rawCategories;
-    const subcategoriesForShop = rawSubcategories;
-
-    const resolvedShopName = shop_name;
-    const rawShopType = String(shop_type || 'goods').trim().toLowerCase();
-    const resolvedShopType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawShopType)
-      ? 'services'
-      : ['hybrid', 'hybrid_seller'].includes(rawShopType)
-        ? 'hybrid_seller'
-        : 'goods';
-
-    await this.identityRepository.createSellerShop({
-      shop_id,
-      user_id,
-      seller_id,
       shop_name: resolvedShopName,
       shop_type: resolvedShopType,
-      categories: categoriesForShop,
-      subcategories: subcategoriesForShop,
-      business_email: seller_email,
-      business_phone: normalizedPhone
+      categories: rawCategories,
+      subcategories: rawSubcategories
     });
-
-    dispatchSyncEvent('ShopUpdated', shop_id);
-
-    const [emailOtpResult, phoneOtpResult] = await Promise.all([
-      this.otpService.issueOtp({
-        identifier: seller_email,
-        purpose: 'registration_email',
-        metadata: { user_id }
-      }),
-      normalizedPhone
-        ? this.otpService.issueOtp({
-            identifier: normalizedPhone,
-            purpose: 'registration_phone',
-            metadata: { user_id }
-          })
-        : Promise.resolve(null)
-    ]);
 
     // Send the email OTP via Nodemailer with fail-safe logging
     try {
-      await this.emailService.sendVerificationEmail(seller_email, emailOtpResult.code, 'registration_email');
+      await this.emailService.sendVerificationEmail(
+        normalizedEmail,
+        pendingResult.emailOtp.code,
+        'registration_email'
+      );
     } catch (mailError) {
       console.warn('[AuthService] Could not send verification email via SMTP:', mailError.message);
-      console.info(`[Dev OTP Helper] Verification OTP for ${seller_email}: ${emailOtpResult.code}`);
+      console.info(`[Dev OTP Helper] Verification OTP for ${normalizedEmail}: ${pendingResult.emailOtp.code}`);
     }
 
-    // Filter out the raw 'code' property from the returned OTP info to keep the API secure
-    const { code: emailCode, ...emailOtp } = emailOtpResult;
     const isDev = env.nodeEnv !== 'production';
 
     return {
-      statusCode: 201,
+      statusCode: 200,
       body: {
-        message: 'Registration successful. Verify email with OTP.',
-        ids: {
-          user_id: createdUser.user_id,
-          shop_id
-        },
+        message: 'Verification OTP sent to your email. Please verify to complete registration.',
+        pending: true,
+        pendingToken: pendingResult.pendingToken,
+        email: normalizedEmail,
         otp: {
-          email: emailOtp
+          email: {
+            expiresInMinutes: pendingResult.emailOtp.expiresInMinutes
+          }
         },
-        ...(isDev ? { dev_otp: { email: emailOtpResult.code } } : {})
+        ...(isDev ? { dev_otp: { email: pendingResult.emailOtp.code } } : {})
       }
     };
   }
@@ -242,128 +217,214 @@ export class AuthService {
   }
 
   async verifyRegistrationOtp(payload) {
-    const { email, phone, otp, emailOtp, phoneOtp } = payload;
+    const { email, phone, otp, emailOtp, phoneOtp, pendingToken } = payload;
 
-    let user = null;
-    if (email) {
-      user = await this.identityRepository.findUserByEmail(email);
-    } else if (phone) {
-      user = await this.identityRepository.findUserByPhone(phone);
-    }
+    const verification = await this.pendingRegistrationService.verifyPendingRegistrationOtp({
+      email,
+      phone,
+      otp,
+      emailOtp,
+      phoneOtp,
+      pendingToken
+    });
 
-    if (!user) {
-      throw new AppError(404, 'User not found for provided email/phone');
-    }
-
-    let emailVerified = null;
-    let phoneVerified = null;
-    let verificationAttempted = false;
-
-    // Verify Email OTP if provided
-    const targetEmailOtp = emailOtp || (email && otp ? otp : null) || otp;
-    if (targetEmailOtp) {
-      verificationAttempted = true;
-      const check = await this.otpService.verifyOtpCode({
-        identifier: user.email,
-        purpose: 'registration_email',
-        otp: targetEmailOtp
-      });
-      if (!check.valid) {
-        throw new AppError(400, `Email OTP ${check.reason}`);
+    if (!verification.found) {
+      let existingUser = null;
+      if (email) {
+        existingUser = await this.identityRepository.findUserByEmail(email);
+      } else if (phone) {
+        existingUser = await this.identityRepository.findUserByPhone(phone);
       }
-      emailVerified = true;
-    }
 
-    // Verify Phone OTP if provided
-    const targetPhoneOtp = phoneOtp || (phone && otp && !email ? otp : null);
-    if (targetPhoneOtp && user.phone) {
-      verificationAttempted = true;
-      const check = await this.otpService.verifyOtpCode({
-        identifier: user.phone,
-        purpose: 'registration_phone',
-        otp: targetPhoneOtp
-      });
-      if (!check.valid) {
-        throw new AppError(400, `Phone OTP ${check.reason}`);
+      if (existingUser?.email_verified) {
+        throw new AppError(409, 'Account is already verified. Please log in.');
       }
-      phoneVerified = true;
+
+      throw new AppError(
+        404,
+        'No pending registration found or verification code expired. Please register again.'
+      );
     }
 
-    if (!verificationAttempted) {
-      throw new AppError(400, 'Verification code (email OTP) must be provided');
+    try {
+      let persistedUser = null;
+      let persistedShop = null;
+
+      if (verification.kind === 'legacy_verification') {
+        const existingUser = await this.identityRepository.findUserByEmail(
+          verification.registrationData.seller_email
+        );
+        if (!existingUser) {
+          throw new AppError(404, 'User not found for provided email/phone');
+        }
+
+        persistedUser = await this.identityRepository.setUserVerificationFlags({
+          userId: existingUser.user_id,
+          emailVerified: verification.emailVerified || existingUser.email_verified,
+          phoneVerified: verification.phoneVerified || existingUser.phone_verified
+        });
+
+        if (!persistedUser || !persistedUser.email_verified) {
+          throw new AppError(403, 'Email must be verified to complete registration');
+        }
+
+        const resolvedSellerId = persistedUser.seller_id || persistedUser.user_id;
+        persistedShop = await this.identityRepository.findShopByUserId(
+          persistedUser.user_id,
+          resolvedSellerId,
+          { skipSellerIdResolution: true }
+        );
+        await verification.consume();
+      } else {
+        if (!verification.emailVerified) {
+          throw new AppError(403, 'Email must be verified to complete registration');
+        }
+
+        const regData = verification.registrationData;
+        const user_id = this.idGenerator.createUserId();
+        const seller_id = this.idGenerator.createSellerId();
+        const shop_id = this.idGenerator.createShopId();
+
+        try {
+          const created = await this.identityRepository.createVerifiedSellerAccountAndShop({
+            user_id,
+            seller_id,
+            shop_id,
+            seller_full_name: regData.seller_full_name,
+            seller_email: regData.seller_email,
+            seller_phone_number: regData.seller_phone_number,
+            seller_password_hash: regData.seller_password_hash,
+            email_verified: true,
+            phone_verified: regData.seller_phone_number ? Boolean(verification.phoneVerified) : true,
+            shop_name: regData.shop_name,
+            shop_type: regData.shop_type,
+            categories: regData.categories,
+            subcategories: regData.subcategories
+          });
+          persistedUser = created.user;
+          persistedShop = created.shop;
+        } catch (persistError) {
+          if (persistError instanceof AppError && persistError.statusCode === 409) {
+            await verification.consume();
+          }
+          throw persistError;
+        }
+
+        await verification.consume();
+      }
+
+      if (persistedShop?.shop_id) {
+        this.dispatchSyncEvent('ShopUpdated', persistedShop.shop_id);
+      }
+
+      const resolvedSellerId = persistedUser.seller_id || persistedUser.user_id;
+      const token = this.tokenService.signAccessToken({
+        user_id: persistedUser.user_id,
+        seller_id: persistedUser.seller_id || persistedShop?.seller_id || resolvedSellerId,
+        shop_id: persistedShop?.shop_id || null
+      });
+      const sessionExpiresAt = this.tokenService.getAccessTokenExpiresAt(token);
+
+      return {
+        message: 'OTP verified successfully',
+        token,
+        sessionExpiresAt,
+        seller: formatSellerResponse(persistedUser, persistedShop)
+      };
+    } finally {
+      await verification.releaseLock();
     }
-
-    const updatedUser = await this.identityRepository.setUserVerificationFlags({
-      userId: user.user_id,
-      emailVerified: emailVerified ?? user.email_verified,
-      phoneVerified: phoneVerified ?? user.phone_verified
-    });
-
-    if (!updatedUser || !updatedUser.email_verified) {
-      throw new AppError(403, 'Email must be verified to complete registration');
-    }
-
-    const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
-    const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId, {
-      skipSellerIdResolution: true
-    });
-    
-    if (shop) {
-      dispatchSyncEvent('ShopUpdated', shop.shop_id);
-    }
-
-    const token = this.tokenService.signAccessToken({
-      user_id: updatedUser.user_id,
-      seller_id: updatedUser.seller_id || shop.seller_id || resolvedSellerId,
-      shop_id: shop.shop_id
-    });
-    const sessionExpiresAt = this.tokenService.getAccessTokenExpiresAt(token);
-
-    return {
-      message: 'OTP verified successfully',
-      token,
-      sessionExpiresAt,
-      seller: formatSellerResponse(updatedUser, shop)
-    };
   }
 
   async resendOtp(payload) {
-    const { email, phone, purpose } = payload;
+    const { email, phone, pendingToken, purpose } = payload;
 
-    if (!email && !phone) {
-      throw new AppError(400, 'email or phone is required');
+    if (!email && !phone && !pendingToken) {
+      throw new AppError(400, 'email, phone, or pendingToken is required');
     }
 
-    if (email) {
-      const issued = await this.otpService.issueOtp({
-        identifier: email,
-        purpose: purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email'
-      });
+    if (purpose === 'profile_email_change' || purpose === 'profile_phone_change') {
+      const identifier = purpose === 'profile_email_change' ? email : phone;
+      if (!identifier) {
+        throw new AppError(400, `${purpose === 'profile_email_change' ? 'email' : 'phone'} is required`);
+      }
 
-      // Send resent email OTP via Nodemailer with fail-safe logging
-      try {
-        await this.emailService.sendVerificationEmail(email, issued.code, purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email');
-      } catch (mailError) {
-        console.warn('[AuthService] Could not resend email OTP via SMTP:', mailError.message);
-        console.info(`[Dev OTP Helper] Resent OTP for ${email}: ${issued.code}`);
+      const issued = await this.otpService.issueOtp({ identifier, purpose });
+
+      if (purpose === 'profile_email_change') {
+        try {
+          await this.emailService.sendVerificationEmail(identifier, issued.code, purpose);
+        } catch (mailError) {
+          console.warn('[AuthService] Could not resend email OTP via SMTP:', mailError.message);
+          console.info(`[Dev OTP Helper] Resent OTP for ${identifier}: ${issued.code}`);
+        }
       }
 
       const { code, ...rest } = issued;
       const isDev = env.nodeEnv !== 'production';
       return {
-        message: 'OTP resent to email',
+        message: purpose === 'profile_email_change' ? 'OTP resent to email' : 'OTP resent to phone',
         otp: rest,
-        ...(isDev ? { dev_otp: { email: issued.code } } : {})
+        ...(isDev && purpose === 'profile_email_change' ? { dev_otp: { email: code } } : {})
       };
     }
 
-    const issued = await this.otpService.issueOtp({
-      identifier: phone,
-      purpose: purpose === 'profile_phone_change' ? 'profile_phone_change' : 'registration_phone'
+    let resent = await this.pendingRegistrationService.resendPendingRegistrationOtp({
+      email,
+      phone,
+      pendingToken
     });
 
-    const { code, ...rest } = issued;
-    return { message: 'OTP resent to phone', otp: rest };
+    if (!resent) {
+      let existingUser = null;
+      if (email) {
+        existingUser = await this.identityRepository.findUserByEmail(email);
+      } else if (phone) {
+        existingUser = await this.identityRepository.findUserByPhone(phone);
+      }
+
+      if (!existingUser) {
+        throw new AppError(
+          404,
+          'No pending registration found or registration expired. Please register again.'
+        );
+      }
+
+      if (existingUser.email_verified) {
+        throw new AppError(409, 'Account is already verified. Please log in.');
+      }
+
+      resent = await this.pendingRegistrationService.createPendingRegistration(
+        {
+          seller_email: existingUser.email || existingUser.seller_email,
+          seller_phone_number: existingUser.phone || existingUser.seller_phone_number
+        },
+        { kind: 'legacy_verification' }
+      );
+    }
+
+    try {
+      await this.emailService.sendVerificationEmail(
+        resent.email,
+        resent.emailOtp.code,
+        'registration_email'
+      );
+    } catch (mailError) {
+      console.warn('[AuthService] Could not resend email OTP via SMTP:', mailError.message);
+      console.info(`[Dev OTP Helper] Resent OTP for ${resent.email}: ${resent.emailOtp.code}`);
+    }
+
+    const isDev = env.nodeEnv !== 'production';
+    return {
+      message: 'OTP resent to email',
+      pending: true,
+      pendingToken: resent.pendingToken,
+      email: resent.email,
+      otp: {
+        expiresInMinutes: resent.emailOtp.expiresInMinutes
+      },
+      ...(isDev ? { dev_otp: { email: resent.emailOtp.code } } : {})
+    };
   }
 
   async requestContactChangeOtp(payload) {

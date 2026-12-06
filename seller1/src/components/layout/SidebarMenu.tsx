@@ -59,10 +59,10 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
   const isParentActive = isActive || isChildActive;
 
   const itemClasses = cn(
-    'group flex w-full items-center rounded-lg px-3 py-2.5 text-left transition-all duration-200',
+    'group flex w-full items-center rounded-xl px-3 py-2.5 text-left transition-all duration-200',
     isParentActive
-      ? 'bg-primary/10 font-semibold text-primary'
-      : 'text-foreground/80 hover:bg-muted hover:text-foreground',
+      ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950 shadow-sm'
+      : 'text-slate-700 hover:bg-amber-50/70 hover:text-amber-950',
     !isExpanded && 'justify-center px-2'
   );
 
@@ -91,7 +91,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
             aria-hidden="true"
             className={cn(
               'shrink-0 transition-colors',
-              isParentActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
+              isParentActive ? 'text-slate-950' : 'text-slate-500 group-hover:text-amber-600'
             )}
           />
 
@@ -105,7 +105,13 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
           </span>
 
           {isExpanded && (
-            <span className="ml-auto text-muted-foreground" aria-hidden="true">
+            <span
+              className={cn(
+                'ml-auto',
+                isParentActive ? 'text-slate-950' : 'text-slate-400 group-hover:text-amber-600'
+              )}
+              aria-hidden="true"
+            >
               {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             </span>
           )}
@@ -123,7 +129,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
             aria-hidden="true"
             className={cn(
               'shrink-0 transition-colors',
-              isParentActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
+              isParentActive ? 'text-slate-950' : 'text-slate-500 group-hover:text-amber-600'
             )}
           />
 
@@ -142,14 +148,14 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
       {hasSubmenu && isOpen && isExpanded && (
         <div
           id={submenuId}
-          className="ml-6 mt-1 space-y-1 border-l-2 border-border pl-3"
+          className="ml-6 mt-1 space-y-1 border-l-2 border-amber-200/80 pl-3"
         >
           {module.submenus!.map((sub, idx) => {
             if (sub.isHeader) {
               return (
                 <div
                   key={`${sub.label}-${idx}`}
-                  className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                  className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400"
                 >
                   {sub.label.replace(/---/g, '').trim()}
                 </div>
@@ -165,10 +171,10 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
                 onClick={onNavigate}
                 aria-current={isSubActive ? 'page' : undefined}
                 className={cn(
-                  'block rounded-md px-3 py-2 text-sm transition-colors',
+                  'block rounded-lg px-3 py-2 text-sm transition-colors',
                   isSubActive
-                    ? 'bg-primary/10 font-semibold text-primary'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    ? 'border border-amber-200/80 bg-amber-50 font-semibold text-amber-900'
+                    : 'text-slate-600 hover:bg-amber-50/60 hover:text-amber-950'
                 )}
               >
                 {sub.label}

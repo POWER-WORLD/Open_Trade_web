@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { detectPortalRole, getPortalConfig } from "@/lib/domain";
+import AuthLayout from "@/components/layout/AuthLayout";
 import LoginPageContent from "@/components/auth/LoginPageContent";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,11 +52,13 @@ export default async function RootPage() {
   // If on a dedicated subdomain, render the tailored login page directly at "/"
   if (role) {
     return (
-      <LoginPageContent
-        initialRole={role}
-        forcedRole={isDedicatedHost ? role : null}
-        lockRole={isDedicatedHost}
-      />
+      <AuthLayout initialPortalRole={role}>
+        <LoginPageContent
+          initialRole={role}
+          forcedRole={isDedicatedHost ? role : null}
+          lockRole={isDedicatedHost}
+        />
+      </AuthLayout>
     );
   }
 

@@ -295,13 +295,17 @@ export const SellerLoginForm: React.FC = () => {
           <button
             type="button"
             onClick={handleForgotPassword}
-            className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
+            className="text-sm font-semibold text-amber-600 transition-colors hover:text-amber-700"
           >
             Forgot password?
           </button>
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="w-full rounded-lg">
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950 shadow-sm transition-all hover:brightness-105"
+        >
           {isSubmitting ? 'Signing in...' : 'Sign In'}
         </Button>
       </form>

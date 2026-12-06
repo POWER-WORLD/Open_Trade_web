@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   SPACE_TYPES,
+  isValidTaxonomyName,
   normalizeSpaceType
 } from '../../catalog/entities/sellerTaxonomy.js';
 import { normalizeTaxonomyValues } from '../../../shared/utils/taxonomyHelper.js';
@@ -93,6 +94,8 @@ const FAMOUS_EMAIL_DOMAINS = new Set([
 
 const emailValidation = z
   .string()
+  .trim()
+  .toLowerCase()
   .email()
   .refine(
     (val) => {
@@ -114,25 +117,25 @@ const phonePreprocessor = z.preprocess(
 );
 
 export const registerSchema = z.object({
-  seller_full_name: z.string().min(2, 'Full name must be at least 2 characters'),
+  seller_full_name: z.string().trim().min(2, 'Full name must be at least 2 characters'),
   seller_email: emailValidation,
   seller_phone_number: phonePreprocessor,
   seller_password: passwordSchema,
-  shop_name: z.string().min(2, 'Shop name is required (minimum 2 characters)'),
+  shop_name: z.string().trim().min(2, 'Shop name is required (minimum 2 characters)'),
   shop_type: spaceTypeSchema.default('goods'),
   categories: z
     .preprocess((value) => normalizeMultiValues(value, CATEGORIES_ALIASES), z.array(z.string()))
     .refine((val) => val.length > 0, 'At least one entry in categories is required')
     .refine(
-      (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
-      'Each entry in categories must be between 2 and 100 characters'
+      (val) => val.every((item) => isValidTaxonomyName(item)),
+      'Each entry in categories must be between 2 and 100 valid characters'
     ),
   subcategories: z
     .preprocess((value) => normalizeMultiValues(value, SUBCATEGORIES_ALIASES), z.array(z.string()))
     .default([])
     .refine(
-      (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
-      'Each entry in subcategories must be between 2 and 100 characters'
+      (val) => val.every((item) => isValidTaxonomyName(item)),
+      'Each entry in subcategories must be between 2 and 100 valid characters'
     )
 });
 
@@ -154,16 +157,17 @@ export const loginSchema = z.object({
 
 export const verifyRegistrationOtpSchema = z
   .object({
-    email: z.string().email().optional(),
-    phone: z.string().min(8).optional(),
-    otp: z.string().length(6).optional(),
-    emailOtp: z.string().length(6).optional(),
-    phoneOtp: z.string().length(6).optional()
+    email: z.string().trim().toLowerCase().email().optional(),
+    phone: z.string().trim().min(8).optional(),
+    pendingToken: z.string().trim().min(1).optional(),
+    otp: z.string().trim().length(6).optional(),
+    emailOtp: z.string().trim().length(6).optional(),
+    phoneOtp: z.string().trim().length(6).optional()
   })
   .superRefine((data, ctx) => {
-    const hasEmailOtp = !!data.emailOtp && !!data.email;
-    const hasPhoneOtp = !!data.phoneOtp && !!data.phone;
-    const hasSingleOtp = !!data.otp && (!!data.email || !!data.phone);
+    const hasEmailOtp = !!data.emailOtp && (!!data.email || !!data.pendingToken);
+    const hasPhoneOtp = !!data.phoneOtp && (!!data.phone || !!data.pendingToken);
+    const hasSingleOtp = !!data.otp && (!!data.email || !!data.phone || !!data.pendingToken);
 
     if (!hasEmailOtp && !hasPhoneOtp && !hasSingleOtp) {
       ctx.addIssue({
@@ -174,11 +178,21 @@ export const verifyRegistrationOtpSchema = z
     }
   });
 
-export const resendOtpSchema = z.object({
-  email: z.string().email().optional(),
-  phone: z.string().min(8).optional(),
-  purpose: z.enum(['registration', 'registration_email', 'registration_phone', 'profile_email_change', 'profile_phone_change']).optional()
-});
+export const resendOtpSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().optional(),
+    phone: z.string().trim().min(8).optional(),
+    pendingToken: z.string().trim().min(1).optional(),
+    purpose: z.enum(['registration', 'registration_email', 'registration_phone', 'profile_email_change', 'profile_phone_change']).optional()
+  })
+  .superRefine((data, ctx) => {
+    if (!data.email && !data.phone && !data.pendingToken) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'email, phone, or pendingToken is required'
+      });
+    }
+  });
 
 export const requestContactChangeOtpSchema = z.object({
   type: z.enum(['email', 'phone']),

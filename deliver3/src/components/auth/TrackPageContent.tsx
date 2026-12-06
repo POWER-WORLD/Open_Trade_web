@@ -117,8 +117,8 @@ export default function TrackPageContent() {
     <div className="mx-auto w-full max-w-4xl py-4 sm:py-8 space-y-8">
       {/* Page Header */}
       <div className="text-center max-w-2xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-800 shadow-xs">
-          <Activity className="h-3.5 w-3.5 text-emerald-600" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 shadow-xs">
+          <Activity className="h-3.5 w-3.5 text-amber-600" />
           <span>Real-time Status Tracking</span>
         </div>
         <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
@@ -148,7 +148,7 @@ export default function TrackPageContent() {
                   setErrorMessage(null);
                 }}
                 placeholder="e.g. APP-2026-1001 or +91 9876543210 or email@example.com"
-                className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/30"
               />
               {trackingValue && (
                 <button
@@ -164,11 +164,11 @@ export default function TrackPageContent() {
             <Button
               type="submit"
               disabled={loading}
-              className="sm:min-w-[150px] py-3.5 text-sm font-bold bg-slate-900 hover:bg-black text-white rounded-2xl shadow-md"
+              className="sm:min-w-[150px] py-3.5 text-sm font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 rounded-2xl shadow-sm"
             >
               {loading ? (
                 <span className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-white" />
+                  <Loader2 className="h-4 w-4 animate-spin text-slate-950" />
                   <span>Checking...</span>
                 </span>
               ) : (
@@ -201,7 +201,7 @@ export default function TrackPageContent() {
                     ? "/login?portal=service-executor"
                     : "/login?portal=delivery-agent"
                 }
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-4 text-sm font-bold text-white shadow-lg hover:bg-emerald-700 transition-colors"
+                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-8 py-4 text-sm font-bold text-slate-950 shadow-sm hover:brightness-105 transition-all"
               >
                 <span>Proceed to Employee Sign In</span>
                 <ArrowRight className="h-4 w-4" />
@@ -220,7 +220,7 @@ export default function TrackPageContent() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 pt-2 border-t border-slate-200">
         <div>
           <span>Need to submit a fresh application? </span>
-          <Link href="/register" className="font-bold text-slate-900 underline underline-offset-4 hover:text-black">
+          <Link href="/register" className="font-bold text-amber-600 underline underline-offset-4 hover:text-amber-700">
             Apply to Join Fleet &rarr;
           </Link>
         </div>
