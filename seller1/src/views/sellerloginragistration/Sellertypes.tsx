@@ -33,7 +33,11 @@ const goodsCategoriesOptions: SelectOption[] = [
   { value: 'books_stationery', label: 'Books, Media & Stationery' },
   { value: 'industrial_scientific', label: 'Industrial & Scientific Supplies' },
   { value: 'jewelry_watches', label: 'Jewelry & Luxury Watches' },
-  { value: 'pet_supplies', label: 'Pet Care & Supplies' }
+  { value: 'pet_supplies', label: 'Pet Care & Supplies' },
+  { value: 'artisan_handicrafts', label: 'Artisan, Handloom & Handicrafts' },
+  { value: 'agriculture_farming', label: 'Agriculture, Seeds & Farm Inputs' },
+  { value: 'food_catering_cloud_kitchen', label: 'Cloud Kitchen, Bakery & Prepared Food' },
+  { value: 'solar_renewable_energy', label: 'Solar & Renewable Energy Equipment' }
 ];
 
 const servicesCategoriesOptions: SelectOption[] = [
@@ -55,7 +59,9 @@ const servicesCategoriesOptions: SelectOption[] = [
   { value: 'education_tutoring', label: 'Education, Tutoring & Training' },
   { value: 'events_wedding_services', label: 'Events, Weddings & Hospitality' },
   { value: 'automotive_services', label: 'Automotive Care & Repair' },
-  { value: 'logistics_relocation', label: 'Logistics, Packing & Relocation' }
+  { value: 'logistics_relocation', label: 'Logistics, Packing & Relocation' },
+  { value: 'real_estate_property_services', label: 'Real Estate & Property Services' },
+  { value: 'security_facility_services', label: 'Private Security & Facility Management' }
 ];
 
 const categoriesOptions: Record<SpaceType, SelectOption[]> = {
@@ -68,6 +74,9 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
   /* ---------------- GOODS BUSINESS MODELS ---------------- */
 
   individual_retail: [
+    { value: 'mobile_repair', label: 'Mobile & Smartphone Repair' },
+    { value: 'electronics_repair', label: 'Laptop & Electronics Repair' },
+    { value: 'tailoring_alterations', label: 'Tailoring & Garment Alterations' },
     { value: 'fashion', label: 'Fashion & Apparel' },
     { value: 'electronics', label: 'Electronics & Gadgets' },
     { value: 'home_decor', label: 'Home & Decor' },
@@ -163,7 +172,8 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
     { value: 'beverages_tea_coffee', label: 'Tea, Coffee & Beverages' },
     { value: 'gourmet_snacks', label: 'Healthy Snacks & Dry Fruits' },
     { value: 'spices_condiments', label: 'Spices, Seasonings & Sauces' },
-    { value: 'dairy_fresh_produce', label: 'Fresh Produce & Farm Goods' }
+    { value: 'dairy_fresh_produce', label: 'Fresh Produce & Farm Goods' },
+    { value: 'bakery_confectionery', label: 'Bakery & Home-Baked Goods' }
   ],
 
   health_wellness: [
@@ -171,7 +181,8 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
     { value: 'ayurvedic_herbal', label: 'Ayurvedic & Herbal Wellness' },
     { value: 'personal_hygiene', label: 'Personal Hygiene & Protection' },
     { value: 'medical_equipment', label: 'Medical Devices & Health Monitors' },
-    { value: 'sports_nutrition', label: 'Sports Nutrition & Protein' }
+    { value: 'sports_nutrition', label: 'Sports Nutrition & Protein' },
+    { value: 'wellness_devices', label: 'Wellness & Personal Care Devices' }
   ],
 
   beauty_personal_care: [
@@ -239,9 +250,42 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
     { value: 'pet_health_vitamins', label: 'Pet Vitamins & Healthcare' }
   ],
 
+  artisan_handicrafts: [
+    { value: 'handloom_textiles', label: 'Handloom Textiles & Sarees' },
+    { value: 'pottery_woodcraft', label: 'Pottery, Terracotta & Woodcraft' },
+    { value: 'handmade_jewelry_decor', label: 'Handmade Jewelry & Home Decor' },
+    { value: 'gi_tagged_crafts', label: 'GI-Tagged Traditional Crafts' },
+    { value: 'bamboo_cane_crafts', label: 'Bamboo, Cane & Eco Crafts' }
+  ],
+
+  agriculture_farming: [
+    { value: 'fresh_farm_produce', label: 'Fresh Farm Produce & Vegetables' },
+    { value: 'seeds_saplings', label: 'Agricultural Seeds & Saplings' },
+    { value: 'fertilizers_soil_nutrients', label: 'Fertilizers & Soil Nutrients' },
+    { value: 'crop_protection_pesticides', label: 'Crop Protection & Pesticides' },
+    { value: 'farm_tools_irrigation', label: 'Farm Tools & Micro-Irrigation' }
+  ],
+
+  food_catering_cloud_kitchen: [
+    { value: 'cloud_kitchen', label: 'Cloud Kitchen / Takeaway Food' },
+    { value: 'home_bakery_tiffin', label: 'Home Bakery & Tiffin Service' },
+    { value: 'packaged_sweets_namkeen', label: 'Packaged Sweets & Namkeen' },
+    { value: 'artisanal_beverages', label: 'Artisanal Beverages & Juices' }
+  ],
+
+  solar_renewable_energy: [
+    { value: 'solar_panels_inverters', label: 'Solar Panels & Inverters' },
+    { value: 'solar_batteries_ups', label: 'Solar Batteries & UPS' },
+    { value: 'ev_chargers_components', label: 'EV Chargers & Components' },
+    { value: 'solar_water_heaters', label: 'Solar Water Heaters' }
+  ],
+
   /* ---------------- SERVICES ---------------- */
 
   local_service: [
+    { value: 'mobile_repair', label: 'Mobile & Smartphone Repair' },
+    { value: 'electronics_repair', label: 'Laptop & Electronics Repair' },
+    { value: 'tailoring_alterations', label: 'Tailoring & Alterations' },
     { value: 'home_services', label: 'Home Services (Plumbing, Electrician)' },
     { value: 'personal_services', label: 'Personal Services' },
     { value: 'automotive', label: 'Automotive Services' },
@@ -249,6 +293,9 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
   ],
 
   in_shop_service: [
+    { value: 'mobile_repair', label: 'Mobile & Electronics Repair Shop' },
+    { value: 'cloud_kitchen', label: 'Cloud Kitchen / Takeaway Food' },
+    { value: 'tailoring_boutique', label: 'Tailoring & Boutique Shop' },
     { value: 'salon_spa', label: 'Salon & Spa' },
     { value: 'restaurant', label: 'Restaurant & Cafe' },
     { value: 'repair_shop', label: 'Repair Shop' },
@@ -301,6 +348,9 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
   ],
 
   home_repair_maintenance: [
+    { value: 'mobile_repair', label: 'Doorstep Mobile & Laptop Repair' },
+    { value: 'electronics_repair', label: 'TV & Home Electronics Repair' },
+    { value: 'cctv_security_installation', label: 'CCTV & Smart Security Installation' },
     { value: 'electrician_services', label: 'Licensed Electrician & Wiring' },
     { value: 'plumbing_services', label: 'Plumbing & Pipe Fitting' },
     { value: 'carpentry_woodwork', label: 'Custom Carpentry & Furniture Repair' },
@@ -394,6 +444,20 @@ const subcategoriesOptions: Record<string, SelectOption[]> = {
     { value: 'courier_parcel_delivery', label: 'Domestic & International Courier Booking' },
     { value: 'warehouse_storage_solutions', label: 'Short/Long Term Household & Commercial Storage' },
     { value: 'freight_forwarding', label: 'Full Truckload & Cargo Transport Logistics' }
+  ],
+
+  real_estate_property_services: [
+    { value: 'property_brokerage_leasing', label: 'Property Brokerage & Leasing' },
+    { value: 'property_management', label: 'Property & Rental Management' },
+    { value: 'vastu_interior_consultation', label: 'Vastu & Interior Consultation' },
+    { value: 'home_inspection_valuation', label: 'Home Inspection & Property Valuation' }
+  ],
+
+  security_facility_services: [
+    { value: 'security_guard_services', label: 'Licensed Security Guard Services' },
+    { value: 'event_bouncer_security', label: 'Event Security & Bouncers' },
+    { value: 'cctv_access_control', label: 'CCTV & Access Control Systems' },
+    { value: 'building_facility_management', label: 'Building & Facility Management' }
   ]
 };
 

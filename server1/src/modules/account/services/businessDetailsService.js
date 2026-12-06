@@ -3,9 +3,16 @@ import {
   normalizeRequiredCategories,
   normalizeSubcategories
 } from '../../../shared/utils/taxonomyHelper.js';
+import {
+  COMPLIANCE_REGISTRY,
+  JURISDICTION_CORE_PROFILES,
+  computeComplianceCompleteness,
+  resolveComplianceProfile
+} from '../config/complianceMatrix.js';
 
 const SHARED_FIELDS = new Set([
   'country',
+  'countryCode',
   'categories',
   'subcategories',
   'legalFullName',
@@ -17,7 +24,14 @@ const SHARED_FIELDS = new Set([
   'businessAddress',
   'shopAddress',
   'registeredBusinessAddress',
-  'registeredOfficeAddress'
+  'shop_name',
+  'shop_type',
+  'shop_business_email',
+  'shop_business_phone',
+  'seller_full_name',
+  'seller_date_of_birth',
+  'seller_id',
+  'shop_id'
 ]);
 
 const COUNTRY_ALIAS_TO_CODE = {
@@ -59,42 +73,73 @@ const toDateOnly = (value) => {
   return '';
 };
 
-const normalizeCategories = (shop) => {
-  const categories = normalizeRequiredCategories(shop?.categories);
-  const rawType = String(shop?.space_type || shop?.shop_type || shop?.spaceType || '').trim().toLowerCase();
-  const isHybrid = ['hybrid', 'hybrid_seller'].includes(rawType);
-  return isHybrid ? categories : categories.slice(0, 1);
+const formatAddressSummary = (address = {}) => {
+  if (!address || typeof address !== 'object') return '';
+  if (address.full_address || address.fullAddress || address.fullAddressLine) {
+    return String(address.full_address || address.fullAddress || address.fullAddressLine).trim();
+  }
+  return [
+    address.address_line_1,
+    address.address_line_2,
+    address.address_city || address.city,
+    address.address_state || address.state,
+    address.address_pin_code || address.shop_pin_code,
+    address.address_country || address.country
+  ]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean)
+    .join(', ');
 };
 
 const getSharedData = ({ user, shop }) => {
-  const categories = normalizeCategories(shop);
+  const categories = normalizeRequiredCategories(shop?.categories);
   const subcategories = normalizeSubcategories(shop?.subcategories);
-  const residentialAddress = user?.personal_address?.fullAddressLine || '';
-  const businessAddress = shop?.store_address?.fullAddress || '';
-  const countryCode = normalizeCountryCode(user?.personal_address?.country || shop?.store_address?.country || 'IN');
+  const residentialAddress = formatAddressSummary(user?.personal_address);
+  const businessAddress = formatAddressSummary(shop?.store_address);
+  const countryCode = normalizeCountryCode(
+    shop?.store_address?.country ||
+      user?.personal_address?.address_country ||
+      user?.personal_address?.country ||
+      'IN'
+  );
+  const shopType = shop?.shop_type || shop?.space_type || 'goods';
+  const shopName = shop?.shop_name || shop?.space_name || '';
+  const shopBusinessEmail = shop?.business_email || '';
+  const shopBusinessPhone = shop?.business_phone || '';
 
   return {
     country: countryCode,
     countryCode,
+    shop_type: shopType,
+    spaceType: shopType,
     categories,
     subcategories,
     seller_full_name: user?.seller_full_name || user?.full_name || '',
     seller_date_of_birth: toDateOnly(user?.date_of_birth),
-    shop_name: shop?.shop_name || shop?.space_name || '',
-    businessLegalName: shop?.shop_name || shop?.space_name || '',
-    shop_business_email: shop?.business_email || user?.seller_email || user?.email || '',
-    businessContactEmail: shop?.business_email || user?.seller_email || user?.email || '',
-    shop_business_phone: shop?.business_phone || user?.seller_phone_number || user?.phone || '',
-    businessContactPhone: shop?.business_phone || user?.seller_phone_number || user?.phone || '',
+    shop_name: shopName,
+    businessLegalName: shopName,
+    shop_business_email: shopBusinessEmail,
+    businessContactEmail: shopBusinessEmail,
+    shop_business_phone: shopBusinessPhone,
+    businessContactPhone: shopBusinessPhone,
     residentialAddress,
     businessAddress,
     shopAddress: businessAddress,
     registeredBusinessAddress: businessAddress,
-    registeredOfficeAddress: businessAddress,
     seller_id: shop?.seller_id || user?.seller_id || user?.user_id || '',
     shop_id: shop?.shop_id || ''
   };
 };
+
+const UPPERCASE_ID_FIELDS = new Set([
+  'panNumber',
+  'gstin',
+  'gstNumber',
+  'gstEnrollmentId',
+  'cinOrLlpinOrRegNumber',
+  'cinNumber',
+  'udyamRegistrationNumber'
+]);
 
 const sanitizeDetailsPayload = (payload = {}) => {
   const details = {};
@@ -118,10 +163,105 @@ const sanitizeDetailsPayload = (payload = {}) => {
       return;
     }
 
-    details[key] = value;
+    if (key === 'licenses' && value && typeof value === 'object' && !Array.isArray(value)) {
+      const cleanedLicenses = {};
+      Object.entries(value).forEach(([code, entry]) => {
+        if (!entry || typeof entry !== 'object') return;
+        const nextEntry = { ...entry };
+        delete nextEntry.fileData;
+        if (typeof nextEntry.licenseNumber === 'string') {
+          nextEntry.licenseNumber = nextEntry.licenseNumber.trim();
+        }
+        if (typeof nextEntry.fileUrl === 'string') {
+          nextEntry.fileUrl = nextEntry.fileUrl.trim();
+        }
+        cleanedLicenses[code] = nextEntry;
+      });
+      details.licenses = cleanedLicenses;
+      return;
+    }
+
+    if (UPPERCASE_ID_FIELDS.has(key) && typeof value === 'string') {
+      details[key] = value.trim().toUpperCase();
+      return;
+    }
+
+    details[key] = typeof value === 'string' ? value.trim() : value;
   });
 
+  // Keep canonical + legacy GSTIN / CIN fields synchronized without breaking existing callers.
+  const resolvedGstin = details.gstin || details.gstNumber;
+  if (resolvedGstin !== undefined) {
+    details.gstin = resolvedGstin;
+    details.gstNumber = resolvedGstin;
+  }
+
+  const resolvedCin = details.cinOrLlpinOrRegNumber || details.cinNumber;
+  if (resolvedCin !== undefined) {
+    details.cinOrLlpinOrRegNumber = resolvedCin;
+    details.cinNumber = resolvedCin;
+  }
+
   return details;
+};
+
+const validateJurisdictionCoreIds = (cleanedDetails, countryCode) => {
+  const jp = JURISDICTION_CORE_PROFILES[countryCode] || JURISDICTION_CORE_PROFILES.IN;
+
+  if (cleanedDetails.panNumber && jp.taxIdRegex) {
+    const panRegex = new RegExp(jp.taxIdRegex);
+    if (!panRegex.test(cleanedDetails.panNumber)) {
+      throw new AppError(400, `${jp.taxIdLabel} format invalid. Expected: ${jp.taxIdFormatHint}`);
+    }
+  }
+
+  if (cleanedDetails.gstin && jp.indirectTaxRegex) {
+    const gstRegex = new RegExp(jp.indirectTaxRegex);
+    if (!gstRegex.test(cleanedDetails.gstin)) {
+      throw new AppError(400, `${jp.indirectTaxLabel} format invalid. Expected: ${jp.indirectTaxFormatHint}`);
+    }
+  }
+
+  if (cleanedDetails.udyamRegistrationNumber && jp.msmeRegex) {
+    const msmeRegex = new RegExp(jp.msmeRegex);
+    if (!msmeRegex.test(cleanedDetails.udyamRegistrationNumber)) {
+      throw new AppError(400, `${jp.msmeLabel} format invalid. Expected: ${jp.msmeFormatHint}`);
+    }
+  }
+
+  if (cleanedDetails.licenses && typeof cleanedDetails.licenses === 'object') {
+    for (const [code, entry] of Object.entries(cleanedDetails.licenses)) {
+      const def = COMPLIANCE_REGISTRY[code];
+      const numVal = String(entry?.licenseNumber || '').trim();
+      if (def?.regex && numVal) {
+        const reg = new RegExp(def.regex);
+        if (!reg.test(numVal)) {
+          throw new AppError(400, `${def.title} format invalid. Expected: ${def.formatHint}`);
+        }
+      }
+    }
+  }
+};
+
+const buildCompliancePayload = ({ sharedData, businessDetail }) => {
+  const complianceRequirements = resolveComplianceProfile({
+    countryCode: sharedData.countryCode,
+    spaceType: sharedData.shop_type,
+    categories: sharedData.categories,
+    subcategories: sharedData.subcategories,
+    entityType: businessDetail.entityType || undefined,
+    gstStatus: businessDetail.gstStatus || undefined
+  });
+
+  const complianceCompleteness = computeComplianceCompleteness({
+    complianceProfile: complianceRequirements,
+    businessDetail
+  });
+
+  return {
+    complianceRequirements,
+    complianceCompleteness
+  };
 };
 
 export class BusinessDetailsService {
@@ -144,12 +284,19 @@ export class BusinessDetailsService {
       throw new AppError(404, 'Shop not found');
     }
 
+    const sharedData = getSharedData({ user, shop });
     const businessDetail = businessDetails?.business_detail || businessDetails?.details || {};
+    const { complianceRequirements, complianceCompleteness } = buildCompliancePayload({
+      sharedData,
+      businessDetail
+    });
 
     return {
-      sharedData: getSharedData({ user, shop }),
+      sharedData,
       businessDetail,
-      details: businessDetail
+      details: businessDetail,
+      complianceRequirements,
+      complianceCompleteness
     };
   }
 
@@ -167,15 +314,24 @@ export class BusinessDetailsService {
       throw new AppError(404, 'Shop not found');
     }
 
+    const sharedData = getSharedData({ user, shop });
     const cleanedDetails = sanitizeDetailsPayload(payload || {});
+    validateJurisdictionCoreIds(cleanedDetails, sharedData.countryCode);
+
     const record = await this.accountRepository.upsertBusinessDetails(seller_id, cleanedDetails);
     const businessDetail = record?.business_detail || record?.details || {};
+    const { complianceRequirements, complianceCompleteness } = buildCompliancePayload({
+      sharedData,
+      businessDetail
+    });
 
     return {
       message: 'Business details updated successfully',
-      sharedData: getSharedData({ user, shop }),
+      sharedData,
       businessDetail,
-      details: businessDetail
+      details: businessDetail,
+      complianceRequirements,
+      complianceCompleteness
     };
   }
 
@@ -194,12 +350,19 @@ export class BusinessDetailsService {
     }
 
     await this.accountRepository.deleteBusinessDetailsBySellerId(seller_id);
+    const sharedData = getSharedData({ user, shop });
+    const { complianceRequirements, complianceCompleteness } = buildCompliancePayload({
+      sharedData,
+      businessDetail: {}
+    });
 
     return {
       message: 'Business details cleared successfully',
-      sharedData: getSharedData({ user, shop }),
+      sharedData,
       businessDetail: {},
-      details: {}
+      details: {},
+      complianceRequirements,
+      complianceCompleteness
     };
   }
 }

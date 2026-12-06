@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { WorkSample, WorkSampleInput } from '@/types/portfolio';
 import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
@@ -193,17 +194,13 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
 
         {/* Completion Date & Project URL */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Completion Date
-            </label>
-            <input
-              type="date"
-              value={formData.completionDate || ''}
-              onChange={(e) => setFormData({ ...formData, completionDate: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
+          <CalendarSelect
+            mode="date"
+            label="Completion Date"
+            value={formData.completionDate || ''}
+            onChange={(nextDate) => setFormData({ ...formData, completionDate: nextDate })}
+            clearable
+          />
 
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">

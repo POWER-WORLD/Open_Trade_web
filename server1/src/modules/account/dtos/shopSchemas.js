@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { normalizeTaxonomyValues } from '../../../shared/utils/taxonomyHelper.js';
 
 const MAX_GALLERY_IMAGES = 12;
+const MAX_BUSINESS_SOCIAL_LINKS = 8;
+const MAX_CUSTOMER_SUPPORT_NUMBERS = 10;
 
 const WEEK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
@@ -13,6 +15,43 @@ const isValidHttpUrl = (value) => {
     return false;
   }
 };
+
+const httpUrlSchema = z.string().trim().refine((value) => !value || isValidHttpUrl(value), {
+  message: 'Value must be a valid http/https URL'
+});
+
+const businessSocialLinkSchema = z.object({
+  name: z.string().trim().min(1, 'Social media name is required').max(50),
+  url: httpUrlSchema
+});
+
+const customerSupportNumberEntrySchema = z.union([
+  z.string().trim().min(6, 'Support phone number must be at least 6 characters').max(30),
+  z.object({
+    label: z.string().trim().max(60).optional().default(''),
+    number: z.string().trim().min(6, 'Support phone number must be at least 6 characters').max(30)
+  })
+]);
+
+const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .refine((value) => value === '' || value.length >= 8, {
+    message: 'Phone number must be at least 8 characters'
+  })
+  .nullable()
+  .optional();
+
+const optionalBusinessEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine((value) => value === '' || z.string().email().safeParse(value).success, {
+    message: 'business_email must be a valid email address'
+  })
+  .nullable()
+  .optional();
 
 const createImageSchema = ({ fieldLabel }) =>
   z.string().trim().superRefine((value, ctx) => {
@@ -62,9 +101,19 @@ export const updateShopSchema = z.object({
   shop_status: z.enum(['active', 'inactive', 'suspended', 'draft']).optional(),
   shop_visibility: z.enum(['public', 'private']).optional(),
   shop_type: z.enum(['goods', 'services', 'hybrid_seller']).optional(),
-  business_email: z.string().email().optional(),
-  business_phone: z.string().optional(),
-  customer_support_number: z.string().optional(),
+  established_year: z.coerce.number().int().min(1800).max(2100).nullable().optional(),
+  business_email: optionalBusinessEmailSchema,
+  business_phone: optionalPhoneSchema,
+  alternate_business_phone: optionalPhoneSchema,
+  customer_support_number: z.string().trim().max(30).nullable().optional(),
+  customer_support_numbers: z
+    .array(customerSupportNumberEntrySchema)
+    .max(MAX_CUSTOMER_SUPPORT_NUMBERS, `Maximum ${MAX_CUSTOMER_SUPPORT_NUMBERS} customer support numbers are allowed`)
+    .optional(),
+  business_social_links: z
+    .array(businessSocialLinkSchema)
+    .max(MAX_BUSINESS_SOCIAL_LINKS, `Maximum ${MAX_BUSINESS_SOCIAL_LINKS} business social links are allowed`)
+    .optional(),
   shop_images: z
     .array(shopGalleryImageSchema)
     .max(MAX_GALLERY_IMAGES, `Maximum ${MAX_GALLERY_IMAGES} shop images are allowed`)

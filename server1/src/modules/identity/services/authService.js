@@ -53,6 +53,13 @@ const formatSellerResponse = (user, shop) => {
     seller_verification_status: verificationStatus,
     email_verified: isEmailVerified,
     phone_verified: isPhoneVerified,
+    seller_date_of_birth: user.date_of_birth
+      ? user.date_of_birth instanceof Date
+        ? user.date_of_birth.toISOString().slice(0, 10)
+        : String(user.date_of_birth).slice(0, 10)
+      : null,
+    seller_gender: user.gender || null,
+    seller_nationality: user.nationality || null,
     date_of_birth: user.date_of_birth || null,
     categories: normalizeRequiredCategories(shop?.categories),
     subcategories: normalizeSubcategories(shop?.subcategories)

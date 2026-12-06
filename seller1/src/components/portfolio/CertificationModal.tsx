@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useId } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Certification, CertificationInput } from '@/types/portfolio';
 import { Upload, ShieldCheck } from 'lucide-react';
 
@@ -145,30 +146,22 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
 
         {/* Dates */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Issue Date
-            </label>
-            <input
-              type="month"
-              value={formData.issueDate || ''}
-              onChange={(e) => setFormData({ ...formData, issueDate: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
+          <CalendarSelect
+            mode="month"
+            label="Issue Date"
+            value={formData.issueDate || ''}
+            onChange={(nextMonth) => setFormData({ ...formData, issueDate: nextMonth })}
+            clearable
+          />
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Expiration Date
-            </label>
-            <input
-              type="month"
-              disabled={formData.hasNoExpiration}
-              value={formData.hasNoExpiration ? '' : formData.expirationDate || ''}
-              onChange={(e) => setFormData({ ...formData, expirationDate: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
-            />
-          </div>
+          <CalendarSelect
+            mode="month"
+            label="Expiration Date"
+            disabled={formData.hasNoExpiration}
+            value={formData.hasNoExpiration ? '' : formData.expirationDate || ''}
+            onChange={(nextMonth) => setFormData({ ...formData, expirationDate: nextMonth })}
+            clearable
+          />
         </div>
 
         {/* No Expiration Checkbox */}

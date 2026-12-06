@@ -18,17 +18,30 @@ export interface SellerProfile {
   seller_full_name?: string;
   seller_email?: string;
   seller_phone_number?: string;
-  seller_profile_image?: string;
+  seller_alternate_contact_number?: string;
+  seller_short_bio?: string;
+  personal_social_links?: Array<{ name: string; url: string }>;
+  seller_profile_image?: string | null;
   seller_verification_status?: string;
   seller_account_status?: string;
   seller_date_of_birth?: string;
+  seller_gender?: string;
+  seller_nationality?: string;
   shop_id?: string | number | null;
   shop_name?: string;
   shop_slug?: string;
+  platform_joined_date?: string | null;
+  created_at?: string | null;
+  createdAt?: string | null;
   shop_logo_url?: string;
   shop_banner_url?: string;
   shop_description?: string;
   shop_type?: SpaceType | string;
+  business_email?: string;
+  business_phone?: string;
+  alternate_business_phone?: string;
+  customer_support_numbers?: Array<{ label?: string; number: string }>;
+  business_social_links?: Array<{ name: string; url: string }>;
   space_name?: string;
   space_type?: SpaceType | string;
   full_name?: string;
@@ -38,6 +51,8 @@ export interface SellerProfile {
   categories?: string[];
   subcategories?: string[];
   date_of_birth?: string;
+  gender?: string;
+  nationality?: string;
   account_status?: string;
   subscription_tier?: string;
   feature_toggles?: string[];
@@ -258,6 +273,12 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
   const user_id = seller.user_id !== undefined ? String(seller.user_id) : seller_id;
   const shop_id = seller.shop_id !== undefined ? String(seller.shop_id) : null;
   const seller_date_of_birth = String(seller.seller_date_of_birth || seller.date_of_birth || '').trim();
+  const seller_gender = String(seller.seller_gender || seller.gender || '').trim();
+  const seller_nationality = String(seller.seller_nationality || seller.nationality || '').trim();
+  const seller_profile_image =
+    typeof seller.seller_profile_image === 'string' && seller.seller_profile_image.trim()
+      ? seller.seller_profile_image.trim()
+      : null;
   const seller_full_name = String(seller.seller_full_name || seller.full_name || '').trim();
   const seller_email = String(seller.seller_email || seller.email || '').trim();
   const seller_phone_number = String(seller.seller_phone_number || seller.phone || '').trim();
@@ -272,8 +293,13 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     email: seller_email,
     seller_phone_number,
     phone: seller_phone_number,
+    seller_profile_image,
     seller_date_of_birth,
     date_of_birth: seller_date_of_birth,
+    seller_gender,
+    gender: seller_gender,
+    seller_nationality,
+    nationality: seller_nationality,
     shop_id,
     shop_name: resolvedShopName,
     shop_type: fallbackSpaceType,
@@ -292,8 +318,8 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     business_info: {
       ...(seller.business_info || {}),
       business_name: seller.business_info?.business_name || resolvedShopName,
-      business_email: seller.business_info?.business_email || seller_email,
-      business_phone: seller.business_info?.business_phone || seller_phone_number
+      business_email: seller.business_info?.business_email ?? String(seller.business_email || ''),
+      business_phone: seller.business_info?.business_phone ?? String(seller.business_phone || '')
     }
   };
 };
@@ -304,7 +330,14 @@ interface ProfileResponse {
     seller_full_name?: string;
     seller_email?: string;
     seller_phone_number?: string;
+    seller_profile_image?: string | null;
+    seller_alternate_contact_number?: string;
+    seller_short_bio?: string;
+    personal_social_links?: Array<{ name: string; url: string }>;
     seller_date_of_birth?: string;
+    seller_gender?: string;
+    seller_nationality?: string;
+    created_at?: string | null;
     user_id?: string | number;
     email_verified?: boolean;
     phone_verified?: boolean;
@@ -320,9 +353,17 @@ interface ShopResponse {
     seller_id?: string | number;
     shop_name?: string;
     shop_type?: string;
+    platform_joined_date?: string | null;
+    createdAt?: string | null;
+    created_at?: string | null;
     shop_description?: string;
+    shop_logo_url?: string | null;
+    shop_banner_url?: string | null;
     business_email?: string;
     business_phone?: string;
+    alternate_business_phone?: string;
+    customer_support_numbers?: Array<{ label?: string; number: string }>;
+    business_social_links?: Array<{ name: string; url: string }>;
     categories?: string[];
     subcategories?: string[];
     [key: string]: unknown;
@@ -342,6 +383,12 @@ const mapProfileShopToSeller = (
   const shop_id = shop?.shop_id ?? null;
   const shop_name = shop?.shop_name ?? '';
   const seller_date_of_birth = profile.seller_date_of_birth ?? '';
+  const seller_gender = String(profile.seller_gender || profile.gender || '');
+  const seller_nationality = String(profile.seller_nationality || profile.nationality || '');
+  const seller_profile_image =
+    typeof profile.seller_profile_image === 'string' && profile.seller_profile_image.trim()
+      ? profile.seller_profile_image.trim()
+      : null;
   const shop_type = normalizeSpaceTypeValue(shop?.shop_type);
 
   const email_verified = Boolean(profile.email_verified ?? false);
@@ -355,18 +402,46 @@ const mapProfileShopToSeller = (
     seller_full_name,
     seller_email,
     seller_phone_number,
+    seller_profile_image,
+    seller_alternate_contact_number: profile.seller_alternate_contact_number ?? '',
+    seller_short_bio: profile.seller_short_bio ?? '',
+    personal_social_links: Array.isArray(profile.personal_social_links)
+      ? profile.personal_social_links
+      : [],
     seller_date_of_birth,
     date_of_birth: seller_date_of_birth,
+    seller_gender,
+    gender: seller_gender,
+    seller_nationality,
+    nationality: seller_nationality,
     shop_id,
     shop_name,
     shop_type,
+    platform_joined_date:
+      shop?.platform_joined_date ??
+      shop?.createdAt ??
+      shop?.created_at ??
+      (typeof profile?.created_at === 'string' ? profile.created_at : null),
+    created_at:
+      typeof profile?.created_at === 'string' ? profile.created_at : shop?.created_at ?? null,
+    shop_logo_url: shop?.shop_logo_url ?? undefined,
+    shop_banner_url: shop?.shop_banner_url ?? undefined,
+    business_email: shop?.business_email ?? '',
+    business_phone: shop?.business_phone ?? '',
+    alternate_business_phone: shop?.alternate_business_phone ?? '',
+    customer_support_numbers: Array.isArray(shop?.customer_support_numbers)
+      ? shop.customer_support_numbers
+      : [],
+    business_social_links: Array.isArray(shop?.business_social_links)
+      ? shop.business_social_links
+      : [],
     categories,
     subcategories,
     business_info: {
       business_name: shop_name,
       description: shop?.shop_description ?? '',
-      business_email: shop?.business_email ?? seller_email,
-      business_phone: shop?.business_phone ?? seller_phone_number
+      business_email: shop?.business_email ?? '',
+      business_phone: shop?.business_phone ?? ''
     },
     seller_account_status,
     account_status: seller_account_status,

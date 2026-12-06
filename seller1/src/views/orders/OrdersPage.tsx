@@ -28,6 +28,7 @@ import { isAbortError } from '@/services/apiClient';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { formatDateTime, formatCurrency } from '@/utils/formatters';
 import OrderInvoiceModal from '@/components/orders/OrderInvoiceModal';
 
@@ -879,17 +880,24 @@ export default function OrdersPage(): JSX.Element {
             </div>
             {filters.dateRange === 'custom' && (
               <div className="flex items-center gap-2">
-                <input
-                  type="date"
+                <CalendarSelect
+                  mode="date"
+                  size="sm"
+                  clearable
+                  ariaLabel="Filter from date"
+                  placeholder="From YYYY-MM-DD"
                   value={filters.dateFrom}
-                  onChange={(event) => handleFilterChange('dateFrom', event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none transition focus:border-slate-400"
+                  onChange={(nextDate) => handleFilterChange('dateFrom', nextDate)}
                 />
-                <input
-                  type="date"
+                <CalendarSelect
+                  mode="date"
+                  size="sm"
+                  clearable
+                  align="right"
+                  ariaLabel="Filter to date"
+                  placeholder="To YYYY-MM-DD"
                   value={filters.dateTo}
-                  onChange={(event) => handleFilterChange('dateTo', event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none transition focus:border-slate-400"
+                  onChange={(nextDate) => handleFilterChange('dateTo', nextDate)}
                 />
               </div>
             )}

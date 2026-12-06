@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { Navigation, FileText, CalendarRange, MapPin, Eye, Plus, ArrowRight, RefreshCw, Printer, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
@@ -603,17 +604,14 @@ const ShippingTrackingPage: React.FC = () => {
       >
         <form id="schedule-pickup-form" onSubmit={handleArrangePickup} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="shipPickupDate" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Pickup Date</label>
-                  <input
-                    id="shipPickupDate"
-                    type="date"
-                    required
-                    value={pickupForm.pickupDate}
-                    onChange={(e) => setPickupForm({ ...pickupForm, pickupDate: e.target.value })}
-                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
+                <CalendarSelect
+                  id="shipPickupDate"
+                  mode="date"
+                  label="Pickup Date"
+                  required
+                  value={pickupForm.pickupDate}
+                  onChange={(nextDate) => setPickupForm({ ...pickupForm, pickupDate: nextDate })}
+                />
                 <div>
                   <label htmlFor="shipPickupSlot" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Time Window</label>
                   <select

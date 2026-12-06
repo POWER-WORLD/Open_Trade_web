@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { FormInput } from '@/components/ui/form-input';
 import { FormSelect } from '@/components/ui/form-select';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Button } from '@/components/ui/button';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { FileUploadField } from '@/components/ui/file-upload-field';
@@ -9,33 +10,60 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { useToast } from '@/components/ui/use-toast';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import {
-  Store,
-  Image as ImageIcon,
-  Mail,
-  Phone,
-  MapPin,
-  Clock,
-  Building2
-} from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
+import { SocialLinksEditor } from '@/components/settings/SocialLinksEditor';
+import {
+  detectCurrentLocationDetails,
+  formatGeolocationErrorMessage,
+} from '@/lib/geolocation';
+import {
+  isValidEmailAddress,
+  isValidPhoneNumber,
+  normalizeSocialLinks,
+  sanitizeSocialLinksPayload,
+  validateSocialLinks,
+  type SocialLinkItem,
+} from '@/lib/socialLinks';
+import {
+  AlertCircle,
+  Clock,
+  Headphones,
+  Image as ImageIcon,
+  MapPin,
+  Phone,
+  Plus,
+  Store,
+  Trash2,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const MAX_SHOP_GALLERY_IMAGES = 12;
+const MAX_SHOP_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_SUPPORT_NUMBERS = 10;
+const MAX_BUSINESS_SOCIAL_LINKS = 8;
+
+interface SupportNumberItem {
+  label: string;
+  number: string;
+}
 
 interface SpaceShopFormData {
   shop_name: string;
   shop_id: string;
-  spaceType: string;
+  shop_type: string;
   categories: string;
   subcategories: string;
   shop_logo_url: string | null;
   shop_banner_url: string | null;
   shopImages: string[];
   establishedYear: string;
+  platform_joined_date: string;
   shop_description: string;
-  businessEmail: string;
-  businessPhone: string;
-  customerSupportNumber: string;
+  business_email: string;
+  business_phone: string;
+  alternate_business_phone: string;
+  customer_support_numbers: SupportNumberItem[];
+  business_social_links: SocialLinkItem[];
   locationType: string;
   country: string;
   state: string;
@@ -61,12 +89,64 @@ interface SavingStatus {
   hours: boolean;
 }
 
-const SpaceShopinfo: React.FC = () => {
-  const MAX_SHOP_GALLERY_IMAGES = 12;
-  const MAX_SHOP_IMAGE_BYTES = 5 * 1024 * 1024;
+const WEEK_DAYS = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
 
+const normalizeSupportNumbers = (
+  numbers: unknown,
+  legacySingleNumber?: unknown
+): SupportNumberItem[] => {
+  const normalized: SupportNumberItem[] = [];
+
+  if (Array.isArray(numbers)) {
+    numbers.slice(0, MAX_SUPPORT_NUMBERS).forEach((entry) => {
+      if (typeof entry === 'string') {
+        const num = entry.trim();
+        if (num) normalized.push({ label: '', number: num });
+        return;
+      }
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const record = entry as Record<string, unknown>;
+        const num = typeof record.number === 'string' ? record.number.trim() : '';
+        const label = typeof record.label === 'string' ? record.label.trim() : '';
+        if (num || label) {
+          normalized.push({ label, number: num });
+        }
+      }
+    });
+  }
+
+  if (normalized.length === 0 && typeof legacySingleNumber === 'string' && legacySingleNumber.trim()) {
+    normalized.push({ label: 'Primary Support', number: legacySingleNumber.trim() });
+  }
+
+  return normalized.length > 0 ? normalized : [{ label: '', number: '' }];
+};
+
+const formatPlatformJoinedDate = (rawValue: unknown): string => {
+  if (!rawValue) return '';
+  const text = String(rawValue).trim();
+  if (!text) return '';
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const SpaceShopinfo: React.FC = () => {
   const { currentUser, token, setCurrentUserData } = useAuth();
   const { toast } = useToast();
+
   const [loading, setLoading] = useState(true);
   const [savingSections, setSavingSections] = useState<SavingStatus>({
     basic: false,
@@ -74,25 +154,30 @@ const SpaceShopinfo: React.FC = () => {
     business: false,
     location: false,
     address: false,
-    hours: false
+    hours: false,
   });
   const [locatingAddress, setLocatingAddress] = useState(false);
   const [shopLogoPreview, setShopLogoPreview] = useState('');
   const [bannerPreview, setBannerPreview] = useState('');
+  const [contactErrors, setContactErrors] = useState<Record<string, string>>({});
+
   const [formData, setFormData] = useState<SpaceShopFormData>({
     shop_name: '',
     shop_id: '',
-    spaceType: '',
+    shop_type: '',
     categories: '',
     subcategories: '',
     shop_logo_url: null,
     shop_banner_url: null,
     shopImages: [],
     establishedYear: '',
+    platform_joined_date: '',
     shop_description: '',
-    businessEmail: '',
-    businessPhone: '',
-    customerSupportNumber: '',
+    business_email: '',
+    business_phone: '',
+    alternate_business_phone: '',
+    customer_support_numbers: [{ label: '', number: '' }],
+    business_social_links: [{ name: '', url: '' }],
     locationType: 'online_only',
     country: '',
     state: '',
@@ -106,36 +191,170 @@ const SpaceShopinfo: React.FC = () => {
     closingTime: '',
     workingDays: '',
     customWorkingDays: [],
-    holidayMode: false
+    holidayMode: false,
   });
-
-  const weekDays = [
-    'monday',
-    'tuesday',
-    'wednesday',
-    'thursday',
-    'friday',
-    'saturday',
-    'sunday'
-  ];
 
   const setField = (field: keyof SpaceShopFormData) => (event: any) => {
     const target = event && event.target ? event.target : event;
-    const isCheckbox = (target && (target as HTMLInputElement).type) === 'checkbox';
-    const value = isCheckbox ? (target as HTMLInputElement).checked : (target && target.value !== undefined ? target.value : target);
+    const isCheckbox = target && (target as HTMLInputElement).type === 'checkbox';
+    const value = isCheckbox
+      ? (target as HTMLInputElement).checked
+      : target && target.value !== undefined
+        ? target.value
+        : target;
+
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (contactErrors[field]) {
+      setContactErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
   };
 
   const setRichField = (field: keyof SpaceShopFormData) => (value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const mapShopToForm = useCallback(
+    (shop: Record<string, any>) => {
+      const storeAddress = shop.store_address || {};
+      const operatingHours = shop.operating_hours || {};
+      const workingDaysValue = operatingHours.working_days;
+      const isCustomWorkingDays = Array.isArray(workingDaysValue);
+      const categoriesValues = Array.isArray(shop.categories)
+        ? shop.categories.filter(Boolean)
+        : [];
+      const subcategoriesValues = Array.isArray(shop.subcategories)
+        ? shop.subcategories.filter(Boolean)
+        : [];
+
+      const translatedWorkingDays = (() => {
+        if (isCustomWorkingDays) return 'custom';
+        if (workingDaysValue === 'mon_sat') return 'monday_to_saturday';
+        if (workingDaysValue === 'mon_sun') return 'all_days';
+        return workingDaysValue || '';
+      })();
+
+      const resolvedShopName = shop.shop_name || currentUser?.shop_name || '';
+      const resolvedShopId = shop.shop_id || currentUser?.shop_id || '';
+      const resolvedPinCode = shop.shop_pin_code || storeAddress.shop_pin_code || '';
+      const normalizedBusinessLinks = normalizeSocialLinks(
+        shop.business_social_links,
+        MAX_BUSINESS_SOCIAL_LINKS
+      );
+
+      const resolvedJoinedRaw =
+        shop.platform_joined_date ||
+        shop.createdAt ||
+        shop.created_at ||
+        currentUser?.platform_joined_date ||
+        currentUser?.created_at ||
+        currentUser?.createdAt ||
+        null;
+
+      setFormData({
+        shop_name: resolvedShopName,
+        shop_id: String(resolvedShopId || ''),
+        shop_type: String(shop.shop_type || currentUser?.shop_type || ''),
+        categories: categoriesValues.join(', '),
+        subcategories: subcategoriesValues.join(', '),
+        shop_logo_url: shop.shop_logo_url || null,
+        shop_banner_url: shop.shop_banner_url || null,
+        shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
+        establishedYear: shop.established_year ? String(shop.established_year) : '',
+        platform_joined_date: formatPlatformJoinedDate(resolvedJoinedRaw),
+        shop_description: shop.shop_description || '',
+        business_email: shop.business_email || '',
+        business_phone: shop.business_phone || '',
+        alternate_business_phone: shop.alternate_business_phone || '',
+        customer_support_numbers: normalizeSupportNumbers(
+          shop.customer_support_numbers,
+          shop.customer_support_number
+        ),
+        business_social_links:
+          normalizedBusinessLinks.length > 0
+            ? normalizedBusinessLinks
+            : [{ name: '', url: '' }],
+        locationType: shop.location_type || 'online_only',
+        country: storeAddress.country || '',
+        state: storeAddress.state || '',
+        city: storeAddress.city || '',
+        shop_pin_code: resolvedPinCode,
+        fullAddress: storeAddress.full_address || '',
+        latitude:
+          storeAddress.latitude !== undefined && storeAddress.latitude !== null
+            ? String(storeAddress.latitude)
+            : '',
+        longitude:
+          storeAddress.longitude !== undefined && storeAddress.longitude !== null
+            ? String(storeAddress.longitude)
+            : '',
+        altitude:
+          storeAddress.altitude !== undefined && storeAddress.altitude !== null
+            ? String(storeAddress.altitude)
+            : '',
+        openingTime: operatingHours.opening_time || '',
+        closingTime: operatingHours.closing_time || '',
+        workingDays: translatedWorkingDays,
+        customWorkingDays: isCustomWorkingDays
+          ? (workingDaysValue as unknown[]).map((d) => String(d || '').toLowerCase())
+          : [],
+        holidayMode: Boolean(operatingHours.holiday_mode ?? shop.holiday_mode),
+      });
+
+      setShopLogoPreview(shop.shop_logo_url || '');
+      setBannerPreview(shop.shop_banner_url || '');
+    },
+    [
+      currentUser?.createdAt,
+      currentUser?.created_at,
+      currentUser?.platform_joined_date,
+      currentUser?.shop_id,
+      currentUser?.shop_name,
+      currentUser?.shop_type,
+    ]
+  );
+
+  const loadShop = useCallback(
+    async (showSuccessToast = false) => {
+      if (!token) return;
+      setLoading(true);
+      try {
+        const response = (await apiRequest('/api/shop/me', {
+          method: 'GET',
+          token,
+        })) as { shop?: Record<string, any> };
+        if (response?.shop) {
+          mapShopToForm(response.shop);
+        }
+        if (showSuccessToast) {
+          toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
+        }
+      } catch (error) {
+        toast({
+          title: 'Load Failed',
+          description: (error as Error).message,
+          variant: 'destructive',
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [mapShopToForm, toast, token]
+  );
+
+  useEffect(() => {
+    void loadShop(false);
+  }, [loadShop]);
+
   const handleShopImagesError = (message: string) => {
     if (!message) return;
     toast({
       title: 'Invalid gallery image',
       description: message,
-      variant: 'destructive'
+      variant: 'destructive',
     });
   };
 
@@ -149,13 +368,13 @@ const SpaceShopinfo: React.FC = () => {
       toast({
         title: 'Image limit reached',
         description: `You can upload maximum ${MAX_SHOP_GALLERY_IMAGES} gallery images.`,
-        variant: 'destructive'
+        variant: 'destructive',
       });
     }
 
     setFormData((prev) => ({
       ...prev,
-      shopImages: uniqueImages.slice(0, MAX_SHOP_GALLERY_IMAGES)
+      shopImages: uniqueImages.slice(0, MAX_SHOP_GALLERY_IMAGES),
     }));
   };
 
@@ -166,78 +385,8 @@ const SpaceShopinfo: React.FC = () => {
   const removeGalleryImage = (index: number) => {
     setFormData((prev) => ({
       ...prev,
-      shopImages: prev.shopImages.filter((_, i) => i !== index)
+      shopImages: prev.shopImages.filter((_, i) => i !== index),
     }));
-  };
-
-  const mapShopToForm = (shop: any) => {
-    const storeAddress = shop.store_address || {};
-    const operatingHours = shop.operating_hours || {};
-    const workingDaysValue = operatingHours.working_days;
-    const isCustomWorkingDays = Array.isArray(workingDaysValue);
-    const categoriesValues = Array.isArray(shop.categories)
-      ? shop.categories.filter(Boolean)
-      : [];
-    const subcategoriesValues = Array.isArray(shop.subcategories)
-      ? shop.subcategories.filter(Boolean)
-      : [];
-
-    // Translate server workingDays enum/array to UI-friendly values
-    const translatedWorkingDays = (() => {
-      if (isCustomWorkingDays) return 'custom';
-      if (workingDaysValue === 'mon_sat') return 'monday_to_saturday';
-      if (workingDaysValue === 'mon_sun') return 'all_days';
-      return workingDaysValue || '';
-    })();
-
-    const resolvedShopName = shop.shop_name || currentUser?.shop_name || '';
-    const resolvedShopId = shop.shop_id || currentUser?.shop_id || '';
-    const resolvedShopDesc = shop.shop_description || '';
-    const resolvedPinCode = shop.shop_pin_code || storeAddress.shop_pin_code || '';
-
-    setFormData({
-      shop_name: resolvedShopName,
-      shop_id: resolvedShopId,
-      spaceType: shop.shop_type || currentUser?.shop_type || '',
-      categories: categoriesValues.join(', '),
-      subcategories: subcategoriesValues.join(', '),
-      shop_logo_url: shop.shop_logo_url || null,
-      shop_banner_url: shop.shop_banner_url || null,
-      shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
-      establishedYear: shop.established_year || '',
-      shop_description: resolvedShopDesc,
-      businessEmail: shop.business_email || '',
-      businessPhone: shop.business_phone || '',
-      customerSupportNumber: shop.customer_support_number || '',
-      locationType: shop.location_type || 'online_only',
-      country: storeAddress.country || '',
-      state: storeAddress.state || '',
-      city: storeAddress.city || '',
-      shop_pin_code: resolvedPinCode,
-      fullAddress: storeAddress.full_address || '',
-      latitude:
-        storeAddress.latitude !== undefined && storeAddress.latitude !== null
-          ? String(storeAddress.latitude)
-          : '',
-      longitude:
-        storeAddress.longitude !== undefined && storeAddress.longitude !== null
-          ? String(storeAddress.longitude)
-          : '',
-      altitude:
-        storeAddress.altitude !== undefined && storeAddress.altitude !== null
-          ? String(storeAddress.altitude)
-          : '',
-      openingTime: operatingHours.opening_time || '',
-      closingTime: operatingHours.closing_time || '',
-      workingDays: translatedWorkingDays,
-      customWorkingDays: isCustomWorkingDays
-        ? (workingDaysValue as any[]).map((d) => String(d || '').toLowerCase())
-        : [],
-      holidayMode: !!(operatingHours.holiday_mode ?? shop.holiday_mode)
-    });
-
-    setShopLogoPreview(shop.shop_logo_url || '');
-    setBannerPreview(shop.shop_banner_url || '');
   };
 
   const clearImage = (type: 'logo' | 'banner') => {
@@ -246,180 +395,73 @@ const SpaceShopinfo: React.FC = () => {
       setShopLogoPreview('');
       return;
     }
-
     setFormData((prev) => ({ ...prev, shop_banner_url: null }));
     setBannerPreview('');
   };
 
-  const getCurrentPosition = async (): Promise<any> => {
-    if (!navigator.geolocation) {
-      throw new Error('Geolocation is not supported in this browser.');
-    }
-
-    const attempt = (options: PositionOptions) =>
-      new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  const handleSupportNumberChange = (
+    index: number,
+    field: keyof SupportNumberItem,
+    value: string
+  ) => {
+    setFormData((prev) => ({
+      ...prev,
+      customer_support_numbers: prev.customer_support_numbers.map((entry, idx) =>
+        idx === index ? { ...entry, [field]: value } : entry
+      ),
+    }));
+    if (contactErrors[`support_${index}`]) {
+      setContactErrors((prev) => {
+        const next = { ...prev };
+        delete next[`support_${index}`];
+        return next;
       });
-
-    try {
-      return await attempt({
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 0
-      });
-    } catch (error) {
-      const geolocationError = error as { code?: number };
-      if (geolocationError?.code === 2 || geolocationError?.code === 3) {
-        return attempt({
-          enableHighAccuracy: false,
-          timeout: 20000,
-          maximumAge: 120000
-        });
-      }
-
-      throw error;
     }
   };
 
-  const reverseGeocode = async (latitude: number, longitude: number) => {
-    const readPostalCode = (source: any = {}) =>
-      source.postcode || source.postalCode || source.zip || source.zipcode || '';
-
-    const providers = [
-      {
-        url: `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`,
-        map: (payload: any) => ({
-          displayName: payload?.display_name || '',
-          address: {
-            country: payload?.address?.country || '',
-            state: payload?.address?.state || payload?.address?.region || '',
-            city:
-              payload?.address?.city ||
-              payload?.address?.town ||
-              payload?.address?.village ||
-              payload?.address?.county ||
-              '',
-            postcode: readPostalCode(payload?.address)
-          }
-        })
-      },
-      {
-        url: `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
-        map: (payload: any) => ({
-          displayName:
-            payload?.localityInfo?.informative
-              ?.map((entry: any) => entry?.name)
-              .filter(Boolean)
-              .join(', ') || '',
-          address: {
-            country: payload?.countryName || '',
-            state: payload?.principalSubdivision || '',
-            city: payload?.city || payload?.locality || '',
-            postcode: readPostalCode(payload)
-          }
-        })
-      }
-    ];
-
-    for (const provider of providers) {
-      try {
-        const response = await fetch(provider.url, {
-          headers: { Accept: 'application/json' }
-        });
-
-        if (!response.ok) {
-          continue;
-        }
-
-        const payload = await response.json();
-        const mapped = provider.map(payload);
-        if (mapped.displayName || mapped.address.country || mapped.address.city) {
-          return mapped;
-        }
-      } catch {
-        // try next provider
-      }
-    }
-
-    throw new Error('Failed to fetch address from location.');
+  const addSupportNumber = () => {
+    if (formData.customer_support_numbers.length >= MAX_SUPPORT_NUMBERS) return;
+    setFormData((prev) => ({
+      ...prev,
+      customer_support_numbers: [...prev.customer_support_numbers, { label: '', number: '' }],
+    }));
   };
 
-  const fetchAltitudeFromElevationApi = async (latitude: number, longitude: number): Promise<number | null> => {
-    const response = await fetch(`https://api.opentopodata.org/v1/srtm90m?locations=${latitude},${longitude}`, {
-      headers: { Accept: 'application/json' }
+  const removeSupportNumber = (index: number) => {
+    setFormData((prev) => {
+      const remaining = prev.customer_support_numbers.filter((_, idx) => idx !== index);
+      return {
+        ...prev,
+        customer_support_numbers: remaining.length > 0 ? remaining : [{ label: '', number: '' }],
+      };
     });
-
-    if (!response.ok) {
-      throw new Error('Elevation service unavailable');
-    }
-
-    const payload = await response.json();
-    const meters = payload?.results?.[0]?.elevation;
-    return Number.isFinite(meters) ? meters : null;
   };
 
   const handleUseCurrentLocation = async () => {
     if (loading) return;
-
     setLocatingAddress(true);
     try {
-      const position = await getCurrentPosition();
-      const latitude = position.coords.latitude;
-      const longitude = position.coords.longitude;
-      let altitude = position.coords.altitude;
-
-      if (!Number.isFinite(altitude)) {
-        try {
-          altitude = await fetchAltitudeFromElevationApi(latitude, longitude);
-        } catch {
-          altitude = null;
-        }
-      }
-
+      const detected = await detectCurrentLocationDetails();
       setFormData((prev) => ({
         ...prev,
-        latitude: Number.isFinite(latitude) ? String(latitude) : prev.latitude,
-        longitude: Number.isFinite(longitude) ? String(longitude) : prev.longitude,
-        altitude: Number.isFinite(altitude) ? String(altitude) : prev.altitude,
-        fullAddress: `${latitude}, ${longitude}${Number.isFinite(altitude) ? `, ${altitude}` : ''}`
+        country: detected.country || prev.country,
+        state: detected.state || prev.state,
+        city: detected.city || prev.city,
+        shop_pin_code: detected.postalCode || prev.shop_pin_code,
+        fullAddress: detected.displayName || prev.fullAddress,
+        latitude: String(detected.latitude),
+        longitude: String(detected.longitude),
+        altitude: detected.altitude !== null ? String(detected.altitude) : prev.altitude,
       }));
-
-      let data = null;
-      try {
-        data = await reverseGeocode(latitude, longitude);
-      } catch {
-        data = null;
-      }
-
-      const address: any = data?.address || {};
-
-      setFormData((prev) => ({
-        ...prev,
-        country: address.country || prev.country,
-        state: address.state || prev.state,
-        city: address.city || prev.city,
-        shop_pin_code: address.postcode || prev.shop_pin_code,
-        fullAddress: data?.displayName || prev.fullAddress
-      }));
-
       toast({
         title: 'Location detected',
-        description: 'Store address fields updated from your current location.'
+        description: 'Store address fields updated from your current location.',
       });
     } catch (error) {
-      let description = (error as GeolocationPositionError & Error).message;
-      if ((error as GeolocationPositionError).code === 1) {
-        description = 'Location permission denied. Please allow location access and try again.';
-      } else if ((error as GeolocationPositionError).code === 2) {
-        description = 'Location unavailable. Please check GPS/network and try again.';
-      } else if ((error as GeolocationPositionError).code === 3) {
-        description = 'Location request timed out. Please try again.';
-      }
-
       toast({
         title: 'Unable to fetch current location',
-        description,
-        variant: 'destructive'
+        description: formatGeolocationErrorMessage(error),
+        variant: 'destructive',
       });
     } finally {
       setLocatingAddress(false);
@@ -433,142 +475,180 @@ const SpaceShopinfo: React.FC = () => {
         ...prev,
         customWorkingDays: exists
           ? prev.customWorkingDays.filter((item) => item !== day)
-          : [...prev.customWorkingDays, day]
+          : [...prev.customWorkingDays, day],
       };
     });
   };
 
-  useEffect(() => {
-    if (!token) return;
-
-    const loadShop = async () => {
-      setLoading(true);
-      try {
-        const response = await apiRequest('/api/shop/me', {
-          method: 'GET',
-          token
-        });
-
-        mapShopToForm(response.shop);
-      } catch (error) {
-        toast({
-          title: 'Load Failed',
-          description: (error as Error).message,
-          variant: 'destructive'
-        });
-      } finally {
-        setLoading(false);
-      }
+  const validateBusinessContacts = (): Record<string, string> => {
+    const errors: Record<string, string> = {
+      ...validateSocialLinks(formData.business_social_links, 'businessSocialLink'),
     };
 
-    loadShop();
-  }, [token]);
+    const trimmedEmail = formData.business_email.trim();
+    if (trimmedEmail && !isValidEmailAddress(trimmedEmail)) {
+      errors.business_email = 'Please enter a valid business email address.';
+    }
 
-  const buildSectionPayload = (section: string): Record<string, unknown> => {
+    const trimmedPhone = formData.business_phone.trim();
+    if (trimmedPhone && !isValidPhoneNumber(trimmedPhone)) {
+      errors.business_phone = 'Please enter a valid business phone number (at least 10 digits).';
+    }
+
+    const trimmedAltPhone = formData.alternate_business_phone.trim();
+    if (trimmedAltPhone && !isValidPhoneNumber(trimmedAltPhone)) {
+      errors.alternate_business_phone =
+        'Please enter a valid alternate business contact number (at least 10 digits).';
+    }
+
+    formData.customer_support_numbers.forEach((entry, idx) => {
+      const num = entry.number.trim();
+      const label = entry.label.trim();
+      if (label && !num) {
+        errors[`support_${idx}`] = 'Please provide a phone number or remove this entry.';
+      } else if (num && !isValidPhoneNumber(num)) {
+        errors[`support_${idx}`] = 'Please enter a valid support phone number (at least 10 digits).';
+      }
+    });
+
+    return errors;
+  };
+
+  const buildSectionPayload = (section: keyof SavingStatus): Record<string, unknown> => {
     if (section === 'basic') {
       return {
-        shop_name: formData.shop_name,
-        shop_logo_url: formData.shop_logo_url,
-        shop_banner_url: formData.shop_banner_url,
+        shop_name: formData.shop_name.trim(),
         shop_description: formData.shop_description,
         established_year: formData.establishedYear ? Number(formData.establishedYear) : undefined,
         subcategories: formData.subcategories
           .split(',')
           .map((item) => item.trim())
-          .filter(Boolean)
-      };
-    }
-
-    if (section === 'business') {
-      return {
-        business_email: formData.businessEmail,
-        business_phone: formData.businessPhone,
-        customer_support_number: formData.customerSupportNumber
+          .filter(Boolean),
       };
     }
 
     if (section === 'gallery') {
       return {
-        shop_images: formData.shopImages
+        shop_logo_url: formData.shop_logo_url,
+        shop_banner_url: formData.shop_banner_url,
+        shop_images: formData.shopImages,
+      };
+    }
+
+    if (section === 'business') {
+      const cleanedSupportNumbers = formData.customer_support_numbers
+        .map((entry) => ({
+          ...(entry.label.trim() ? { label: entry.label.trim() } : {}),
+          number: entry.number.trim(),
+        }))
+        .filter((entry) => Boolean(entry.number));
+
+      return {
+        business_email: formData.business_email.trim(),
+        business_phone: formData.business_phone.trim(),
+        alternate_business_phone: formData.alternate_business_phone.trim(),
+        customer_support_numbers: cleanedSupportNumbers,
+        business_social_links: sanitizeSocialLinksPayload(formData.business_social_links),
       };
     }
 
     if (section === 'location') {
       return {
-        location_type: formData.locationType
+        location_type: formData.locationType,
       };
     }
 
     if (section === 'address') {
-      const addressPayload = {
-        country: formData.country,
-        state: formData.state,
-        city: formData.city,
-        shop_pin_code: formData.shop_pin_code,
-        full_address: formData.fullAddress,
-        latitude:
-          formData.latitude !== '' && !Number.isNaN(Number(formData.latitude))
-            ? Number(formData.latitude)
-            : undefined,
-        longitude:
-          formData.longitude !== '' && !Number.isNaN(Number(formData.longitude))
-            ? Number(formData.longitude)
-            : undefined,
-        altitude:
-          formData.altitude !== '' && !Number.isNaN(Number(formData.altitude))
-            ? Number(formData.altitude)
-            : undefined
-      };
       return {
-        store_address: addressPayload
+        store_address: {
+          country: formData.country.trim(),
+          state: formData.state.trim(),
+          city: formData.city.trim(),
+          shop_pin_code: formData.shop_pin_code.trim(),
+          full_address: formData.fullAddress.trim(),
+          latitude:
+            formData.latitude !== '' && !Number.isNaN(Number(formData.latitude))
+              ? Number(formData.latitude)
+              : undefined,
+          longitude:
+            formData.longitude !== '' && !Number.isNaN(Number(formData.longitude))
+              ? Number(formData.longitude)
+              : undefined,
+          altitude:
+            formData.altitude !== '' && !Number.isNaN(Number(formData.altitude))
+              ? Number(formData.altitude)
+              : undefined,
+        },
       };
     }
 
     const translateWorkingDaysToServer = () => {
-      // custom -> send array of selected weekdays
       if (formData.workingDays === 'custom') return formData.customWorkingDays;
-      // UI tokens -> server enum
       if (formData.workingDays === 'monday_to_saturday') return 'mon_sat';
       if (formData.workingDays === 'all_days') return 'mon_sun';
-      if (formData.workingDays === 'monday_to_friday')
+      if (formData.workingDays === 'monday_to_friday') {
         return ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
-      // default: pass through (may be empty string)
+      }
       return formData.workingDays || undefined;
     };
 
-    const hoursPayload = {
-      opening_time: formData.openingTime,
-      closing_time: formData.closingTime,
-      working_days: translateWorkingDaysToServer(),
-      holiday_mode: formData.holidayMode
-    };
-
     return {
-      operating_hours: hoursPayload
+      operating_hours: {
+        opening_time: formData.openingTime,
+        closing_time: formData.closingTime,
+        working_days: translateWorkingDaysToServer(),
+        holiday_mode: formData.holidayMode,
+      },
     };
   };
 
-  const handleSaveSection = async (section: string) => {
+  const handleSaveSection = async (section: keyof SavingStatus) => {
     if (!token) return;
 
-    if (section === 'hours' && formData.workingDays === 'custom' && formData.customWorkingDays.length === 0) {
+    if (section === 'basic' && !formData.shop_name.trim()) {
+      toast({
+        title: 'Space Name Required',
+        description: 'Please enter your Shop / Space Name.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (section === 'business') {
+      const errors = validateBusinessContacts();
+      if (Object.keys(errors).length > 0) {
+        setContactErrors(errors);
+        toast({
+          title: 'Validation Failed',
+          description: 'Please fix the highlighted business contact fields.',
+          variant: 'destructive',
+        });
+        return;
+      }
+    }
+
+    if (
+      section === 'hours' &&
+      formData.workingDays === 'custom' &&
+      formData.customWorkingDays.length === 0
+    ) {
       toast({
         title: 'Working days required',
         description: 'Please select at least one weekday for custom schedule.',
-        variant: 'destructive'
+        variant: 'destructive',
       });
       return;
     }
 
     setSavingSections((prev) => ({ ...prev, [section]: true }));
     try {
-      const response = await apiRequest('/api/shop/me', {
+      const response = (await apiRequest('/api/shop/me', {
         method: 'PUT',
         token,
-        body: buildSectionPayload(section)
-      });
+        body: buildSectionPayload(section),
+      })) as { shop: Record<string, any> };
 
-      const updatedShop = (response as { shop: any }).shop;
+      const updatedShop = response.shop;
       mapShopToForm(updatedShop);
 
       setCurrentUserData({
@@ -576,36 +656,35 @@ const SpaceShopinfo: React.FC = () => {
         shop_id: updatedShop.shop_id,
         shop_name: updatedShop.shop_name,
         shop_type: updatedShop.shop_type,
+        platform_joined_date: updatedShop.platform_joined_date ?? currentUser?.platform_joined_date,
+        shop_logo_url: updatedShop.shop_logo_url,
+        shop_banner_url: updatedShop.shop_banner_url,
         categories: updatedShop.categories,
         subcategories: updatedShop.subcategories,
         business_info: {
           ...(currentUser?.business_info || {}),
+          business_name: updatedShop.shop_name,
           description: updatedShop.shop_description,
           business_email: updatedShop.business_email,
-          business_phone: updatedShop.business_phone
-        }
+          business_phone: updatedShop.business_phone,
+        },
       });
 
-      toast({
-        title: 'Saved',
-        description:
-          section === 'basic'
-            ? 'Basic Information updated successfully.'
-            : section === 'business'
-            ? 'Business Contact updated successfully.'
-            : section === 'gallery'
-            ? 'Shop gallery images updated successfully.'
-            : section === 'location'
-            ? 'Location Type updated successfully.'
-            : section === 'address'
-            ? 'Store Address updated successfully.'
-            : 'Operating Hours updated successfully.'
-      });
+      const sectionMessages: Record<keyof SavingStatus, string> = {
+        basic: 'Basic Information updated successfully.',
+        gallery: 'Shop Gallery (Logo, Banner & Images) updated successfully.',
+        business: 'Business Contact updated successfully.',
+        location: 'Location Type updated successfully.',
+        address: 'Store Address updated successfully.',
+        hours: 'Operating Hours updated successfully.',
+      };
+
+      toast({ title: 'Saved', description: sectionMessages[section] });
     } catch (error) {
       toast({
         title: 'Save Failed',
         description: (error as Error).message,
-        variant: 'destructive'
+        variant: 'destructive',
       });
     } finally {
       setSavingSections((prev) => ({ ...prev, [section]: false }));
@@ -618,102 +697,156 @@ const SpaceShopinfo: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>Space/Shop Information - Seller Dashboard</title>
+        <title>Space / Shop Information - OpenedTrade Seller Hub</title>
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
         <PageHeader
           title="Shop / Space Information"
-          subtitle="Manage what buyers see: branding, gallery, address, and operating hours."
+          subtitle="Manage your storefront identity, media gallery, business contact channels, store location, and operating hours."
           variant="simple"
-          onRefresh={async () => {
-            if (!token) return;
-            setLoading(true);
-            try {
-              const response = await apiRequest('/api/shop/me', {
-                method: 'GET',
-                token
-              });
-              mapShopToForm((response as { shop: any }).shop);
-              toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
-            } catch (error: any) {
-              toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
-            } finally {
-              setLoading(false);
-            }
-          }}
+          onRefresh={() => void loadShop(true)}
           isRefreshing={loading}
         />
 
-        {/* Sections */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">Basic Information</h2>
-            <p className="mt-1 text-sm text-slate-500">Public-facing information shown to buyers.</p>
+        {/* Basic Information (Logo & Banner moved to Shop Gallery) */}
+        <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <Store className="h-5 w-5 text-amber-500" aria-hidden="true" />
+                Basic Information
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Public-facing storefront identity and offering details (distinct from your personal profile).
+              </p>
+            </div>
+            {formData.shop_type && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-800">
+                Type: {formData.shop_type.replace(/_/g, ' ')}
+              </span>
+            )}
           </div>
 
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormInput label="Shop / Space Name" placeholder="Urban Trend Store" value={formData.shop_name} onChange={setField('shop_name')} disabled={loading} />
-            <FormInput label="Shop ID" value={formData.shop_id || currentUser?.shop_id || ''} disabled />
-            <div>
-              <FileUploadField
-                label="Shop Logo"
-                accept="image/*"
-                maxBytes={MAX_SHOP_IMAGE_BYTES}
-                uploadFolder="openedtrade/shops"
-                onChange={(uploadedUrl) => {
-                  const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
-                  setFormData((prev) => ({ ...prev, shop_logo_url: (nextImage as string) || null }));
-                  setShopLogoPreview((nextImage as string) || '');
-                }}
-                disabled={loading}
-                helperText="Allowed size: under 5MB"
-                onRemove={() => clearImage('logo')}
-                removeLabel="Remove Logo"
-                previewUrl={shopLogoPreview || formData.shop_logo_url || undefined}
-                previewAlt="Shop logo"
-                previewClassName="h-16 w-16"
-              />
-            </div>
-            <div>
-              <FileUploadField
-                label="Cover Banner"
-                accept="image/*"
-                maxBytes={MAX_SHOP_IMAGE_BYTES}
-                uploadFolder="openedtrade/shops"
-                onChange={(uploadedUrl) => {
-                  const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
-                  setFormData((prev) => ({ ...prev, shop_banner_url: (nextImage as string) || null }));
-                  setBannerPreview((nextImage as string) || '');
-                }}
-                disabled={loading}
-                helperText="Allowed size: under 5MB"
-                onRemove={() => clearImage('banner')}
-                removeLabel="Remove Banner"
-                previewUrl={bannerPreview || formData.shop_banner_url || undefined}
-                previewAlt="Shop cover banner"
-                previewClassName="h-16 w-28"
-              />
-            </div>
-            <FormInput label="Established Year" value={formData.establishedYear} onChange={setField('establishedYear')} disabled={loading} />
-            <FormInput label="Subcategories (comma separated)" value={formData.subcategories} onChange={setField('subcategories')} disabled={loading} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInput
+              label="Space / Shop Name"
+              placeholder="Urban Trend Store"
+              value={formData.shop_name}
+              onChange={setField('shop_name')}
+              disabled={loading}
+            />
+            <FormInput
+              label="Shop ID"
+              value={formData.shop_id || String(currentUser?.shop_id || '')}
+              disabled
+            />
+            <CalendarSelect
+              mode="year"
+              label="Established Year"
+              placeholder="e.g. 2021"
+              minYear={1800}
+              maxYear={new Date().getFullYear()}
+              value={formData.establishedYear}
+              onChange={(nextYear) =>
+                setFormData((prev) => ({ ...prev, establishedYear: nextYear }))
+              }
+              disabled={loading}
+            />
+            <FormInput
+              label="Platform Joined Date"
+              value={formData.platform_joined_date || '—'}
+              disabled
+            />
+            <FormInput
+              label="Registered Categories"
+              value={formData.categories}
+              disabled
+            />
+            <FormInput
+              label="Subcategories (comma separated)"
+              value={formData.subcategories}
+              onChange={setField('subcategories')}
+              disabled={loading}
+            />
           </div>
 
-          <RichTextEditor label="Shop Description" value={formData.shop_description} onChange={setRichField('shop_description')} />
+          <RichTextEditor
+            label="Shop Description"
+            value={formData.shop_description}
+            onChange={setRichField('shop_description')}
+          />
 
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('basic')} disabled={loading || savingSections.basic} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
+            <Button
+              type="button"
+              onClick={() => handleSaveSection('basic')}
+              disabled={loading || savingSections.basic}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
               {savingSections.basic ? 'Saving...' : 'Save Basic Information'}
             </Button>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
+        {/* Shop Gallery (Shop Logo + Cover Banner + Gallery Images) */}
+        <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Shop Gallery</h2>
-            <p className="text-sm text-slate-500">Upload up to {MAX_SHOP_GALLERY_IMAGES} gallery images.</p>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <ImageIcon className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              Shop Gallery
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Upload your Shop Logo, Cover Banner, and up to {MAX_SHOP_GALLERY_IMAGES} storefront gallery images.
+            </p>
           </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <FileUploadField
+              label="Shop Logo"
+              accept="image/*"
+              maxBytes={MAX_SHOP_IMAGE_BYTES}
+              uploadFolder="openedtrade/shops/logos"
+              onChange={(uploadedUrl) => {
+                const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
+                setFormData((prev) => ({
+                  ...prev,
+                  shop_logo_url: (nextImage as string) || null,
+                }));
+                setShopLogoPreview((nextImage as string) || '');
+              }}
+              disabled={loading}
+              helperText="Recommended square logo under 5MB"
+              onRemove={() => clearImage('logo')}
+              removeLabel="Remove Logo"
+              previewUrl={shopLogoPreview || formData.shop_logo_url || undefined}
+              previewAlt="Shop logo"
+              previewClassName="h-20 w-20 rounded-xl object-cover"
+            />
+
+            <FileUploadField
+              label="Cover Banner"
+              accept="image/*"
+              maxBytes={MAX_SHOP_IMAGE_BYTES}
+              uploadFolder="openedtrade/shops/banners"
+              onChange={(uploadedUrl) => {
+                const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
+                setFormData((prev) => ({
+                  ...prev,
+                  shop_banner_url: (nextImage as string) || null,
+                }));
+                setBannerPreview((nextImage as string) || '');
+              }}
+              disabled={loading}
+              helperText="Wide banner image under 5MB"
+              onRemove={() => clearImage('banner')}
+              removeLabel="Remove Banner"
+              previewUrl={bannerPreview || formData.shop_banner_url || undefined}
+              previewAlt="Shop cover banner"
+              previewClassName="h-20 w-40 rounded-xl object-cover"
+            />
+          </div>
+
           <FileUploadField
             label="Gallery Images"
             multiple
@@ -728,13 +861,16 @@ const SpaceShopinfo: React.FC = () => {
             onRemove={clearShopImages}
             removeLabel="Clear Gallery"
           />
-          
+
           {formData.shopImages.length > 0 && (
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-slate-700">Uploaded Gallery Images</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
                 {formData.shopImages.map((image, index) => (
-                  <div key={index} className="relative group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <div
+                    key={`${image}-${index}`}
+                    className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  >
                     <img
                       src={buildCloudinaryUrl(image, { width: 480 })}
                       alt={`Gallery image ${index + 1}`}
@@ -746,83 +882,335 @@ const SpaceShopinfo: React.FC = () => {
                       type="button"
                       onClick={() => removeGalleryImage(index)}
                       className="absolute right-2 top-2 rounded-full bg-slate-950/80 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                      aria-label={`Remove gallery image ${index + 1}`}
                       title="Remove image"
                     >
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                      </svg>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
               </div>
             </div>
           )}
-          
+
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('gallery')} disabled={loading || savingSections.gallery} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
-              {savingSections.gallery ? 'Saving...' : 'Save Gallery'}
+            <Button
+              type="button"
+              onClick={() => handleSaveSection('gallery')}
+              disabled={loading || savingSections.gallery}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
+              {savingSections.gallery ? 'Saving...' : 'Save Shop Gallery'}
             </Button>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
+        {/* Business Contact */}
+        <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Business Contact</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <Phone className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              Business Contact
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Public customer-facing business contact channels and social links (distinct from your personal registration contacts).
+            </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormInput label="Business Email" value={formData.businessEmail} onChange={setField('businessEmail')} disabled={loading} />
-            <FormInput label="Business Phone" value={formData.businessPhone} onChange={setField('businessPhone')} disabled={loading} />
-            <FormInput label="Customer Support Number" value={formData.customerSupportNumber} onChange={setField('customerSupportNumber')} disabled={loading} />
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <FormInput
+                label="Business Email"
+                type="email"
+                placeholder="support@yourstore.com"
+                value={formData.business_email}
+                onChange={setField('business_email')}
+                disabled={loading || savingSections.business}
+              />
+              {contactErrors.business_email && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-600" role="alert">
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {contactErrors.business_email}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <FormInput
+                label="Business Phone Number"
+                type="tel"
+                placeholder="+91 98765 43210"
+                value={formData.business_phone}
+                onChange={setField('business_phone')}
+                disabled={loading || savingSections.business}
+              />
+              {contactErrors.business_phone && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-600" role="alert">
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {contactErrors.business_phone}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <FormInput
+                label="Alternate Business Contact No."
+                type="tel"
+                placeholder="+91 98765 43211"
+                value={formData.alternate_business_phone}
+                onChange={setField('alternate_business_phone')}
+                disabled={loading || savingSections.business}
+              />
+              {contactErrors.alternate_business_phone && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-600" role="alert">
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {contactErrors.alternate_business_phone}
+                </p>
+              )}
+            </div>
           </div>
+
+          {/* Customer Support Numbers (Multi-entry) */}
+          <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                  <Headphones className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                  Customer Support Numbers
+                </label>
+                <p className="text-xs text-slate-500">
+                  Add one or more helpline numbers (e.g. Orders Desk, Returns Support, Booking Helpdesk).
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addSupportNumber}
+                disabled={
+                  formData.customer_support_numbers.length >= MAX_SUPPORT_NUMBERS ||
+                  loading ||
+                  savingSections.business
+                }
+                className="gap-1.5 rounded-xl"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add Support Number ({formData.customer_support_numbers.length}/{MAX_SUPPORT_NUMBERS})
+              </Button>
+            </div>
+
+            <div className="space-y-2.5">
+              {formData.customer_support_numbers.map((entry, index) => (
+                <div key={index} className="space-y-1">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="sm:w-1/3">
+                      <FormInput
+                        placeholder="Desk / Label (e.g. Orders Desk)"
+                        value={entry.label}
+                        onChange={(e) => handleSupportNumberChange(index, 'label', e.target.value)}
+                        disabled={loading || savingSections.business}
+                        aria-label={`Support label ${index + 1}`}
+                      />
+                    </div>
+                    <div className="flex flex-1 gap-2">
+                      <div className="flex-1">
+                        <FormInput
+                          type="tel"
+                          placeholder="+91 1800 123 4567"
+                          value={entry.number}
+                          onChange={(e) =>
+                            handleSupportNumberChange(index, 'number', e.target.value)
+                          }
+                          disabled={loading || savingSections.business}
+                          aria-label={`Support phone number ${index + 1}`}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => removeSupportNumber(index)}
+                        disabled={loading || savingSections.business}
+                        aria-label={`Remove support number ${index + 1}`}
+                        className="h-10 shrink-0 rounded-xl px-3 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                  {contactErrors[`support_${index}`] && (
+                    <p className="flex items-center gap-1 text-xs text-rose-600" role="alert">
+                      <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      {contactErrors[`support_${index}`]}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <SocialLinksEditor
+            label="Business Social Media Links"
+            helperText="Official storefront social pages shown to buyers."
+            links={formData.business_social_links}
+            maxLinks={MAX_BUSINESS_SOCIAL_LINKS}
+            disabled={loading || savingSections.business}
+            errors={contactErrors}
+            errorPrefix="businessSocialLink"
+            platformPlaceholder="Platform (e.g. Instagram, YouTube)"
+            onChange={(nextLinks) => {
+              setFormData((prev) => ({ ...prev, business_social_links: nextLinks }));
+              setContactErrors((prev) => {
+                const next = { ...prev };
+                Object.keys(next).forEach((key) => {
+                  if (key.startsWith('businessSocialLink_')) delete next[key];
+                });
+                return next;
+              });
+            }}
+          />
+
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('business')} disabled={loading || savingSections.business} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
+            <Button
+              type="button"
+              onClick={() => handleSaveSection('business')}
+              disabled={loading || savingSections.business}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
               {savingSections.business ? 'Saving...' : 'Save Business Contact'}
             </Button>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
+        {/* Location & Address */}
+        <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Location & Address</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <MapPin className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              Location &amp; Address
+            </h2>
           </div>
-          <FormSelect
-            label="Location Type"
-            value={formData.locationType}
-            onChange={setField('locationType')}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <FormSelect
+                label="Location Type"
+                value={formData.locationType}
+                onChange={setField('locationType')}
+                disabled={loading}
+                options={[
+                  { value: 'online_only', label: 'Online Only' },
+                  { value: 'physical_store', label: 'Physical Store' },
+                  { value: 'both', label: 'Both Online and Physical' },
+                ]}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleSaveSection('location')}
+              disabled={loading || savingSections.location}
+              className="rounded-xl"
+            >
+              {savingSections.location ? 'Saving...' : 'Save Location Type'}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInput
+              label="Country"
+              value={formData.country}
+              onChange={setField('country')}
+              disabled={loading}
+            />
+            <FormInput
+              label="State"
+              value={formData.state}
+              onChange={setField('state')}
+              disabled={loading}
+            />
+            <FormInput
+              label="City"
+              value={formData.city}
+              onChange={setField('city')}
+              disabled={loading}
+            />
+            <FormInput
+              label="Pincode"
+              value={formData.shop_pin_code}
+              onChange={setField('shop_pin_code')}
+              disabled={loading}
+            />
+            <FormInput
+              label="Latitude"
+              value={formData.latitude}
+              onChange={setField('latitude')}
+              disabled={loading}
+            />
+            <FormInput
+              label="Longitude"
+              value={formData.longitude}
+              onChange={setField('longitude')}
+              disabled={loading}
+            />
+            <FormInput
+              label="Altitude"
+              value={formData.altitude}
+              onChange={setField('altitude')}
+              disabled={loading}
+            />
+          </div>
+          <FormInput
+            label="Full Address"
+            value={formData.fullAddress}
+            onChange={setField('fullAddress')}
             disabled={loading}
-            options={[
-              { value: 'online_only', label: 'Online Only' },
-              { value: 'physical_store', label: 'Physical Store' },
-              { value: 'both', label: 'Both Online and Physical' }
-            ]}
           />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormInput label="Country" value={formData.country} onChange={setField('country')} disabled={loading} />
-            <FormInput label="State" value={formData.state} onChange={setField('state')} disabled={loading} />
-            <FormInput label="City" value={formData.city} onChange={setField('city')} disabled={loading} />
-            <FormInput label="Pincode" value={formData.shop_pin_code} onChange={setField('shop_pin_code')} disabled={loading} />
-            <FormInput label="Latitude" value={formData.latitude} onChange={setField('latitude')} disabled={loading} />
-            <FormInput label="Longitude" value={formData.longitude} onChange={setField('longitude')} disabled={loading} />
-            <FormInput label="Altitude" value={formData.altitude} onChange={setField('altitude')} disabled={loading} />
-          </div>
-          <FormInput label="Full Address" value={formData.fullAddress} onChange={setField('fullAddress')} disabled={loading} />
-          <div className="flex flex-wrap gap-3 justify-end">
-            <Button variant="outline" onClick={handleUseCurrentLocation} disabled={loading || locatingAddress} className="rounded-xl">
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleUseCurrentLocation}
+              disabled={loading || locatingAddress}
+              className="gap-2 rounded-xl"
+            >
+              <MapPin className="h-4 w-4 text-amber-500" aria-hidden="true" />
               {locatingAddress ? 'Detecting...' : 'Use Current Location'}
             </Button>
-            <Button onClick={() => handleSaveSection('address')} disabled={loading || savingSections.address} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
+            <Button
+              type="button"
+              onClick={() => handleSaveSection('address')}
+              disabled={loading || savingSections.address}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
               {savingSections.address ? 'Saving...' : 'Save Address'}
             </Button>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
+        {/* Operating Hours */}
+        <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Operating Hours</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <Clock className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              Operating Hours
+            </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormInput label="Opening Time" type="time" value={formData.openingTime} onChange={setField('openingTime')} disabled={loading} />
-            <FormInput label="Closing Time" type="time" value={formData.closingTime} onChange={setField('closingTime')} disabled={loading} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInput
+              label="Opening Time"
+              type="time"
+              value={formData.openingTime}
+              onChange={setField('openingTime')}
+              disabled={loading}
+            />
+            <FormInput
+              label="Closing Time"
+              type="time"
+              value={formData.closingTime}
+              onChange={setField('closingTime')}
+              disabled={loading}
+            />
           </div>
           <FormSelect
             label="Working Days"
@@ -833,25 +1221,29 @@ const SpaceShopinfo: React.FC = () => {
               { value: 'monday_to_friday', label: 'Monday to Friday' },
               { value: 'monday_to_saturday', label: 'Monday to Saturday' },
               { value: 'all_days', label: 'All Days' },
-              { value: 'custom', label: 'Custom' }
+              { value: 'custom', label: 'Custom' },
             ]}
           />
           {formData.workingDays === 'custom' && (
             <div className="flex flex-wrap gap-2">
-              {weekDays.map((day) => (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => toggleCustomWorkingDay(day)}
-                  className={`px-3 py-1.5 rounded-xl border text-sm ${
-                    formData.customWorkingDays.includes(day)
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-700 border-slate-200'
-                  }`}
-                >
-                  {day.charAt(0).toUpperCase() + day.slice(1)}
-                </button>
-              ))}
+              {WEEK_DAYS.map((day) => {
+                const isSelected = formData.customWorkingDays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => toggleCustomWorkingDay(day)}
+                    className={cn(
+                      'rounded-xl border px-3 py-1.5 text-sm font-semibold transition-colors',
+                      isSelected
+                        ? 'border-amber-500 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-sm'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50'
+                    )}
+                  >
+                    {day.charAt(0).toUpperCase() + day.slice(1)}
+                  </button>
+                );
+              })}
             </div>
           )}
           <label className="inline-flex items-center gap-2 text-sm text-slate-700">
@@ -859,12 +1251,17 @@ const SpaceShopinfo: React.FC = () => {
               type="checkbox"
               checked={formData.holidayMode}
               onChange={setField('holidayMode')}
-              className="h-4 w-4 rounded border-slate-300"
+              className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
             />
             Holiday mode enabled
           </label>
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('hours')} disabled={loading || savingSections.hours} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
+            <Button
+              type="button"
+              onClick={() => handleSaveSection('hours')}
+              disabled={loading || savingSections.hours}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
               {savingSections.hours ? 'Saving...' : 'Save Operating Hours'}
             </Button>
           </div>

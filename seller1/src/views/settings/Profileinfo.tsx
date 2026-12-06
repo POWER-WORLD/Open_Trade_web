@@ -2,112 +2,93 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async';
 import { FormInput } from '@/components/ui/form-input';
 import { FormSelect } from '@/components/ui/form-select';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Button } from '@/components/ui/button';
 import { OTPInput } from '@/components/ui/otp-input';
 import { FileUploadField } from '@/components/ui/file-upload-field';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
-import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { useToast } from '@/components/ui/use-toast';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Plus, Trash2, MapPin, X, AlertCircle, CheckCircle2, Mail, Phone } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import BaseModal from '@/components/common/BaseModal';
+import { SocialLinksEditor } from '@/components/settings/SocialLinksEditor';
+import {
+  detectCurrentLocationDetails,
+  formatGeolocationErrorMessage,
+} from '@/lib/geolocation';
+import {
+  isValidEmailAddress,
+  isValidPhoneNumber,
+  normalizeSocialLinks,
+  sanitizeSocialLinksPayload,
+  validateSocialLinks,
+  type SocialLinkItem,
+} from '@/lib/socialLinks';
+import { AlertCircle, CheckCircle2, Mail, MapPin, Phone, User } from 'lucide-react';
 
-const MAX_PERSONAL_SOCIAL_MEDIA_LINKS = 5;
+const MAX_PERSONAL_SOCIAL_LINKS = 5;
 const MAX_BIO_LENGTH = 500;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^[+]?[(]?[0-9]{3}[)]?[-\s.]?[0-9]{3}[-\s.]?[0-9]{4,6}$/;
 
-const isValidEmail = (email: string) => EMAIL_REGEX.test(email);
-const isValidPhone = (phone: string) => phone.length >= 10 && PHONE_REGEX.test(phone.replace(/\s/g, ''));
-const isValidUrl = (url: string) => {
-  try {
-    new URL(url.startsWith('http') ? url : `https://${url}`);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const NATIONALITY_OPTIONS = [
+  { value: '', label: 'Select Nationality' },
+  { value: 'indian', label: 'Indian' },
+  { value: 'us', label: 'United States' },
+  { value: 'uk', label: 'United Kingdom' },
+  { value: 'canada', label: 'Canada' },
+  { value: 'australia', label: 'Australia' },
+  { value: 'singapore', label: 'Singapore' },
+  { value: 'dubai', label: 'United Arab Emirates' },
+  { value: 'malaysia', label: 'Malaysia' },
+  { value: 'thailand', label: 'Thailand' },
+  { value: 'germany', label: 'Germany' },
+  { value: 'france', label: 'France' },
+  { value: 'japan', label: 'Japan' },
+  { value: 'china', label: 'China' },
+  { value: 'south_korea', label: 'South Korea' },
+  { value: 'pakistan', label: 'Pakistan' },
+  { value: 'bangladesh', label: 'Bangladesh' },
+  { value: 'sri_lanka', label: 'Sri Lanka' },
+  { value: 'nepal', label: 'Nepal' },
+  { value: 'other', label: 'Other' },
+];
 
-interface SocialMediaLink {
-  name: string;
-  url: string;
-}
-
-const inferSocialMediaNameFromUrl = (url: unknown): string => {
-  const value = typeof url === 'string' ? url.trim() : '';
-  if (!value) return '';
-
-  try {
-    const normalized = value.startsWith('http://') || value.startsWith('https://') ? value : `https://${value}`;
-    const hostname = new URL(normalized).hostname.replace(/^www\./i, '');
-    const firstSegment = hostname.split('.').filter(Boolean)[0] || '';
-    return firstSegment ? firstSegment.charAt(0).toUpperCase() + firstSegment.slice(1) : '';
-  } catch {
-    return '';
-  }
-};
-
-const normalizePersonalSocialMediaLinks = (links: unknown): SocialMediaLink[] => {
-  if (!Array.isArray(links)) return [];
-
-  return (links as unknown[])
-    .slice(0, MAX_PERSONAL_SOCIAL_MEDIA_LINKS)
-    .map((entry) => {
-      if (typeof entry === 'string') {
-        const url = (entry as string).trim();
-        return { name: inferSocialMediaNameFromUrl(url), url };
-      }
-
-      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
-
-      const e = entry as Record<string, unknown>;
-      const url = typeof e.url === 'string' ? (e.url as string).trim() : '';
-      const nameCandidate =
-        typeof e.name === 'string'
-          ? (e.name as string).trim()
-          : typeof e.platform === 'string'
-            ? (e.platform as string).trim()
-            : '';
-
-      return { name: nameCandidate || inferSocialMediaNameFromUrl(url), url };
-    })
-    .filter((entry): entry is SocialMediaLink => entry !== null && !!(entry.name || entry.url));
-};
+const GENDER_OPTIONS = [
+  { value: '', label: 'Select Gender' },
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'non_binary', label: 'Non-Binary' },
+  { value: 'prefer_not_to_say', label: 'Prefer Not to Say' },
+  { value: 'other', label: 'Other' },
+];
 
 const formatDateForInput = (val: unknown): string => {
   if (!val) return '';
   if (typeof val === 'string') {
     const trimmed = val.trim();
-    if (trimmed.includes('T')) {
-      return trimmed.split('T')[0];
-    }
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      return trimmed;
-    }
-    const d = new Date(trimmed);
-    if (!isNaN(d.getTime())) {
-      return d.toISOString().split('T')[0];
-    }
-    return trimmed.slice(0, 10);
+    if (!trimmed) return '';
+    if (trimmed.includes('T')) return trimmed.split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const parsed = new Date(trimmed);
+    return !Number.isNaN(parsed.getTime()) ? parsed.toISOString().split('T')[0] : trimmed.slice(0, 10);
   }
-  if (val instanceof Date && !isNaN(val.getTime())) {
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
     return val.toISOString().split('T')[0];
   }
   return '';
 };
 
-interface ProfileFormData {
+interface PersonalProfileFormData {
   seller_full_name: string;
   seller_id: string;
   seller_profile_image: string | null;
   seller_email: string;
   seller_phone_number: string;
   seller_date_of_birth: string;
-  gender: string;
-  nationality: string;
-  alternateContactNumber: string;
+  seller_gender: string;
+  seller_nationality: string;
+  seller_short_bio: string;
+  seller_alternate_contact_number: string;
+  personal_social_links: SocialLinkItem[];
   addressCountry: string;
   addressState: string;
   addressCity: string;
@@ -116,65 +97,122 @@ interface ProfileFormData {
   addressLatitude: string;
   addressLongitude: string;
   addressAltitude: string;
-  shortBio: string;
-  personalSocialMediaLinks: SocialMediaLink[];
 }
 
-const VerificationBadge = ({ verified }: { verified?: boolean }) => {
+const EMPTY_PROFILE_FORM: PersonalProfileFormData = {
+  seller_full_name: '',
+  seller_id: '',
+  seller_profile_image: null,
+  seller_email: '',
+  seller_phone_number: '',
+  seller_date_of_birth: '',
+  seller_gender: '',
+  seller_nationality: '',
+  seller_short_bio: '',
+  seller_alternate_contact_number: '',
+  personal_social_links: [{ name: '', url: '' }],
+  addressCountry: '',
+  addressState: '',
+  addressCity: '',
+  address_pin_code: '',
+  address_line_1: '',
+  addressLatitude: '',
+  addressLongitude: '',
+  addressAltitude: '',
+};
+
+const VerificationBadge: React.FC<{ verified?: boolean }> = ({ verified }) => {
   if (verified) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700 ring-1 ring-inset ring-green-600/20">
-        <CheckCircle2 className="w-3 h-3" /> Verified
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+        Verified
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/20">
-      <AlertCircle className="w-3 h-3" /> Unverified
+    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
+      <AlertCircle className="h-3 w-3" aria-hidden="true" />
+      Unverified
     </span>
   );
 };
 
+const mapApiProfileToForm = (profile: Record<string, any>): PersonalProfileFormData => {
+  const personalAddress =
+    profile.seller_personal_address || profile.personal_address || profile.address || {};
+  const normalizedLinks = normalizeSocialLinks(
+    profile.personal_social_links ||
+      profile.seller_social_media_links ||
+      profile.social_media_links ||
+      profile.personalSocialMediaLinks,
+    MAX_PERSONAL_SOCIAL_LINKS
+  );
+
+  return {
+    seller_full_name: String(profile.seller_full_name || profile.full_name || ''),
+    seller_id: String(profile.seller_id || profile.user_id || ''),
+    seller_profile_image:
+      typeof profile.seller_profile_image === 'string' && profile.seller_profile_image.trim()
+        ? profile.seller_profile_image.trim()
+        : null,
+    seller_email: String(profile.seller_email || profile.email || ''),
+    seller_phone_number: String(profile.seller_phone_number || profile.phone || ''),
+    seller_date_of_birth: formatDateForInput(profile.seller_date_of_birth || profile.date_of_birth),
+    seller_gender: String(profile.seller_gender || profile.gender || ''),
+    seller_nationality: String(profile.seller_nationality || profile.nationality || ''),
+    seller_short_bio: String(profile.seller_short_bio || profile.short_bio || ''),
+    seller_alternate_contact_number: String(
+      profile.seller_alternate_contact_number || profile.alternate_contact_number || ''
+    ),
+    personal_social_links: normalizedLinks.length > 0 ? normalizedLinks : [{ name: '', url: '' }],
+    addressCountry: String(personalAddress.address_country || personalAddress.country || ''),
+    addressState: String(personalAddress.address_state || personalAddress.state || ''),
+    addressCity: String(personalAddress.address_city || personalAddress.city || ''),
+    address_pin_code: String(
+      personalAddress.address_pin_code || personalAddress.postalCode || ''
+    ),
+    address_line_1: String(
+      personalAddress.address_line_1 ||
+        personalAddress.fullAddressLine ||
+        personalAddress.fullLine ||
+        ''
+    ),
+    addressLatitude:
+      personalAddress.latitude !== undefined && personalAddress.latitude !== null
+        ? String(personalAddress.latitude)
+        : '',
+    addressLongitude:
+      personalAddress.longitude !== undefined && personalAddress.longitude !== null
+        ? String(personalAddress.longitude)
+        : '',
+    addressAltitude:
+      personalAddress.altitude !== undefined && personalAddress.altitude !== null
+        ? String(personalAddress.altitude)
+        : '',
+  };
+};
+
 const Profileinfo: React.FC = () => {
-  const { token, setCurrentUserData } = useAuth();
+  const { currentUser, token, setCurrentUserData } = useAuth();
   const { toast } = useToast();
+
   const [loading, setLoading] = useState(true);
-  const [savingSections, setSavingSections] = useState({ personal: false, address: false, optional: false });
-  const [locatingAddress, setLocatingAddress] = useState(false);
-  const [formData, setFormData] = useState<ProfileFormData>({
-    seller_full_name: '',
-    seller_id: '',
-    seller_profile_image: null,
-    seller_email: '',
-    seller_phone_number: '',
-    seller_date_of_birth: '',
-    gender: '',
-    nationality: '',
-    alternateContactNumber: '',
-    addressCountry: '',
-    addressState: '',
-    addressCity: '',
-    address_pin_code: '',
-    address_line_1: '',
-    addressLatitude: '',
-    addressLongitude: '',
-    addressAltitude: '',
-    shortBio: '',
-    personalSocialMediaLinks: [{ name: '', url: '' }]
+  const [savingSections, setSavingSections] = useState({
+    personal: false,
+    contacts: false,
+    address: false,
   });
-  const [initialFormData, setInitialFormData] = useState<ProfileFormData>(formData);
-  const [profilePhotoPreview, setProfilePhotoPreview] = useState<string | null>(null);
+  const [locatingAddress, setLocatingAddress] = useState(false);
+  const [formData, setFormData] = useState<PersonalProfileFormData>(EMPTY_PROFILE_FORM);
+  const [initialFormData, setInitialFormData] = useState<PersonalProfileFormData>(EMPTY_PROFILE_FORM);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  // Email OTP verification state
-  const [originalEmail, setOriginalEmail] = useState('');
+  // Verification status
   const [emailVerified, setEmailVerified] = useState(true);
-
-  // Phone OTP verification state
-  const [originalPhone, setOriginalPhone] = useState('');
   const [phoneVerified, setPhoneVerified] = useState(true);
 
-  // Email Update Modal State
+  // Email OTP Update Modal
   const [emailUpdateModalOpen, setEmailUpdateModalOpen] = useState(false);
   const [newEmailVal, setNewEmailVal] = useState('');
   const [emailOtpSent, setEmailOtpSent] = useState(false);
@@ -184,7 +222,7 @@ const Profileinfo: React.FC = () => {
   const [emailUpdateCountdown, setEmailUpdateCountdown] = useState(0);
   const [emailUpdateCanResend, setEmailUpdateCanResend] = useState(false);
 
-  // Phone Update Modal State
+  // Phone OTP Update Modal
   const [phoneUpdateModalOpen, setPhoneUpdateModalOpen] = useState(false);
   const [newPhoneVal, setNewPhoneVal] = useState('');
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
@@ -194,215 +232,250 @@ const Profileinfo: React.FC = () => {
   const [phoneUpdateCountdown, setPhoneUpdateCountdown] = useState(0);
   const [phoneUpdateCanResend, setPhoneUpdateCanResend] = useState(false);
 
-  const setField = (field: keyof ProfileFormData) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const value = (event.target as HTMLInputElement).type === 'checkbox' ? (event.target as HTMLInputElement).checked : event.target.value;
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    if (validationErrors[field]) {
-      setValidationErrors((prev) => ({ ...prev, [field]: '' }));
-    }
-  };
+  const setField =
+    (field: keyof PersonalProfileFormData) =>
+    (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> | { target: { value: string | string[] } }) => {
+      const rawValue = event.target.value;
+      const value = Array.isArray(rawValue) ? rawValue[0] || '' : rawValue;
+      setFormData((prev) => ({ ...prev, [field]: value }));
+      if (validationErrors[field]) {
+        setValidationErrors((prev) => ({ ...prev, [field]: '' }));
+      }
+    };
 
-  // Email update countdown timer effect
   useEffect(() => {
     if (emailUpdateCountdown <= 0) {
       setEmailUpdateCanResend(true);
       return;
     }
-    const timer = setInterval(() => {
-      setEmailUpdateCountdown((prev) => prev - 1);
-    }, 1000);
+    const timer = setInterval(() => setEmailUpdateCountdown((prev) => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [emailUpdateCountdown]);
 
-  // Phone update countdown timer effect
   useEffect(() => {
     if (phoneUpdateCountdown <= 0) {
       setPhoneUpdateCanResend(true);
       return;
     }
-    const timer = setInterval(() => {
-      setPhoneUpdateCountdown((prev) => prev - 1);
-    }, 1000);
+    const timer = setInterval(() => setPhoneUpdateCountdown((prev) => prev - 1), 1000);
     return () => clearInterval(timer);
   }, [phoneUpdateCountdown]);
 
-  const hasUnsavedChanges = useMemo(() => {
-    const keys = Object.keys(formData) as Array<keyof ProfileFormData>;
-    for (const key of keys) {
-      if (key === 'personalSocialMediaLinks') {
-        const currentLinks = formData.personalSocialMediaLinks || [];
-        const initialLinks = initialFormData.personalSocialMediaLinks || [];
-        if (currentLinks.length !== initialLinks.length) return true;
-        for (let i = 0; i < currentLinks.length; i += 1) {
-          if (currentLinks[i]?.name !== initialLinks[i]?.name || currentLinks[i]?.url !== initialLinks[i]?.url) {
-            return true;
-          }
-        }
-        continue;
-      }
-      if (formData[key] !== initialFormData[key]) {
-        return true;
-      }
-    }
-    return false;
-  }, [formData, initialFormData]);
+  const hasUnsavedChanges = useMemo(
+    () => JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [formData, initialFormData]
+  );
 
   const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
 
-  // Warn user about unsaved changes
   useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (hasUnsavedChangesRef.current) {
-        e.preventDefault();
-        e.returnValue = '';
+        event.preventDefault();
+        event.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
-  const getCurrentPosition = async (): Promise<any> => {
-    if (!navigator.geolocation) throw new Error('Geolocation is not supported.');
-    return new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 });
-    });
-  };
+  const applyLoadedProfile = useCallback((profile: Record<string, any>) => {
+    const mapped = mapApiProfileToForm(profile);
+    setFormData(mapped);
+    setInitialFormData(mapped);
+    setEmailVerified(profile.email_verified !== false && profile.emailVerified !== false);
+    setPhoneVerified(profile.phone_verified !== false && profile.phoneVerified !== false);
+  }, []);
 
-  const reverseGeocode = async (latitude: number, longitude: number) => {
-    const response = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`,
-      { headers: { Accept: 'application/json' } }
-    );
-    if (!response.ok) throw new Error('Geocoding failed');
-    const payload = await response.json();
-    return {
-      country: payload?.address?.country || '',
-      state: payload?.address?.state || '',
-      city: payload?.address?.city || payload?.address?.town || '',
-      postalCode: payload?.address?.postcode || '',
-      displayName: payload?.display_name || ''
-    };
-  };
+  const loadProfile = useCallback(
+    async (showSuccessToast = false) => {
+      if (!token) return;
+      try {
+        setLoading(true);
+        const response = (await apiRequest('/api/profile/me', {
+          method: 'GET',
+          token,
+        })) as { profile?: Record<string, any> };
+        const profile = response?.profile || {};
+        applyLoadedProfile(profile);
+        if (showSuccessToast) {
+          toast({ title: 'Refreshed', description: 'Personal profile refreshed successfully.' });
+        }
+      } catch (error) {
+        toast({
+          title: 'Load failed',
+          description: (error as Error).message,
+          variant: 'destructive',
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyLoadedProfile, toast, token]
+  );
+
+  useEffect(() => {
+    void loadProfile(false);
+  }, [loadProfile]);
 
   const handleUseCurrentLocation = async () => {
     setLocatingAddress(true);
     try {
-      const position = await getCurrentPosition();
-      const { latitude, longitude } = position.coords;
-      const geocoded = await reverseGeocode(latitude, longitude);
-
+      const detected = await detectCurrentLocationDetails();
       setFormData((prev) => ({
         ...prev,
-        addressCountry: geocoded.country,
-        addressState: geocoded.state,
-        addressCity: geocoded.city,
-        address_pin_code: geocoded.postalCode,
-        address_line_1: geocoded.displayName,
-        addressLatitude: String(latitude),
-        addressLongitude: String(longitude)
+        addressCountry: detected.country || prev.addressCountry,
+        addressState: detected.state || prev.addressState,
+        addressCity: detected.city || prev.addressCity,
+        address_pin_code: detected.postalCode || prev.address_pin_code,
+        address_line_1: detected.displayName || prev.address_line_1,
+        addressLatitude: String(detected.latitude),
+        addressLongitude: String(detected.longitude),
+        addressAltitude:
+          detected.altitude !== null ? String(detected.altitude) : prev.addressAltitude,
       }));
-
-      toast({ title: 'Location detected', description: 'Address updated from your current location' });
+      toast({
+        title: 'Location detected',
+        description: 'Personal address updated from your current location.',
+      });
     } catch (error) {
-      toast({ title: 'Location failed', description: (error as Error).message, variant: 'destructive' });
+      toast({
+        title: 'Location failed',
+        description: formatGeolocationErrorMessage(error),
+        variant: 'destructive',
+      });
     } finally {
       setLocatingAddress(false);
     }
   };
 
-  const loadProfile = useCallback(async () => {
-    if (!token) return;
-    try {
-      setLoading(true);
-      const response = await apiRequest('/api/profile/me', { method: 'GET', token });
-      const profile = response?.profile || {};
-
-      const newFormData: ProfileFormData = {
-        seller_full_name: profile.seller_full_name || profile.full_name || '',
-        seller_id: profile.seller_id || profile.user_id || '',
-        seller_profile_image: profile.seller_profile_image || null,
-        seller_email: profile.seller_email || profile.email || '',
-        seller_phone_number: profile.seller_phone_number || profile.phone || '',
-        seller_date_of_birth: formatDateForInput(profile.seller_date_of_birth || profile.date_of_birth),
-        gender: profile.seller_gender || profile.gender || '',
-        nationality: profile.seller_nationality || profile.nationality || '',
-        alternateContactNumber: profile.seller_alternate_contact_number || profile.alternate_contact_number || '',
-        addressCountry: profile.seller_personal_address?.address_country || profile.personal_address?.address_country || profile.address?.country || '',
-        addressState: profile.seller_personal_address?.address_state || profile.personal_address?.address_state || profile.address?.state || '',
-        addressCity: profile.seller_personal_address?.address_city || profile.personal_address?.address_city || profile.address?.city || '',
-        address_pin_code: profile.seller_personal_address?.address_pin_code || profile.personal_address?.address_pin_code || profile.address?.postalCode || '',
-        address_line_1: profile.seller_personal_address?.address_line_1 || profile.personal_address?.address_line_1 || profile.address?.fullAddressLine || profile.address?.fullLine || '',
-        addressLatitude: profile.seller_personal_address?.latitude ? String(profile.seller_personal_address.latitude) : profile.personal_address?.latitude ? String(profile.personal_address.latitude) : '',
-        addressLongitude: profile.seller_personal_address?.longitude ? String(profile.seller_personal_address.longitude) : profile.personal_address?.longitude ? String(profile.personal_address.longitude) : '',
-        addressAltitude: profile.seller_personal_address?.altitude ? String(profile.seller_personal_address.altitude) : profile.personal_address?.altitude ? String(profile.personal_address.altitude) : '',
-        shortBio: profile.seller_short_bio || profile.short_bio || '',
-        personalSocialMediaLinks: normalizePersonalSocialMediaLinks(profile.seller_social_media_links || profile.social_media_links || profile.personalSocialMediaLinks)
-      };
-
-      if (newFormData.personalSocialMediaLinks.length === 0) {
-        newFormData.personalSocialMediaLinks = [{ name: '', url: '' }];
-      }
-
-      setFormData(newFormData);
-      setInitialFormData(newFormData);
-      if (profile.seller_profile_image) {
-        setProfilePhotoPreview(profile.seller_profile_image);
-      }
-
-      setOriginalEmail(profile.seller_email || profile.email || '');
-      setOriginalPhone(profile.seller_phone_number || profile.phone || '');
-      setEmailVerified(profile.email_verified !== false && profile.emailVerified !== false);
-      setPhoneVerified(profile.phone_verified !== false && profile.phoneVerified !== false);
-    } catch (error) {
-      toast({ title: 'Load failed', description: (error as Error).message, variant: 'destructive' });
-    } finally {
-      setLoading(false);
-    }
-  }, [token, toast]);
-
-  useEffect(() => {
-    loadProfile();
-  }, [loadProfile]);
+  const resetFormData = () => {
+    setFormData(initialFormData);
+    setValidationErrors({});
+    toast({ title: 'Reset', description: 'Form reset to last saved values.' });
+  };
 
   const handleSavePersonal = async () => {
     if (!token) return;
-    
-    // Validation
+
     const errors: Record<string, string> = {};
-    if (!formData.seller_full_name.trim()) errors.seller_full_name = 'Full name is required';
-    
+    if (!formData.seller_full_name.trim()) {
+      errors.seller_full_name = 'Full name is required.';
+    }
+
+    const dobTrimmed = formData.seller_date_of_birth.trim();
+    if (dobTrimmed) {
+      const todayIso = new Date().toISOString().split('T')[0];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dobTrimmed) || dobTrimmed < '1900-01-01' || dobTrimmed > todayIso) {
+        errors.seller_date_of_birth = 'Date of birth must be a valid date between 1900-01-01 and today.';
+      }
+    }
+
+    const nationalityTrimmed = formData.seller_nationality.trim();
+    if (nationalityTrimmed && (nationalityTrimmed.length < 2 || nationalityTrimmed.length > 80)) {
+      errors.seller_nationality = 'Nationality must be between 2 and 80 characters.';
+    }
+
     if (Object.keys(errors).length > 0) {
-      setValidationErrors(errors);
-      toast({ title: 'Validation failed', description: 'Please correct the errors', variant: 'destructive' });
+      setValidationErrors((prev) => ({ ...prev, ...errors }));
+      toast({
+        title: 'Validation failed',
+        description: 'Please fix the highlighted personal profile fields.',
+        variant: 'destructive',
+      });
       return;
     }
 
     try {
       setSavingSections((prev) => ({ ...prev, personal: true }));
-      
-      const response = await apiRequest('/api/profile/me', {
+      const response = (await apiRequest('/api/profile/me', {
         method: 'PUT',
         token,
         body: {
-          seller_full_name: formData.seller_full_name,
-          seller_profile_image: typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : (formData.seller_profile_image === null ? null : undefined),
-          seller_date_of_birth: formData.seller_date_of_birth || undefined,
-          seller_gender: formData.gender || undefined,
-          seller_nationality: formData.nationality || undefined,
-          seller_alternate_contact_number: formData.alternateContactNumber || undefined
-        }
-      });
-      
+          seller_full_name: formData.seller_full_name.trim(),
+          seller_profile_image: formData.seller_profile_image,
+          seller_date_of_birth: dobTrimmed,
+          seller_gender: formData.seller_gender.trim(),
+          seller_nationality: nationalityTrimmed,
+          seller_short_bio: formData.seller_short_bio.trim(),
+        },
+      })) as { profile?: Record<string, any> };
+
       if (response?.profile) {
-        setCurrentUserData(response.profile);
+        setCurrentUserData({ ...(currentUser || {}), ...response.profile });
+        applyLoadedProfile(response.profile);
+      } else {
+        setInitialFormData(formData);
       }
-      setInitialFormData(formData);
-      toast({ title: 'Saved', description: 'Personal details updated successfully.', variant: 'default' });
+      toast({
+        title: 'Saved',
+        description: 'Personal details and bio updated successfully.',
+      });
     } catch (error) {
-      toast({ title: 'Save failed', description: (error as Error).message, variant: 'destructive' });
+      toast({
+        title: 'Save failed',
+        description: (error as Error).message,
+        variant: 'destructive',
+      });
     } finally {
       setSavingSections((prev) => ({ ...prev, personal: false }));
+    }
+  };
+
+  const handleSaveContacts = async () => {
+    if (!token) return;
+
+    const errors: Record<string, string> = {
+      ...validateSocialLinks(formData.personal_social_links, 'personalSocialLink'),
+    };
+    const trimmedAltPhone = formData.seller_alternate_contact_number.trim();
+    if (trimmedAltPhone && !isValidPhoneNumber(trimmedAltPhone)) {
+      errors.seller_alternate_contact_number =
+        'Please enter a valid alternate contact number (at least 10 digits).';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors((prev) => ({ ...prev, ...errors }));
+      toast({
+        title: 'Validation failed',
+        description: 'Please fix the contact details errors before saving.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      setSavingSections((prev) => ({ ...prev, contacts: true }));
+      const sanitizedLinks = sanitizeSocialLinksPayload(formData.personal_social_links);
+
+      const response = (await apiRequest('/api/profile/me', {
+        method: 'PUT',
+        token,
+        body: {
+          seller_alternate_contact_number: trimmedAltPhone,
+          personal_social_links: sanitizedLinks,
+        },
+      })) as { profile?: Record<string, any> };
+
+      if (response?.profile) {
+        setCurrentUserData({ ...(currentUser || {}), ...response.profile });
+        applyLoadedProfile(response.profile);
+      } else {
+        setInitialFormData(formData);
+      }
+      toast({
+        title: 'Saved',
+        description: 'Personal contact details and social links updated successfully.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Save failed',
+        description: (error as Error).message,
+        variant: 'destructive',
+      });
+    } finally {
+      setSavingSections((prev) => ({ ...prev, contacts: false }));
     }
   };
 
@@ -410,77 +483,45 @@ const Profileinfo: React.FC = () => {
     if (!token) return;
     try {
       setSavingSections((prev) => ({ ...prev, address: true }));
-      const response = await apiRequest('/api/profile/me', {
+      const response = (await apiRequest('/api/profile/me', {
         method: 'PUT',
         token,
         body: {
           seller_personal_address: {
-            address_country: formData.addressCountry,
-            address_state: formData.addressState,
-            address_city: formData.addressCity,
-            address_pin_code: formData.address_pin_code,
-            address_line_1: formData.address_line_1,
+            address_country: formData.addressCountry.trim(),
+            address_state: formData.addressState.trim(),
+            address_city: formData.addressCity.trim(),
+            address_pin_code: formData.address_pin_code.trim(),
+            address_line_1: formData.address_line_1.trim(),
             latitude: formData.addressLatitude ? Number(formData.addressLatitude) : undefined,
             longitude: formData.addressLongitude ? Number(formData.addressLongitude) : undefined,
-            altitude: formData.addressAltitude ? Number(formData.addressAltitude) : undefined
-          }
-        }
-      });
+            altitude: formData.addressAltitude ? Number(formData.addressAltitude) : undefined,
+          },
+        },
+      })) as { profile?: Record<string, any> };
+
       if (response?.profile) {
-        setCurrentUserData(response.profile);
+        setCurrentUserData({ ...(currentUser || {}), ...response.profile });
+        applyLoadedProfile(response.profile);
+      } else {
+        setInitialFormData(formData);
       }
-      setInitialFormData(formData);
-      toast({ title: 'Saved', description: 'Address details updated successfully.' });
+      toast({ title: 'Saved', description: 'Personal address updated successfully.' });
     } catch (error) {
-      toast({ title: 'Save failed', description: (error as Error).message, variant: 'destructive' });
+      toast({
+        title: 'Save failed',
+        description: (error as Error).message,
+        variant: 'destructive',
+      });
     } finally {
       setSavingSections((prev) => ({ ...prev, address: false }));
     }
   };
 
-  const handleSaveOptional = async () => {
-    if (!token) return;
-    
-    // Validate social media links
-    const errors: Record<string, string> = {};
-    formData.personalSocialMediaLinks.forEach((link, index) => {
-      if (link.url && !isValidUrl(link.url)) {
-        errors[`socialLink_${index}`] = 'Invalid URL format';
-      }
-    });
-    
-    if (Object.keys(errors).length > 0) {
-      setValidationErrors(errors);
-      toast({ title: 'Validation failed', description: 'Please fix URL errors', variant: 'destructive' });
-      return;
-    }
-
-    try {
-      setSavingSections((prev) => ({ ...prev, optional: true }));
-      const response = await apiRequest('/api/profile/me', {
-        method: 'PUT',
-        token,
-        body: {
-          seller_short_bio: formData.shortBio,
-          seller_social_media_links: formData.personalSocialMediaLinks.filter((l) => l.url || l.name)
-        }
-      });
-      if (response?.profile) {
-        setCurrentUserData(response.profile);
-      }
-      setInitialFormData(formData);
-      toast({ title: 'Saved', description: 'Optional details updated successfully.' });
-    } catch (error) {
-      toast({ title: 'Save failed', description: (error as Error).message, variant: 'destructive' });
-    } finally {
-      setSavingSections((prev) => ({ ...prev, optional: false }));
-    }
-  };
-
-  // Email Update Handlers
   const handleRequestEmailOtp = async (emailToVerify?: string | React.MouseEvent) => {
-    const targetEmail = typeof emailToVerify === 'string' ? emailToVerify : newEmailVal.trim();
-    if (!targetEmail || !isValidEmail(targetEmail)) {
+    const targetEmail =
+      typeof emailToVerify === 'string' ? emailToVerify : newEmailVal.trim();
+    if (!targetEmail || !isValidEmailAddress(targetEmail)) {
       setEmailUpdateOtpError('Please enter a valid email address');
       return;
     }
@@ -491,28 +532,21 @@ const Profileinfo: React.FC = () => {
       await apiRequest('/api/auth/request-contact-change-otp', {
         method: 'POST',
         token,
-        body: { type: 'email', newValue: targetEmail }
+        body: { type: 'email', newValue: targetEmail },
       });
       setEmailOtpSent(true);
       setEmailUpdateCountdown(60);
       setEmailUpdateCanResend(false);
       setEmailUpdateOtp('');
-      toast({ title: 'OTP Sent', description: `A verification code has been sent to ${targetEmail}` });
+      toast({
+        title: 'OTP Sent',
+        description: `A verification code has been sent to ${targetEmail}`,
+      });
     } catch (error) {
       setEmailUpdateOtpError(error instanceof Error ? error.message : 'Failed to send OTP');
     } finally {
       setEmailUpdateSubmitting(false);
     }
-  };
-
-  const startVerifyCurrentEmail = () => {
-    if (!originalEmail) return;
-    setNewEmailVal(originalEmail);
-    setEmailOtpSent(false);
-    setEmailUpdateOtp('');
-    setEmailUpdateOtpError('');
-    setEmailUpdateModalOpen(true);
-    handleRequestEmailOtp(originalEmail);
   };
 
   const handleVerifyEmailUpdate = async () => {
@@ -524,24 +558,28 @@ const Profileinfo: React.FC = () => {
     try {
       setEmailUpdateSubmitting(true);
       setEmailUpdateOtpError('');
-      const response = await apiRequest('/api/auth/verify-contact-change-otp', {
+      const updatedEmail = newEmailVal.trim();
+      const response = (await apiRequest('/api/auth/verify-contact-change-otp', {
         method: 'POST',
         token,
-        body: { type: 'email', newValue: newEmailVal.trim(), otp: emailUpdateOtp }
-      }) as { seller?: any };
+        body: { type: 'email', newValue: updatedEmail, otp: emailUpdateOtp },
+      })) as { seller?: Record<string, any> };
 
       if (response?.seller) {
-        setCurrentUserData(response.seller);
+        setCurrentUserData({ ...(currentUser || {}), ...response.seller });
       }
 
-      setOriginalEmail(newEmailVal.trim());
-      setFormData((prev) => ({ ...prev, seller_email: newEmailVal.trim() }));
+      setFormData((prev) => ({ ...prev, seller_email: updatedEmail }));
+      setInitialFormData((prev) => ({ ...prev, seller_email: updatedEmail }));
       setEmailVerified(true);
       setEmailUpdateModalOpen(false);
       setNewEmailVal('');
       setEmailOtpSent(false);
       setEmailUpdateOtp('');
-      toast({ title: 'Email Updated', description: 'Your email address has been updated successfully' });
+      toast({
+        title: 'Email Updated',
+        description: 'Your personal email address has been updated successfully.',
+      });
     } catch (error) {
       setEmailUpdateOtpError(error instanceof Error ? error.message : 'Verification failed');
     } finally {
@@ -549,10 +587,10 @@ const Profileinfo: React.FC = () => {
     }
   };
 
-  // Phone Update Handlers
   const handleRequestPhoneOtp = async (phoneToVerify?: string | React.MouseEvent) => {
-    const targetPhone = typeof phoneToVerify === 'string' ? phoneToVerify : newPhoneVal.trim();
-    if (!targetPhone || !isValidPhone(targetPhone)) {
+    const targetPhone =
+      typeof phoneToVerify === 'string' ? phoneToVerify : newPhoneVal.trim();
+    if (!targetPhone || !isValidPhoneNumber(targetPhone)) {
       setPhoneUpdateOtpError('Please enter a valid phone number (at least 10 digits)');
       return;
     }
@@ -563,28 +601,21 @@ const Profileinfo: React.FC = () => {
       await apiRequest('/api/auth/request-contact-change-otp', {
         method: 'POST',
         token,
-        body: { type: 'phone', newValue: targetPhone }
+        body: { type: 'phone', newValue: targetPhone },
       });
       setPhoneOtpSent(true);
       setPhoneUpdateCountdown(60);
       setPhoneUpdateCanResend(false);
       setPhoneUpdateOtp('');
-      toast({ title: 'OTP Sent', description: `A verification code has been sent to ${targetPhone}` });
+      toast({
+        title: 'OTP Sent',
+        description: `A verification code has been sent to ${targetPhone}`,
+      });
     } catch (error) {
       setPhoneUpdateOtpError(error instanceof Error ? error.message : 'Failed to send OTP');
     } finally {
       setPhoneUpdateSubmitting(false);
     }
-  };
-
-  const startVerifyCurrentPhone = () => {
-    if (!originalPhone) return;
-    setNewPhoneVal(originalPhone);
-    setPhoneOtpSent(false);
-    setPhoneUpdateOtp('');
-    setPhoneUpdateOtpError('');
-    setPhoneUpdateModalOpen(true);
-    handleRequestPhoneOtp(originalPhone);
   };
 
   const handleVerifyPhoneUpdate = async () => {
@@ -596,24 +627,28 @@ const Profileinfo: React.FC = () => {
     try {
       setPhoneUpdateSubmitting(true);
       setPhoneUpdateOtpError('');
-      const response = await apiRequest('/api/auth/verify-contact-change-otp', {
+      const updatedPhone = newPhoneVal.trim();
+      const response = (await apiRequest('/api/auth/verify-contact-change-otp', {
         method: 'POST',
         token,
-        body: { type: 'phone', newValue: newPhoneVal.trim(), otp: phoneUpdateOtp }
-      }) as { seller?: any };
+        body: { type: 'phone', newValue: updatedPhone, otp: phoneUpdateOtp },
+      })) as { seller?: Record<string, any> };
 
       if (response?.seller) {
-        setCurrentUserData(response.seller);
+        setCurrentUserData({ ...(currentUser || {}), ...response.seller });
       }
 
-      setOriginalPhone(newPhoneVal.trim());
-      setFormData((prev) => ({ ...prev, seller_phone_number: newPhoneVal.trim() }));
+      setFormData((prev) => ({ ...prev, seller_phone_number: updatedPhone }));
+      setInitialFormData((prev) => ({ ...prev, seller_phone_number: updatedPhone }));
       setPhoneVerified(true);
       setPhoneUpdateModalOpen(false);
       setNewPhoneVal('');
       setPhoneOtpSent(false);
       setPhoneUpdateOtp('');
-      toast({ title: 'Phone Updated', description: 'Your phone number has been updated successfully' });
+      toast({
+        title: 'Phone Updated',
+        description: 'Your personal phone number has been updated successfully.',
+      });
     } catch (error) {
       setPhoneUpdateOtpError(error instanceof Error ? error.message : 'Verification failed');
     } finally {
@@ -621,227 +656,228 @@ const Profileinfo: React.FC = () => {
     }
   };
 
-  const resetFormData = () => {
-    setFormData(initialFormData);
-    setValidationErrors({});
-    toast({ title: 'Reset', description: 'Form reset to last saved values' });
-  };
-
-  const addSocialMediaLink = () => {
-    if (formData.personalSocialMediaLinks.length < MAX_PERSONAL_SOCIAL_MEDIA_LINKS) {
-      setFormData((prev) => ({
-        ...prev,
-        personalSocialMediaLinks: [...prev.personalSocialMediaLinks, { name: '', url: '' }]
-      }));
-    }
-  };
-
-  const removeSocialMediaLink = (index: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      personalSocialMediaLinks: prev.personalSocialMediaLinks.filter((_, i) => i !== index)
-    }));
-  };
-
-  const mapProfileDataToForm = (profile: any) => {
-    const normalizedLinks = normalizePersonalSocialMediaLinks(profile?.seller_social_media_links || profile?.social_media_links);
-    const photo = profile?.seller_profile_image || null;
-    const formVals: ProfileFormData = {
-      seller_full_name: profile?.seller_full_name || profile?.full_name || '',
-      seller_id: profile?.seller_id || profile?.user_id || '',
-      seller_profile_image: photo,
-      seller_email: profile?.seller_email || profile?.email || '',
-      seller_phone_number: profile?.seller_phone_number || profile?.phone || '',
-      seller_date_of_birth: formatDateForInput(profile?.seller_date_of_birth || profile?.date_of_birth),
-      gender: profile?.seller_gender || profile?.gender || '',
-      nationality: profile?.seller_nationality || profile?.nationality || '',
-      alternateContactNumber: profile?.seller_alternate_contact_number || profile?.alternate_contact_number || '',
-      addressCountry: profile?.seller_personal_address?.address_country || profile?.personal_address?.address_country || profile?.address?.country || '',
-      addressState: profile?.seller_personal_address?.address_state || profile?.personal_address?.address_state || profile?.address?.state || '',
-      addressCity: profile?.seller_personal_address?.address_city || profile?.personal_address?.address_city || profile?.address?.city || '',
-      address_pin_code: profile?.seller_personal_address?.address_pin_code || profile?.personal_address?.address_pin_code || profile?.address?.postalCode || '',
-      address_line_1: profile?.seller_personal_address?.address_line_1 || profile?.personal_address?.address_line_1 || profile?.address?.fullAddressLine || profile?.address?.fullLine || '',
-      addressLatitude: profile?.seller_personal_address?.latitude?.toString() || profile?.personal_address?.latitude?.toString() || '',
-      addressLongitude: profile?.seller_personal_address?.longitude?.toString() || profile?.personal_address?.longitude?.toString() || '',
-      addressAltitude: profile?.seller_personal_address?.altitude?.toString() || profile?.personal_address?.altitude?.toString() || '',
-      shortBio: profile?.seller_short_bio || profile?.short_bio || '',
-      personalSocialMediaLinks: normalizedLinks.length > 0 ? normalizedLinks : [{ name: '', url: '' }]
-    };
-    setFormData(formVals);
-    setProfilePhotoPreview(photo);
-    setEmailVerified(profile?.email_verified !== false && profile?.emailVerified !== false);
-    setPhoneVerified(profile?.phone_verified !== false && profile?.phoneVerified !== false);
-  };
-
-  const handleRefreshData = async () => {
-    if (!token) return;
-    try {
-      setLoading(true);
-      const response = await apiRequest('/api/profile/me', {
-        method: 'GET',
-        token
-      });
-
-      const profile = response?.profile || response || {};
-      mapProfileDataToForm(profile);
-      setInitialFormData(profile);
-      toast({ title: 'Refreshed', description: 'Profile data refreshed successfully.' });
-    } catch (error) {
-      toast({ title: 'Refresh failed', description: (error as Error).message, variant: 'destructive' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const setSocialMediaLink = (index: number, field: keyof SocialMediaLink, value: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      personalSocialMediaLinks: prev.personalSocialMediaLinks.map((link, i) =>
-        i === index
-          ? field === 'url'
-            ? { ...link, url: value, name: link.name || inferSocialMediaNameFromUrl(value) }
-            : { ...link, [field]: value }
-          : link
-      )
-    }));
-  };
-
-  // if (loading) {
-  //   return (
-  //     <div className="flex items-center justify-center min-h-[400px]">
-  //       <LoadingSpinner size="lg" />
-  //     </div>
-  //   );
-  // }
-
   return (
     <>
       <Helmet>
-        <title>Profile Information - Seller Dashboard</title>
+        <title>Profile Information - OpenedTrade Seller Hub</title>
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
         <PageHeader
           title="Profile Information"
-          subtitle="Manage your identity, contact details, address, and optional public links from a cleaner, more responsive workspace."
+          subtitle="Manage your personal seller identity, bio, personal contact channels, and residential address."
           variant="simple"
-          onRefresh={handleRefreshData}
+          onRefresh={() => void loadProfile(true)}
           isRefreshing={loading}
         />
-        {/* Personal Information */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">Personal Details</h2>
-            <p className="mt-1 text-sm text-slate-500">Core identity and verification information.</p>
+
+        {/* Personal Information (Registration Details + Personal Bio) */}
+        <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <User className="h-5 w-5 text-amber-500" aria-hidden="true" />
+                Personal Information
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Your personal seller details from registration and personal bio (separate from your shop/space profile).
+              </p>
+            </div>
+            {formData.seller_id && (
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-600">
+                Seller ID: {formData.seller_id}
+              </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
-              <FormInput label="Full Name" value={formData.seller_full_name} onChange={setField('seller_full_name')} disabled={savingSections.personal} />
-              {validationErrors.seller_full_name && <p className="text-red-600 text-xs mt-1 flex gap-1 items-center"><AlertCircle className="w-3 h-3" /> {validationErrors.seller_full_name}</p>}
+              <FormInput
+                label="Full Name"
+                value={formData.seller_full_name}
+                onChange={setField('seller_full_name')}
+                disabled={savingSections.personal || loading}
+                placeholder="Your personal full name"
+              />
+              {validationErrors.seller_full_name && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-600" role="alert">
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {validationErrors.seller_full_name}
+                </p>
+              )}
             </div>
-            <FormInput label="Alternate Contact" type="tel" value={formData.alternateContactNumber} onChange={setField('alternateContactNumber')} disabled={savingSections.personal} />
-            <FormInput label="Date of Birth" type="date" value={formData.seller_date_of_birth} onChange={setField('seller_date_of_birth')} disabled={savingSections.personal} />
+
+            <FormInput
+              label="Registered Email ID"
+              value={formData.seller_email}
+              disabled
+              placeholder="Not configured"
+            />
+
+            <FormInput
+              label="Registered Phone No."
+              value={formData.seller_phone_number}
+              disabled
+              placeholder="Not configured"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <CalendarSelect
+              mode="date"
+              label="Date of Birth"
+              minDate="1900-01-01"
+              maxDate={new Date().toISOString().split('T')[0]}
+              value={formData.seller_date_of_birth}
+              onChange={(nextDate) => {
+                setFormData((prev) => ({ ...prev, seller_date_of_birth: nextDate }));
+                setValidationErrors((prev) => {
+                  if (!prev.seller_date_of_birth) return prev;
+                  const next = { ...prev };
+                  delete next.seller_date_of_birth;
+                  return next;
+                });
+              }}
+              error={validationErrors.seller_date_of_birth}
+              disabled={savingSections.personal || loading}
+            />
+
             <FormSelect
               label="Gender"
-              value={formData.gender}
-              onChange={setField('gender')}
-              disabled={savingSections.personal}
-              options={[
-                { value: '', label: 'Select Gender' },
-                { value: 'male', label: 'Male' },
-                { value: 'female', label: 'Female' },
-                { value: 'other', label: 'Other' },
-                { value: 'non_binary', label: 'Non-Binary' },
-                { value: 'prefer_not_to_say', label: 'Prefer Not to Say' }
-              ]}
+              value={formData.seller_gender}
+              onChange={setField('seller_gender')}
+              disabled={savingSections.personal || loading}
+              options={GENDER_OPTIONS}
             />
-            <FormSelect
-              label="Nationality"
-              value={formData.nationality}
-              onChange={setField('nationality')}
-              disabled={savingSections.personal}
-              options={[
-                { value: '', label: 'Select Nationality' },
-                { value: 'indian', label: 'Indian' },
-                { value: 'us', label: 'United States' },
-                { value: 'uk', label: 'United Kingdom' },
-                { value: 'canada', label: 'Canada' },
-                { value: 'australia', label: 'Australia' },
-                { value: 'singapore', label: 'Singapore' },
-                { value: 'dubai', label: 'United Arab Emirates' },
-                { value: 'malaysia', label: 'Malaysia' },
-                { value: 'thailand', label: 'Thailand' },
-                { value: 'germany', label: 'Germany' },
-                { value: 'france', label: 'France' },
-                { value: 'japan', label: 'Japan' },
-                { value: 'china', label: 'China' },
-                { value: 'south_korea', label: 'South Korea' },
-                { value: 'pakistan', label: 'Pakistan' },
-                { value: 'bangladesh', label: 'Bangladesh' },
-                { value: 'sri_lanka', label: 'Sri Lanka' },
-                { value: 'nepal', label: 'Nepal' },
-                { value: 'other', label: 'Other' }
-              ]}
-            />
-            <FileUploadField
-              label="Profile Photo"
-              disabled={savingSections.personal}
-              uploadFolder="openedtrade/sellers"
-              value={typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : null}
-              previewUrl={profilePhotoPreview || (typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : undefined)}
-              buttonLabel="Upload Photo"
-              onChange={(value) => {
-                const photoUrl = typeof value === 'string' ? value : (Array.isArray(value) ? value[0] : null);
-                setFormData((prev) => ({ ...prev, seller_profile_image: photoUrl }));
-                setProfilePhotoPreview(photoUrl);
-              }}
-              onRemove={() => {
-                setFormData((prev) => ({ ...prev, seller_profile_image: null }));
-                setProfilePhotoPreview(null);
-              }}
-              onError={(error) => toast({ title: 'Upload error', description: error, variant: 'destructive' })}
-            />
+
+            <div>
+              <FormSelect
+                label="Nationality"
+                value={formData.seller_nationality}
+                onChange={setField('seller_nationality')}
+                disabled={savingSections.personal || loading}
+                options={NATIONALITY_OPTIONS}
+              />
+              {validationErrors.seller_nationality && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-600" role="alert">
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {validationErrors.seller_nationality}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <FileUploadField
+                label="Profile Photo"
+                accept="image/*"
+                disabled={savingSections.personal || loading}
+                uploadFolder="openedtrade/sellers"
+                value={formData.seller_profile_image}
+                previewUrl={formData.seller_profile_image || undefined}
+                buttonLabel="Upload Photo"
+                removeLabel="Remove Photo"
+                onChange={(value) => {
+                  const photoUrl =
+                    typeof value === 'string' ? value : Array.isArray(value) ? value[0] || null : null;
+                  setFormData((prev) => ({ ...prev, seller_profile_image: photoUrl }));
+                }}
+                onRemove={() =>
+                  setFormData((prev) => ({ ...prev, seller_profile_image: null }))
+                }
+                onError={(error) =>
+                  toast({ title: 'Upload error', description: error, variant: 'destructive' })
+                }
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label
+                htmlFor="seller-personal-bio"
+                className="mb-2 block text-sm font-semibold text-slate-800"
+              >
+                Personal Bio ({formData.seller_short_bio.length}/{MAX_BIO_LENGTH})
+              </label>
+              <textarea
+                id="seller-personal-bio"
+                value={formData.seller_short_bio}
+                onChange={(e) => {
+                  const value = e.target.value.slice(0, MAX_BIO_LENGTH);
+                  setFormData((prev) => ({ ...prev, seller_short_bio: value }));
+                }}
+                disabled={savingSections.personal || loading}
+                rows={4}
+                maxLength={MAX_BIO_LENGTH}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30 disabled:bg-slate-50"
+                placeholder="Share a brief bio about yourself as a seller..."
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Button onClick={handleSavePersonal} disabled={savingSections.personal} className="rounded-xl bg-slate-900 px-5 text-white shadow-sm hover:bg-slate-800">
-              {savingSections.personal ? 'Saving...' : 'Save Personal Details'}
+            <Button
+              type="button"
+              onClick={handleSavePersonal}
+              disabled={savingSections.personal || loading}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
+              {savingSections.personal ? 'Saving...' : 'Save Personal Information'}
             </Button>
             {hasUnsavedChanges && (
-              <Button onClick={resetFormData} variant="outline" disabled={savingSections.personal} className="rounded-xl">
+              <Button
+                type="button"
+                onClick={resetFormData}
+                variant="outline"
+                disabled={savingSections.personal}
+                className="rounded-xl"
+              >
                 Reset Changes
               </Button>
             )}
           </div>
         </div>
 
-        {/* Contact Details Section */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
+        {/* Personal Contacts */}
+        <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Contact Details</h2>
-            <p className="mt-1 text-sm text-slate-500">Manage your primary email and mobile number used for notifications, security, and logging in.</p>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <Phone className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              Contacts
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Personal email address, phone number, alternate contact number, and personal social media links.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Email Contact Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-5 transition-all hover:shadow-sm">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {/* Personal Email Card */}
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Email Address</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Email Address
+                  </span>
                   <VerificationBadge verified={emailVerified} />
                 </div>
-                <div className="text-base font-medium text-slate-800 break-all">
-                  {originalEmail || 'Not configured'}
+                <div className="break-all text-base font-semibold text-slate-900">
+                  {formData.seller_email || 'Not configured'}
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-end gap-2">
-                {!emailVerified && originalEmail && (
+                {!emailVerified && formData.seller_email && (
                   <Button
                     type="button"
-                    onClick={startVerifyCurrentEmail}
-                    className="rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+                    onClick={() => {
+                      setNewEmailVal(formData.seller_email);
+                      setEmailOtpSent(false);
+                      setEmailUpdateOtp('');
+                      setEmailUpdateOtpError('');
+                      setEmailUpdateModalOpen(true);
+                      void handleRequestEmailOtp(formData.seller_email);
+                    }}
                     size="sm"
+                    className="rounded-xl bg-amber-500 font-semibold text-slate-950 hover:bg-amber-600"
                   >
                     Verify Email
                   </Button>
@@ -849,7 +885,7 @@ const Profileinfo: React.FC = () => {
                 <Button
                   type="button"
                   onClick={() => {
-                    setNewEmailVal(originalEmail);
+                    setNewEmailVal(formData.seller_email);
                     setEmailOtpSent(false);
                     setEmailUpdateOtp('');
                     setEmailUpdateOtpError('');
@@ -857,31 +893,40 @@ const Profileinfo: React.FC = () => {
                   }}
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                  className="rounded-xl"
                 >
                   Update Email
                 </Button>
               </div>
             </div>
 
-            {/* Phone Contact Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-5 transition-all hover:shadow-sm">
+            {/* Personal Phone Card */}
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Phone Number</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Phone No.
+                  </span>
                   <VerificationBadge verified={phoneVerified} />
                 </div>
-                <div className="text-base font-medium text-slate-800">
-                  {originalPhone || 'Not configured'}
+                <div className="text-base font-semibold text-slate-900">
+                  {formData.seller_phone_number || 'Not configured'}
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-end gap-2">
-                {!phoneVerified && originalPhone && (
+                {!phoneVerified && formData.seller_phone_number && (
                   <Button
                     type="button"
-                    onClick={startVerifyCurrentPhone}
-                    className="rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+                    onClick={() => {
+                      setNewPhoneVal(formData.seller_phone_number);
+                      setPhoneOtpSent(false);
+                      setPhoneUpdateOtp('');
+                      setPhoneUpdateOtpError('');
+                      setPhoneUpdateModalOpen(true);
+                      void handleRequestPhoneOtp(formData.seller_phone_number);
+                    }}
                     size="sm"
+                    className="rounded-xl bg-amber-500 font-semibold text-slate-950 hover:bg-amber-600"
                   >
                     Verify Phone
                   </Button>
@@ -889,7 +934,7 @@ const Profileinfo: React.FC = () => {
                 <Button
                   type="button"
                   onClick={() => {
-                    setNewPhoneVal(originalPhone);
+                    setNewPhoneVal(formData.seller_phone_number);
                     setPhoneOtpSent(false);
                     setPhoneUpdateOtp('');
                     setPhoneUpdateOtpError('');
@@ -897,169 +942,182 @@ const Profileinfo: React.FC = () => {
                   }}
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                  className="rounded-xl"
                 >
                   Update Phone
                 </Button>
               </div>
             </div>
           </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <FormInput
+                label="Alternate Contact No."
+                type="tel"
+                value={formData.seller_alternate_contact_number}
+                onChange={setField('seller_alternate_contact_number')}
+                disabled={savingSections.contacts || loading}
+                placeholder="+91 98765 43210"
+              />
+              {validationErrors.seller_alternate_contact_number && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-600" role="alert">
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {validationErrors.seller_alternate_contact_number}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <SocialLinksEditor
+            label="Personal Social Media Links"
+            helperText="Your personal profiles (distinct from your shop/business social channels)."
+            links={formData.personal_social_links}
+            maxLinks={MAX_PERSONAL_SOCIAL_LINKS}
+            disabled={savingSections.contacts || loading}
+            errors={validationErrors}
+            errorPrefix="personalSocialLink"
+            onChange={(nextLinks) => {
+              setFormData((prev) => ({ ...prev, personal_social_links: nextLinks }));
+              setValidationErrors((prev) => {
+                const updated = { ...prev };
+                Object.keys(updated).forEach((key) => {
+                  if (key.startsWith('personalSocialLink_')) delete updated[key];
+                });
+                return updated;
+              });
+            }}
+          />
+
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              onClick={handleSaveContacts}
+              disabled={savingSections.contacts || loading}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
+              {savingSections.contacts ? 'Saving...' : 'Save Contacts'}
+            </Button>
+          </div>
         </div>
 
-        {/* Profile Photo Preview */}
-        {profilePhotoPreview && (
-          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">Profile Photo Preview</h2>
-            <img
-              src={buildCloudinaryUrl(profilePhotoPreview, { width: 288, height: 288, crop: 'fill' })}
-              alt="Profile"
-              width={144}
-              height={144}
-              loading="lazy"
-              decoding="async"
-              className="h-36 w-36 rounded-2xl object-cover ring-4 ring-slate-100"
-            />
-          </div>
-        )}
-
         {/* Address Information */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
-          <div className="flex items-center justify-between">
+        <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">Address Information</h2>
-              <p className="text-sm text-slate-500">Location data used across shop and business views.</p>
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <MapPin className="h-5 w-5 text-amber-500" aria-hidden="true" />
+                Address Information
+              </h2>
+              <p className="text-sm text-slate-500">
+                Personal residential address used for identity verification.
+              </p>
             </div>
             <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={handleUseCurrentLocation}
-              disabled={locatingAddress || savingSections.address}
+              disabled={locatingAddress || savingSections.address || loading}
               className="gap-2 rounded-xl"
             >
-              <MapPin className="w-4 h-4" />
+              <MapPin className="h-4 w-4 text-amber-500" aria-hidden="true" />
               {locatingAddress ? 'Detecting...' : 'Use Current Location'}
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormInput label="Country" value={formData.addressCountry} onChange={setField('addressCountry')} disabled={savingSections.address} />
-            <FormInput label="State/Region" value={formData.addressState} onChange={setField('addressState')} disabled={savingSections.address} />
-            <FormInput label="City" value={formData.addressCity} onChange={setField('addressCity')} disabled={savingSections.address} />
-            <FormInput label="Postal Code" value={formData.address_pin_code} onChange={setField('address_pin_code')} disabled={savingSections.address} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormInput
+              label="Country"
+              value={formData.addressCountry}
+              onChange={setField('addressCountry')}
+              disabled={savingSections.address || loading}
+            />
+            <FormInput
+              label="State / Region"
+              value={formData.addressState}
+              onChange={setField('addressState')}
+              disabled={savingSections.address || loading}
+            />
+            <FormInput
+              label="City"
+              value={formData.addressCity}
+              onChange={setField('addressCity')}
+              disabled={savingSections.address || loading}
+            />
+            <FormInput
+              label="Postal Code"
+              value={formData.address_pin_code}
+              onChange={setField('address_pin_code')}
+              disabled={savingSections.address || loading}
+            />
             <div className="md:col-span-2">
-              <FormInput label="Full Address" value={formData.address_line_1} onChange={setField('address_line_1')} disabled={savingSections.address} />
+              <FormInput
+                label="Full Address"
+                value={formData.address_line_1}
+                onChange={setField('address_line_1')}
+                disabled={savingSections.address || loading}
+              />
             </div>
-            <FormInput label="Latitude" type="number" value={formData.addressLatitude} onChange={setField('addressLatitude')} disabled={savingSections.address} />
-            <FormInput label="Longitude" type="number" value={formData.addressLongitude} onChange={setField('addressLongitude')} disabled={savingSections.address} />
-            <FormInput label="Altitude (meters)" type="number" value={formData.addressAltitude} onChange={setField('addressAltitude')} disabled={savingSections.address} />
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={handleSaveAddress} disabled={savingSections.address} className="rounded-xl bg-slate-900 px-5 text-white shadow-sm hover:bg-slate-800">
-              {savingSections.address ? 'Saving...' : 'Save Address'}
-            </Button>
-            {hasUnsavedChanges && (
-              <Button onClick={resetFormData} variant="outline" disabled={savingSections.address} className="rounded-xl">
-                Reset Changes
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Optional Information */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">Optional Information</h2>
-            <p className="mt-1 text-sm text-slate-500">Short bio and personal links for richer seller profiles.</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Short Bio ({formData.shortBio.length}/{MAX_BIO_LENGTH})
-            </label>
-            <textarea
-              value={formData.shortBio}
-              onChange={(e) => {
-                const value = e.target.value.slice(0, MAX_BIO_LENGTH);
-                setFormData((prev) => ({ ...prev, shortBio: value }));
-              }}
-              disabled={savingSections.optional}
-              rows={4}
-              maxLength={MAX_BIO_LENGTH}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 disabled:bg-slate-50"
-              placeholder="Tell us about yourself..."
+            <FormInput
+              label="Latitude"
+              type="number"
+              value={formData.addressLatitude}
+              onChange={setField('addressLatitude')}
+              disabled={savingSections.address || loading}
+            />
+            <FormInput
+              label="Longitude"
+              type="number"
+              value={formData.addressLongitude}
+              onChange={setField('addressLongitude')}
+              disabled={savingSections.address || loading}
+            />
+            <FormInput
+              label="Altitude (meters)"
+              type="number"
+              value={formData.addressAltitude}
+              onChange={setField('addressAltitude')}
+              disabled={savingSections.address || loading}
             />
           </div>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-gray-700">Social Media Links</label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addSocialMediaLink}
-                disabled={formData.personalSocialMediaLinks.length >= MAX_PERSONAL_SOCIAL_MEDIA_LINKS || savingSections.optional}
-                className="gap-1 rounded-xl"
-              >
-                <Plus className="w-4 h-4" /> Add Link
-              </Button>
-            </div>
-
-            {formData.personalSocialMediaLinks.map((link, index) => (
-              <div key={index} className="space-y-1">
-                <div className="flex gap-2">
-                  <FormInput
-                    placeholder="Platform"
-                    value={link.name}
-                    onChange={(e) => setSocialMediaLink(index, 'name', e.target.value)}
-                    disabled={savingSections.optional}
-                  />
-                  <FormInput
-                    placeholder="https://..."
-                    value={link.url}
-                    onChange={(e) => setSocialMediaLink(index, 'url', e.target.value)}
-                    disabled={savingSections.optional}
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => removeSocialMediaLink(index)}
-                    disabled={savingSections.optional}
-                    className="px-2"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
-                {validationErrors[`socialLink_${index}`] && (
-                  <div className="flex gap-1 text-red-600 text-xs items-center">
-                    <AlertCircle className="w-3 h-3" />
-                    {validationErrors[`socialLink_${index}`]}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
           <div className="flex flex-wrap gap-3">
-            <Button onClick={handleSaveOptional} disabled={savingSections.optional} className="rounded-xl bg-slate-900 px-5 text-white shadow-sm hover:bg-slate-800">
-              {savingSections.optional ? 'Saving...' : 'Save Optional Details'}
+            <Button
+              type="button"
+              onClick={handleSaveAddress}
+              disabled={savingSections.address || loading}
+              className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 font-bold text-slate-950 shadow-sm hover:brightness-105"
+            >
+              {savingSections.address ? 'Saving...' : 'Save Address'}
             </Button>
             {hasUnsavedChanges && (
-              <Button onClick={resetFormData} variant="outline" disabled={savingSections.optional} className="rounded-xl">
+              <Button
+                type="button"
+                onClick={resetFormData}
+                variant="outline"
+                disabled={savingSections.address}
+                className="rounded-xl"
+              >
                 Reset Changes
               </Button>
             )}
           </div>
         </div>
 
+        {/* Email OTP Modal */}
         <BaseModal
           isOpen={emailUpdateModalOpen}
           onClose={() => !emailUpdateSubmitting && setEmailUpdateModalOpen(false)}
           closeDisabled={emailUpdateSubmitting}
           title={emailOtpSent ? 'Verify OTP' : 'Update Email Address'}
-          description={!emailOtpSent ? 'Enter your new email address. We will send a 6-digit OTP code to verify this address before saving it.' : 'Please enter the 6-digit OTP verification code.'}
+          description={
+            !emailOtpSent
+              ? 'Enter your new personal email address. We will send a 6-digit OTP code to verify it.'
+              : 'Please enter the 6-digit OTP verification code.'
+          }
           icon={Mail}
-          iconColorClass="bg-blue-50 text-blue-600"
+          iconColorClass="bg-amber-50 text-amber-600"
         >
           {!emailOtpSent ? (
             <div className="space-y-4">
@@ -1073,8 +1131,9 @@ const Profileinfo: React.FC = () => {
                   disabled={emailUpdateSubmitting}
                 />
                 {emailUpdateOtpError && (
-                  <p className="text-destructive text-xs mt-1.5 flex gap-1 items-center">
-                    <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {emailUpdateOtpError}
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-rose-600">
+                    <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    {emailUpdateOtpError}
                   </p>
                 )}
               </div>
@@ -1092,7 +1151,7 @@ const Profileinfo: React.FC = () => {
                   type="button"
                   onClick={handleRequestEmailOtp}
                   disabled={emailUpdateSubmitting || !newEmailVal.trim()}
-                  className="rounded-xl"
+                  className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950"
                 >
                   {emailUpdateSubmitting ? 'Sending OTP...' : 'Send OTP'}
                 </Button>
@@ -1100,22 +1159,21 @@ const Profileinfo: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-3 text-sm text-blue-700 flex flex-col gap-1">
-                <span className="font-medium">OTP Code Sent</span>
-                <span className="text-xs text-blue-600/90 break-all">Sent to: {newEmailVal.trim()}</span>
+              <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900">
+                <span className="font-semibold">OTP Code Sent</span>
+                <span className="break-all text-xs text-amber-800">
+                  Sent to: {newEmailVal.trim()}
+                </span>
               </div>
 
               <div className="flex justify-center py-2">
-                <OTPInput
-                  value={emailUpdateOtp}
-                  onChange={setEmailUpdateOtp}
-                  length={6}
-                />
+                <OTPInput value={emailUpdateOtp} onChange={setEmailUpdateOtp} length={6} />
               </div>
 
               {emailUpdateOtpError && (
-                <p className="text-destructive text-xs flex gap-1 items-center justify-center">
-                  <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {emailUpdateOtpError}
+                <p className="flex items-center justify-center gap-1 text-xs text-rose-600">
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  {emailUpdateOtpError}
                 </p>
               )}
 
@@ -1124,17 +1182,17 @@ const Profileinfo: React.FC = () => {
                   type="button"
                   onClick={handleVerifyEmailUpdate}
                   disabled={emailUpdateSubmitting || emailUpdateOtp.length !== 6}
-                  className="w-full rounded-xl"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950"
                 >
                   {emailUpdateSubmitting ? 'Verifying...' : 'Verify & Update Email'}
                 </Button>
 
-                <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                <div className="flex items-center justify-between px-1 text-xs text-slate-500">
                   <button
                     type="button"
                     onClick={() => setEmailOtpSent(false)}
                     disabled={emailUpdateSubmitting}
-                    className="text-primary hover:underline disabled:opacity-50"
+                    className="font-semibold text-amber-600 hover:underline disabled:opacity-50"
                   >
                     Change Email Address
                   </button>
@@ -1143,7 +1201,7 @@ const Profileinfo: React.FC = () => {
                     type="button"
                     onClick={handleRequestEmailOtp}
                     disabled={!emailUpdateCanResend || emailUpdateSubmitting}
-                    className="text-foreground font-medium hover:underline disabled:text-muted-foreground disabled:no-underline"
+                    className="font-medium text-slate-700 hover:underline disabled:text-slate-400 disabled:no-underline"
                   >
                     {emailUpdateCanResend ? 'Resend OTP' : `Resend in ${emailUpdateCountdown}s`}
                   </button>
@@ -1153,14 +1211,19 @@ const Profileinfo: React.FC = () => {
           )}
         </BaseModal>
 
+        {/* Phone OTP Modal */}
         <BaseModal
           isOpen={phoneUpdateModalOpen}
           onClose={() => !phoneUpdateSubmitting && setPhoneUpdateModalOpen(false)}
           closeDisabled={phoneUpdateSubmitting}
           title={phoneOtpSent ? 'Verify OTP' : 'Update Phone Number'}
-          description={!phoneOtpSent ? 'Enter your new phone number. We will send a 6-digit OTP code to verify this number before saving it.' : 'Please enter the 6-digit OTP verification code.'}
+          description={
+            !phoneOtpSent
+              ? 'Enter your new personal phone number. We will send a 6-digit OTP code to verify it.'
+              : 'Please enter the 6-digit OTP verification code.'
+          }
           icon={Phone}
-          iconColorClass="bg-emerald-50 text-emerald-600"
+          iconColorClass="bg-amber-50 text-amber-600"
         >
           {!phoneOtpSent ? (
             <div className="space-y-4">
@@ -1168,14 +1231,15 @@ const Profileinfo: React.FC = () => {
                 <FormInput
                   label="New Phone Number"
                   type="tel"
-                  placeholder="e.g., +1234567890"
+                  placeholder="e.g., +91 98765 43210"
                   value={newPhoneVal}
                   onChange={(e) => setNewPhoneVal(e.target.value)}
                   disabled={phoneUpdateSubmitting}
                 />
                 {phoneUpdateOtpError && (
-                  <p className="text-destructive text-xs mt-1.5 flex gap-1 items-center">
-                    <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {phoneUpdateOtpError}
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-rose-600">
+                    <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    {phoneUpdateOtpError}
                   </p>
                 )}
               </div>
@@ -1193,7 +1257,7 @@ const Profileinfo: React.FC = () => {
                   type="button"
                   onClick={handleRequestPhoneOtp}
                   disabled={phoneUpdateSubmitting || !newPhoneVal.trim()}
-                  className="rounded-xl"
+                  className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950"
                 >
                   {phoneUpdateSubmitting ? 'Sending OTP...' : 'Send OTP'}
                 </Button>
@@ -1201,22 +1265,21 @@ const Profileinfo: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-3 text-sm text-blue-700 flex flex-col gap-1">
-                <span className="font-medium">OTP Code Sent</span>
-                <span className="text-xs text-blue-600/90 break-all">Sent to: {newPhoneVal.trim()}</span>
+              <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900">
+                <span className="font-semibold">OTP Code Sent</span>
+                <span className="break-all text-xs text-amber-800">
+                  Sent to: {newPhoneVal.trim()}
+                </span>
               </div>
 
               <div className="flex justify-center py-2">
-                <OTPInput
-                  value={phoneUpdateOtp}
-                  onChange={setPhoneUpdateOtp}
-                  length={6}
-                />
+                <OTPInput value={phoneUpdateOtp} onChange={setPhoneUpdateOtp} length={6} />
               </div>
 
               {phoneUpdateOtpError && (
-                <p className="text-destructive text-xs flex gap-1 items-center justify-center">
-                  <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {phoneUpdateOtpError}
+                <p className="flex items-center justify-center gap-1 text-xs text-rose-600">
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  {phoneUpdateOtpError}
                 </p>
               )}
 
@@ -1225,17 +1288,17 @@ const Profileinfo: React.FC = () => {
                   type="button"
                   onClick={handleVerifyPhoneUpdate}
                   disabled={phoneUpdateSubmitting || phoneUpdateOtp.length !== 6}
-                  className="w-full rounded-xl"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 font-bold text-slate-950"
                 >
                   {phoneUpdateSubmitting ? 'Verifying...' : 'Verify & Update Phone'}
                 </Button>
 
-                <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                <div className="flex items-center justify-between px-1 text-xs text-slate-500">
                   <button
                     type="button"
                     onClick={() => setPhoneOtpSent(false)}
                     disabled={phoneUpdateSubmitting}
-                    className="text-primary hover:underline disabled:opacity-50"
+                    className="font-semibold text-amber-600 hover:underline disabled:opacity-50"
                   >
                     Change Phone Number
                   </button>
@@ -1244,7 +1307,7 @@ const Profileinfo: React.FC = () => {
                     type="button"
                     onClick={handleRequestPhoneOtp}
                     disabled={!phoneUpdateCanResend || phoneUpdateSubmitting}
-                    className="text-foreground font-medium hover:underline disabled:text-muted-foreground disabled:no-underline"
+                    className="font-medium text-slate-700 hover:underline disabled:text-slate-400 disabled:no-underline"
                   >
                     {phoneUpdateCanResend ? 'Resend OTP' : `Resend in ${phoneUpdateCountdown}s`}
                   </button>

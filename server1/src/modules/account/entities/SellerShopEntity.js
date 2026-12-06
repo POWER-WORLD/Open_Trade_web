@@ -118,7 +118,28 @@ const sellerShopSchema = new mongoose.Schema(
     business_email: { type: String, default: null, trim: true },
     shop_phone_number: { type: String, default: null, trim: true },
     business_phone: { type: String, default: null, trim: true },
+    alternate_business_phone: { type: String, default: null, trim: true },
     customer_support_number: { type: String, default: null, trim: true },
+    customer_support_numbers: {
+      type: [
+        {
+          _id: false,
+          label: { type: String, default: '', trim: true },
+          number: { type: String, required: true, trim: true }
+        }
+      ],
+      default: []
+    },
+    business_social_links: {
+      type: [
+        {
+          _id: false,
+          name: { type: String, required: true, trim: true },
+          url: { type: String, required: true, trim: true }
+        }
+      ],
+      default: []
+    },
     location_type: { type: String, default: 'online_only' },
     established_year: { type: Number, default: null },
     store_address: { type: Object, default: {} },

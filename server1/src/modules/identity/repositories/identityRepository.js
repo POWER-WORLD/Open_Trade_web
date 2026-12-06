@@ -8,7 +8,7 @@ import {
 } from '../../../shared/utils/taxonomyHelper.js';
 
 const AUTH_USER_COLUMNS =
-  'user_id, seller_id, full_name, seller_full_name, email, seller_email, phone, seller_phone_number, password_hash, seller_password_hash, email_verified, phone_verified, profile_photo_url, seller_profile_image, date_of_birth, seller_account_status, seller_verification_status, created_at, updated_at';
+  'user_id, seller_id, full_name, seller_full_name, email, seller_email, phone, seller_phone_number, password_hash, seller_password_hash, email_verified, phone_verified, profile_photo_url, seller_profile_image, date_of_birth, gender, nationality, seller_account_status, seller_verification_status, created_at, updated_at';
 
 const SELLER_ID_TTL_SECONDS = 300;
 const SHOP_TTL_SECONDS = 120;

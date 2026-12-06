@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { Tag, Plus, Pencil, Trash2, Power, X, Calendar, DollarSign, Percent } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
@@ -551,28 +552,28 @@ const PromotionsCouponsPage: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4">
                 {/* Valid From */}
-                <div>
-                  <label htmlFor="couponValidFrom" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Start Date</label>
-                  <input
-                    id="couponValidFrom"
-                    type="date"
-                    value={formState.coupon_valid_from}
-                    onChange={(e) => setFormState({ ...formState, coupon_valid_from: e.target.value })}
-                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
-                  />
-                </div>
+                <CalendarSelect
+                  id="couponValidFrom"
+                  mode="date"
+                  label="Start Date"
+                  value={formState.coupon_valid_from}
+                  onChange={(nextDate) =>
+                    setFormState({ ...formState, coupon_valid_from: nextDate })
+                  }
+                  clearable
+                />
 
                 {/* Valid Until */}
-                <div>
-                  <label htmlFor="couponValidUntil" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">End Date</label>
-                  <input
-                    id="couponValidUntil"
-                    type="date"
-                    value={formState.coupon_valid_until}
-                    onChange={(e) => setFormState({ ...formState, coupon_valid_until: e.target.value })}
-                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
-                  />
-                </div>
+                <CalendarSelect
+                  id="couponValidUntil"
+                  mode="date"
+                  label="End Date"
+                  value={formState.coupon_valid_until}
+                  onChange={(nextDate) =>
+                    setFormState({ ...formState, coupon_valid_until: nextDate })
+                  }
+                  clearable
+                />
               </div>
         </form>
       </BaseModal>

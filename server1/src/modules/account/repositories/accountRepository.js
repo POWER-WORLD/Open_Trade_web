@@ -31,7 +31,9 @@ const toIntegerOrNull = (value) => {
 const normalizeObject = (value, fallback = {}) =>
   value && typeof value === 'object' && !Array.isArray(value) ? value : fallback;
 
-const MAX_PERSONAL_SOCIAL_MEDIA_LINKS = 5;
+const MAX_PERSONAL_SOCIAL_LINKS = 5;
+const MAX_BUSINESS_SOCIAL_LINKS = 8;
+const MAX_CUSTOMER_SUPPORT_NUMBERS = 10;
 
 const inferSocialMediaNameFromUrl = (url) => {
   const value = typeof url === 'string' ? url.trim() : '';
@@ -49,13 +51,13 @@ const inferSocialMediaNameFromUrl = (url) => {
   }
 };
 
-const normalizePersonalSocialMediaLinks = (value) => {
+export const normalizeSocialLinks = (value, maxCount = MAX_PERSONAL_SOCIAL_LINKS) => {
   if (!Array.isArray(value)) {
     return [];
   }
 
   return value
-    .slice(0, MAX_PERSONAL_SOCIAL_MEDIA_LINKS)
+    .slice(0, maxCount)
     .map((entry) => {
       if (typeof entry === 'string') {
         const url = entry.trim();
@@ -83,6 +85,39 @@ const normalizePersonalSocialMediaLinks = (value) => {
       };
     })
     .filter((entry) => entry && entry.name && entry.url);
+};
+
+export const normalizeCustomerSupportNumbers = (value, legacySingleNumber = null) => {
+  const source = Array.isArray(value)
+    ? value
+    : typeof legacySingleNumber === 'string' && legacySingleNumber.trim()
+      ? [{ label: 'Primary Support', number: legacySingleNumber.trim() }]
+      : [];
+
+  const result = [];
+  const seenNumbers = new Set();
+
+  for (const entry of source) {
+    if (result.length >= MAX_CUSTOMER_SUPPORT_NUMBERS) break;
+
+    let label = '';
+    let number = '';
+    if (typeof entry === 'string') {
+      number = entry.trim();
+    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      label = typeof entry.label === 'string' ? entry.label.trim() : '';
+      number = typeof entry.number === 'string' ? entry.number.trim() : '';
+    }
+
+    if (!number || seenNumbers.has(number)) {
+      continue;
+    }
+
+    seenNumbers.add(number);
+    result.push({ label, number });
+  }
+
+  return result;
 };
 
 const hasAnyPaymentValue = (...values) =>
@@ -211,10 +246,17 @@ export class AccountRepository {
       seller_full_name,
       seller_profile_image,
       seller_date_of_birth,
+      date_of_birth,
+      dob,
       seller_gender,
+      gender,
       seller_nationality,
+      nationality,
       seller_alternate_contact_number,
+      alternate_contact_number,
       seller_short_bio,
+      short_bio,
+      personal_social_links,
       seller_social_media_links,
       seller_personal_address
     } = payload;
@@ -227,9 +269,56 @@ export class AccountRepository {
           ? seller_profile_image ?? null
           : null;
 
-    const normalizedSocialMediaLinks = seller_social_media_links !== undefined
-      ? normalizePersonalSocialMediaLinks(seller_social_media_links)
-      : null;
+    const hasDateOfBirthField =
+      Object.prototype.hasOwnProperty.call(payload, 'seller_date_of_birth') ||
+      Object.prototype.hasOwnProperty.call(payload, 'date_of_birth') ||
+      Object.prototype.hasOwnProperty.call(payload, 'dob');
+    const rawDateOfBirth =
+      seller_date_of_birth !== undefined
+        ? seller_date_of_birth
+        : date_of_birth !== undefined
+          ? date_of_birth
+          : dob;
+    const normalizedDateOfBirth =
+      hasDateOfBirthField && typeof rawDateOfBirth === 'string'
+        ? rawDateOfBirth.trim() || null
+        : null;
+
+    const hasGenderField =
+      Object.prototype.hasOwnProperty.call(payload, 'seller_gender') ||
+      Object.prototype.hasOwnProperty.call(payload, 'gender');
+    const rawGender = seller_gender !== undefined ? seller_gender : gender;
+    const normalizedGender =
+      hasGenderField && typeof rawGender === 'string' ? rawGender.trim() || null : null;
+
+    const hasNationalityField =
+      Object.prototype.hasOwnProperty.call(payload, 'seller_nationality') ||
+      Object.prototype.hasOwnProperty.call(payload, 'nationality');
+    const rawNationality = seller_nationality !== undefined ? seller_nationality : nationality;
+    const normalizedNationality =
+      hasNationalityField && typeof rawNationality === 'string' ? rawNationality.trim() || null : null;
+
+    const hasAlternateContactField =
+      Object.prototype.hasOwnProperty.call(payload, 'seller_alternate_contact_number') ||
+      Object.prototype.hasOwnProperty.call(payload, 'alternate_contact_number');
+    const rawAlternateContact =
+      seller_alternate_contact_number !== undefined ? seller_alternate_contact_number : alternate_contact_number;
+    const normalizedAlternateContact =
+      hasAlternateContactField && typeof rawAlternateContact === 'string'
+        ? rawAlternateContact.trim() || null
+        : null;
+
+    const hasShortBioField =
+      Object.prototype.hasOwnProperty.call(payload, 'seller_short_bio') ||
+      Object.prototype.hasOwnProperty.call(payload, 'short_bio');
+    const rawShortBio = seller_short_bio !== undefined ? seller_short_bio : short_bio;
+    const normalizedShortBio =
+      hasShortBioField && typeof rawShortBio === 'string' ? rawShortBio.trim() : null;
+
+    const rawSocialLinks =
+      personal_social_links !== undefined ? personal_social_links : seller_social_media_links;
+    const normalizedSocialMediaLinks =
+      rawSocialLinks !== undefined ? normalizeSocialLinks(rawSocialLinks, MAX_PERSONAL_SOCIAL_LINKS) : null;
 
     const { rows } = await pgPool.query(
       `UPDATE seller_users
@@ -238,11 +327,11 @@ export class AccountRepository {
          full_name = COALESCE($2, full_name),
          seller_profile_image = CASE WHEN $11::boolean THEN $3 ELSE seller_profile_image END,
          profile_photo_url = CASE WHEN $11::boolean THEN $3 ELSE profile_photo_url END,
-         date_of_birth = COALESCE(NULLIF($4, '')::date, date_of_birth),
-         gender = COALESCE($5, gender),
-         nationality = COALESCE($6, nationality),
-         alternate_contact_number = COALESCE($7, alternate_contact_number),
-         short_bio = COALESCE($8, short_bio),
+         date_of_birth = CASE WHEN $14::boolean THEN $4::date ELSE date_of_birth END,
+         gender = CASE WHEN $15::boolean THEN $5 ELSE gender END,
+         nationality = CASE WHEN $16::boolean THEN $6 ELSE nationality END,
+         alternate_contact_number = CASE WHEN $12::boolean THEN $7 ELSE alternate_contact_number END,
+         short_bio = CASE WHEN $13::boolean THEN $8 ELSE short_bio END,
          social_media_links = COALESCE($9::jsonb, social_media_links),
          personal_address = COALESCE($10::jsonb, personal_address),
          updated_at = NOW(),
@@ -253,14 +342,19 @@ export class AccountRepository {
         userId,
         seller_full_name ?? null,
         normalizedProfileImage,
-        seller_date_of_birth ?? '',
-        seller_gender ?? null,
-        seller_nationality ?? null,
-        seller_alternate_contact_number ?? null,
-        seller_short_bio ?? null,
-        seller_social_media_links !== undefined ? JSON.stringify(normalizedSocialMediaLinks) : null,
+        normalizedDateOfBirth,
+        normalizedGender,
+        normalizedNationality,
+        normalizedAlternateContact,
+        normalizedShortBio,
+        rawSocialLinks !== undefined ? JSON.stringify(normalizedSocialMediaLinks) : null,
         seller_personal_address ? JSON.stringify(seller_personal_address) : null,
-        hasProfileImageField
+        hasProfileImageField,
+        hasAlternateContactField,
+        hasShortBioField,
+        hasDateOfBirthField,
+        hasGenderField,
+        hasNationalityField
       ]
     );
 
@@ -423,13 +517,15 @@ export class AccountRepository {
     const shop_name = payload.shop_name;
     const shop_logo_url = payload.shop_logo_url;
     const shop_banner_url = payload.shop_banner_url;
-    const seller_profile_image = payload.seller_profile_image;
     const shop_images = payload.shop_images;
     const shop_description = payload.shop_description;
     const established_year = payload.established_year;
     const business_email = payload.business_email;
     const business_phone = payload.business_phone;
+    const alternate_business_phone = payload.alternate_business_phone;
     const customer_support_number = payload.customer_support_number;
+    const customer_support_numbers = payload.customer_support_numbers;
+    const business_social_links = payload.business_social_links;
     const location_type = payload.location_type;
     const shop_type = payload.shop_type;
     const shop_status = payload.shop_status;
@@ -466,10 +562,6 @@ export class AccountRepository {
       setPayload.shop_banner_url = shop_banner_url;
     }
 
-    if (seller_profile_image !== undefined) {
-      setPayload.seller_profile_image = seller_profile_image;
-    }
-
     if (shop_images !== undefined) {
       setPayload.shop_images = Array.isArray(shop_images) ? normalizeTaxonomyValues(shop_images) : [];
     }
@@ -483,15 +575,32 @@ export class AccountRepository {
     }
 
     if (business_email !== undefined) {
-      setPayload.business_email = business_email;
+      setPayload.business_email = typeof business_email === 'string' ? business_email.trim().toLowerCase() || null : null;
     }
 
     if (business_phone !== undefined) {
-      setPayload.business_phone = business_phone;
+      setPayload.business_phone = typeof business_phone === 'string' ? business_phone.trim() || null : null;
     }
 
-    if (customer_support_number !== undefined) {
-      setPayload.customer_support_number = customer_support_number;
+    if (alternate_business_phone !== undefined) {
+      setPayload.alternate_business_phone =
+        typeof alternate_business_phone === 'string' ? alternate_business_phone.trim() || null : null;
+    }
+
+    if (customer_support_numbers !== undefined) {
+      const normalizedSupport = normalizeCustomerSupportNumbers(customer_support_numbers);
+      setPayload.customer_support_numbers = normalizedSupport;
+      setPayload.customer_support_number = normalizedSupport[0]?.number || null;
+    } else if (customer_support_number !== undefined) {
+      const singleNumber = typeof customer_support_number === 'string' ? customer_support_number.trim() : '';
+      setPayload.customer_support_number = singleNumber || null;
+      setPayload.customer_support_numbers = singleNumber
+        ? [{ label: 'Primary Support', number: singleNumber }]
+        : [];
+    }
+
+    if (business_social_links !== undefined) {
+      setPayload.business_social_links = normalizeSocialLinks(business_social_links, MAX_BUSINESS_SOCIAL_LINKS);
     }
 
     if (location_type !== undefined) {
@@ -562,20 +671,6 @@ export class AccountRepository {
       { $set: setPayload },
       { returnDocument: 'after' }
     );
-
-    // If seller_profile_image was updated on shop, sync it to Postgres seller_users
-    if (setPayload.seller_profile_image) {
-      pgPool.query(
-        `UPDATE seller_users
-         SET seller_profile_image = $1, profile_photo_url = $1, updated_at = NOW(), seller_updated_at = NOW()
-         WHERE user_id = $2 OR seller_id = $3`,
-        [setPayload.seller_profile_image, userId, resolvedSellerId]
-      )
-        .then(() => delByPrefix(`seller1:v1:user:owner:${userId}`))
-        .catch((err) => {
-          console.warn('[User Sync] Could not sync seller_profile_image to Postgres seller_users:', err.message);
-        });
-    }
 
     await Promise.all([
       delByPrefix('seller1:v1:shop:'),

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Experience, ExperienceInput, EmploymentType } from '@/types/portfolio';
 import { Plus, X } from 'lucide-react';
 
@@ -193,30 +194,22 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
 
         {/* Start & End Dates */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Start Date
-            </label>
-            <input
-              type="month"
-              value={formData.startDate || ''}
-              onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-          </div>
+          <CalendarSelect
+            mode="month"
+            label="Start Date"
+            value={formData.startDate || ''}
+            onChange={(nextMonth) => setFormData({ ...formData, startDate: nextMonth })}
+            clearable
+          />
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              End Date
-            </label>
-            <input
-              type="month"
-              disabled={formData.isCurrent}
-              value={formData.isCurrent ? '' : formData.endDate || ''}
-              onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
-            />
-          </div>
+          <CalendarSelect
+            mode="month"
+            label="End Date"
+            disabled={formData.isCurrent}
+            value={formData.isCurrent ? '' : formData.endDate || ''}
+            onChange={(nextMonth) => setFormData({ ...formData, endDate: nextMonth })}
+            clearable
+          />
         </div>
 
         {/* Currently Working Here */}

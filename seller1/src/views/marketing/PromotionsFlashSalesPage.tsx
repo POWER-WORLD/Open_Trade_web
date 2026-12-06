@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { Percent, Plus, Pencil, Trash2, Power, X, Calendar, Layers, CheckSquare, Square } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
@@ -519,28 +520,28 @@ const PromotionsFlashSalesPage: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4">
                 {/* Start Date */}
-                <div>
-                  <label htmlFor="offerValidFrom" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Launch Date</label>
-                  <input
-                    id="offerValidFrom"
-                    type="date"
-                    value={formState.offer_valid_from}
-                    onChange={(e) => setFormState({ ...formState, offer_valid_from: e.target.value })}
-                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
-                  />
-                </div>
+                <CalendarSelect
+                  id="offerValidFrom"
+                  mode="date"
+                  label="Launch Date"
+                  value={formState.offer_valid_from}
+                  onChange={(nextDate) =>
+                    setFormState({ ...formState, offer_valid_from: nextDate })
+                  }
+                  clearable
+                />
 
                 {/* End Date */}
-                <div>
-                  <label htmlFor="offerValidUntil" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Closure Date</label>
-                  <input
-                    id="offerValidUntil"
-                    type="date"
-                    value={formState.offer_valid_until}
-                    onChange={(e) => setFormState({ ...formState, offer_valid_until: e.target.value })}
-                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
-                  />
-                </div>
+                <CalendarSelect
+                  id="offerValidUntil"
+                  mode="date"
+                  label="Closure Date"
+                  value={formState.offer_valid_until}
+                  onChange={(nextDate) =>
+                    setFormState({ ...formState, offer_valid_until: nextDate })
+                  }
+                  clearable
+                />
               </div>
 
               {/* Scope Selection */}

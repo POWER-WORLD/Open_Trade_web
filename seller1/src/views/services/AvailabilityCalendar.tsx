@@ -5,6 +5,7 @@ import { Calendar as CalendarIcon, Clock, Lock, Unlock, ShieldAlert, Plus, Trash
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { CalendarSelect } from '@/components/ui/calendar-select';
 import PageHeader from '@/components/common/PageHeader';
 import { getShopSettings } from '@/services/calendarService';
 
@@ -114,11 +115,14 @@ const AvailabilityCalendar: React.FC = () => {
             </h3>
 
             {/* Date Input */}
-            <input
-              type="date"
+            <CalendarSelect
+              mode="date"
+              size="sm"
+              align="right"
+              ariaLabel="Select availability date"
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none"
+              onChange={(nextDate) => setSelectedDate(nextDate)}
+              className="w-full sm:w-44"
             />
           </div>
           <CardContent className="p-6 space-y-6">
