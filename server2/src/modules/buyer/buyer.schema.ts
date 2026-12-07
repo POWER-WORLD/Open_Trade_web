@@ -102,6 +102,8 @@ export const createBookingSchema = z.object({
   booking_date: z.string().trim().min(1).refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid date' }),
   time_slot: z.string().trim().min(1),
   price: z.coerce.number().min(0),
+  payment_method: z.enum(['pending', 'cod', 'onsite', 'pay_after_service', 'prepaid', 'card']).optional(),
+  service_address: z.record(z.string(), z.any()).optional(),
   notes: z.string().optional(),
 });
 

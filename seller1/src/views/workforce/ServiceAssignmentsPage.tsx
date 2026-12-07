@@ -15,6 +15,7 @@ import {
   X,
   Briefcase,
   AlertCircle,
+  Plus,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,6 +26,7 @@ import BaseModal from '@/components/common/BaseModal';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { fetchServiceAssignments, ServiceAssignment } from '@/services/workforceService';
+import { AssignServiceExecutorModal } from '@/components/workforce/WorkforceAssignmentModals';
 
 const STATUS_STYLES: Record<string, string> = {
   assigned: 'bg-blue-50 text-blue-700 border border-blue-200',
@@ -43,11 +45,11 @@ function AssignmentCard({
   assignment: ServiceAssignment;
   onSelect: (item: ServiceAssignment) => void;
 }) {
-  const status = (assignment.status || 'assigned').toLowerCase().replace(/ /g, '_');
+  const status = (assignment.assignment_status || 'assigned').toLowerCase().replace(/ /g, '_');
   const statusClass = STATUS_STYLES[status] || STATUS_STYLES.assigned;
-  const bookingRef = assignment.booking_id || assignment.requestId;
-  const address = assignment.serviceAddress || assignment.serviceLocation;
-  const dateValue = assignment.scheduledAt || assignment.assignedAt || assignment.createdAt;
+  const bookingRef = assignment.booking_id;
+  const address = assignment.service_address;
+  const dateValue = assignment.booking_date || assignment.assigned_at || assignment.created_at;
 
   return (
     <div
@@ -63,7 +65,7 @@ function AssignmentCard({
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 text-sm group-hover:text-teal-600 transition-colors">
-                {assignment.assignmentId}
+                {assignment.assignment_id}
               </h3>
               {bookingRef && (
                 <p className="text-xs text-slate-400 font-mono">Job: {bookingRef}</p>
@@ -85,20 +87,20 @@ function AssignmentCard({
 
         {/* Details */}
         <div className="space-y-1.5 text-xs text-slate-600 mt-2">
-          {assignment.employeeId && (
+          {assignment.executor_id && (
             <div className="flex items-center gap-2">
               <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
               <span>
-                Executor: <strong className="text-slate-700">{assignment.employeeId}</strong>
+                Executor: <strong className="text-slate-700">{assignment.worker_name ? `${assignment.worker_name} (${assignment.executor_id})` : assignment.executor_id}</strong>
               </span>
             </div>
           )}
-          {assignment.customerName && (
+          {assignment.buyer_full_name && (
             <div className="flex items-center gap-2">
               <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-              <span>Customer: {assignment.customerName}</span>
-              {assignment.customerPhone && (
-                <span className="text-slate-400">({assignment.customerPhone})</span>
+              <span>Customer: {assignment.buyer_full_name}</span>
+              {assignment.buyer_phone_number && (
+                <span className="text-slate-400">({assignment.buyer_phone_number})</span>
               )}
             </div>
           )}
@@ -114,9 +116,9 @@ function AssignmentCard({
       {/* Footer info */}
       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
         <span className="capitalize">{assignment.priority ? `Priority: ${assignment.priority}` : 'Standard Booking'}</span>
-        {assignment.serviceFee ? (
+        {assignment.service_fee ? (
           <span className="font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
-            Fee: ₹{assignment.serviceFee}
+            Fee: ₹{assignment.service_fee}
           </span>
         ) : (
           <span className="text-slate-400">Allocated</span>
@@ -135,16 +137,16 @@ function ServiceAssignmentDetailModal({
   assignment: ServiceAssignment | null;
   onClose: () => void;
 }) {
-  const status = (assignment?.status || 'assigned').toLowerCase().replace(/ /g, '_');
-  const bookingRef = assignment?.booking_id || assignment?.requestId;
-  const address = assignment?.serviceAddress || assignment?.serviceLocation;
-  const dateValue = assignment?.scheduledAt || assignment?.assignedAt || assignment?.createdAt;
+  const status = (assignment?.assignment_status || 'assigned').toLowerCase().replace(/ /g, '_');
+  const bookingRef = assignment?.booking_id;
+  const address = assignment?.service_address;
+  const dateValue = assignment?.booking_date || assignment?.assigned_at || assignment?.created_at;
 
   return (
     <BaseModal
       isOpen={Boolean(assignment)}
       onClose={onClose}
-      title={assignment?.assignmentId || 'Service Assignment'}
+      title={assignment?.assignment_id || 'Service Assignment'}
       description={bookingRef ? `Booking Ref: ${bookingRef}` : undefined}
       icon={Wrench}
       iconColorClass="bg-teal-50 text-teal-600"
@@ -165,16 +167,18 @@ function ServiceAssignmentDetailModal({
           <div className="bg-muted/30 border border-border rounded-xl p-4 grid grid-cols-2 gap-3">
             <div>
               <span className="text-muted-foreground font-medium">Assigned Executor</span>
-              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.employeeId || 'Unallocated'}</p>
+              <p className="font-semibold text-foreground text-sm mt-0.5">
+                {assignment.worker_name ? `${assignment.worker_name} (${assignment.executor_id})` : assignment.executor_id || 'Unallocated'}
+              </p>
             </div>
             <div>
               <span className="text-muted-foreground font-medium">Customer</span>
-              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.customerName || '—'}</p>
+              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.buyer_full_name || '—'}</p>
             </div>
-            {assignment.customerPhone && (
+            {assignment.buyer_phone_number && (
               <div>
                 <span className="text-muted-foreground font-medium">Contact Number</span>
-                <p className="font-semibold text-foreground mt-0.5">{assignment.customerPhone}</p>
+                <p className="font-semibold text-foreground mt-0.5">{assignment.buyer_phone_number}</p>
               </div>
             )}
             <div>
@@ -213,6 +217,7 @@ const ServiceAssignmentsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAssignment, setSelectedAssignment] = useState<ServiceAssignment | null>(null);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
 
   const loadAssignments = useCallback(
     async (page: number, status: string) => {
@@ -247,13 +252,12 @@ const ServiceAssignmentsPage: React.FC = () => {
     const q = searchQuery.toLowerCase();
     return assignments.filter(
       (a) =>
-        a.assignmentId?.toLowerCase().includes(q) ||
+        a.assignment_id?.toLowerCase().includes(q) ||
         a.booking_id?.toLowerCase().includes(q) ||
-        a.requestId?.toLowerCase().includes(q) ||
-        a.employeeId?.toLowerCase().includes(q) ||
-        a.customerName?.toLowerCase().includes(q) ||
-        a.serviceAddress?.toLowerCase().includes(q) ||
-        a.serviceLocation?.toLowerCase().includes(q)
+        a.executor_id?.toLowerCase().includes(q) ||
+        a.worker_name?.toLowerCase().includes(q) ||
+        a.buyer_full_name?.toLowerCase().includes(q) ||
+        a.service_address?.toLowerCase().includes(q)
     );
   }, [assignments, searchQuery]);
 
@@ -265,12 +269,23 @@ const ServiceAssignmentsPage: React.FC = () => {
         onRefresh={() => loadAssignments(currentPage, statusFilter)}
         isRefreshing={loading}
         actions={
-          <Button asChild size="sm" className="rounded-xl">
-            <Link to="/seller/workforce/executors" className="inline-flex items-center gap-1.5">
-              <Wrench className="w-4 h-4" aria-hidden="true" />
-              Manage Workforce
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsAssignModalOpen(true)}
+              className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white"
+            >
+              <Plus className="w-4 h-4 mr-1.5" aria-hidden="true" />
+              Assign Service Executor
+            </Button>
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/workforce/executors" className="inline-flex items-center gap-1.5">
+                <Wrench className="w-4 h-4" aria-hidden="true" />
+                Manage Workforce
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -342,19 +357,30 @@ const ServiceAssignmentsPage: React.FC = () => {
                 ? 'No assignments match your search filter criteria.'
                 : 'No service assignments have been allocated for your shop yet.'}
             </p>
-            <Link
-              to="/seller/bookings"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-semibold hover:bg-teal-700 transition-colors"
-            >
-              View Service Bookings
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsAssignModalOpen(true)}
+                className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1.5" />
+                Assign Service Executor
+              </Button>
+              <Link
+                to="/seller/bookings"
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 bg-white text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors"
+              >
+                View Service Bookings
+              </Link>
+            </div>
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredAssignments.map((a) => (
             <AssignmentCard
-              key={a.assignmentId}
+              key={a.assignment_id}
               assignment={a}
               onSelect={setSelectedAssignment}
             />
@@ -389,6 +415,14 @@ const ServiceAssignmentsPage: React.FC = () => {
       <ServiceAssignmentDetailModal
         assignment={selectedAssignment}
         onClose={() => setSelectedAssignment(null)}
+      />
+
+      {/* Assign Service Executor Modal */}
+      <AssignServiceExecutorModal
+        isOpen={isAssignModalOpen}
+        onClose={() => setIsAssignModalOpen(false)}
+        token={token}
+        onSuccess={() => loadAssignments(1, statusFilter)}
       />
     </div>
   );

@@ -21,7 +21,7 @@ export async function publicLoginController(req: Request, res: Response, next: N
         if (normalizedRequested === 'delivery_person') {
           throw new AppError(
             403,
-            'This account is registered as a Service Executor. Please sign in via the Service Executer Portal (serviceexecuter.openedtrade.com).'
+            'This account is registered as a Service Executor. Please sign in via the Service Executor Portal (serviceexecuter.openedtrade.com).'
           );
         } else {
           throw new AppError(
@@ -33,17 +33,25 @@ export async function publicLoginController(req: Request, res: Response, next: N
     }
 
     const token = authService.issueToken(user);
+    const mustChange = Boolean(user.mustChangePassword);
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
-      mustChangePassword: Boolean(user.mustChangePassword),
+      mustChangePassword: mustChange,
+      must_change_password: mustChange,
       user: {
         role: user.role,
         employee_id: user.employeeId,
+        ...(user.role === 'delivery_person'
+          ? { deliver_agent_id: user.employeeId }
+          : { executor_id: user.employeeId }),
         name: user.name,
         email: user.email,
         status: user.status,
-        mustChangePassword: Boolean(user.mustChangePassword),
+        shop_id: user.shop_id ?? null,
+        shop_name: user.shop_name ?? null,
+        mustChangePassword: mustChange,
+        must_change_password: mustChange,
       },
     });
   } catch (error) {
@@ -72,17 +80,25 @@ export async function loginController(req: Request, res: Response, next: NextFun
 
     const user = await authService.authenticate(payload.role, identifier, payload.password);
     const token = authService.issueToken(user);
+    const mustChange = Boolean(user.mustChangePassword);
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
-      mustChangePassword: Boolean(user.mustChangePassword),
+      mustChangePassword: mustChange,
+      must_change_password: mustChange,
       user: {
         role: user.role,
         employee_id: user.employeeId,
+        ...(user.role === 'delivery_person'
+          ? { deliver_agent_id: user.employeeId }
+          : { executor_id: user.employeeId }),
         name: user.name,
         email: user.email,
         status: user.status,
-        mustChangePassword: Boolean(user.mustChangePassword),
+        shop_id: user.shop_id ?? null,
+        shop_name: user.shop_name ?? null,
+        mustChangePassword: mustChange,
+        must_change_password: mustChange,
       },
     });
   } catch (error) {
@@ -107,13 +123,20 @@ export async function updateInitialPasswordController(req: Request, res: Respons
     sendSuccess(res, 200, 'Password updated successfully. Permanent password is now active.', {
       token,
       mustChangePassword: false,
+      must_change_password: false,
       user: {
         role: user.role,
         employee_id: user.employeeId,
+        ...(user.role === 'delivery_person'
+          ? { deliver_agent_id: user.employeeId }
+          : { executor_id: user.employeeId }),
         name: user.name,
         email: user.email,
         status: user.status,
+        shop_id: user.shop_id ?? null,
+        shop_name: user.shop_name ?? null,
         mustChangePassword: false,
+        must_change_password: false,
       },
     });
   } catch (error) {

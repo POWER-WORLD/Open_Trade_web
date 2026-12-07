@@ -36,6 +36,8 @@ const normalizeTaxonomyInput = (value) => {
 
 const createServiceSchema = z
   .object({
+    shop_id: z.string().trim().optional(),
+    provider_id: z.string().trim().optional(),
     service_name: z.string().trim().min(1, 'service_name is required'),
     service_description: z.string().optional().default(''),
     categories: z.preprocess(

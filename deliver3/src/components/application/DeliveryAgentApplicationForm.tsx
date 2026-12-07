@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Store, AlertCircle } from "lucide-react";
 
 import ApplicationReviewCard from "@/components/application/ApplicationReviewCard";
@@ -60,48 +60,68 @@ export default function DeliveryAgentApplicationForm({
   const [drivingLicense, setDrivingLicense] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const onDraftChangeRef = useRef(onDraftChange);
+  const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    onDraftChangeRef.current = onDraftChange;
+  }, [onDraftChange]);
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    onDraftChangeRef.current?.(form);
+  }, [form]);
 
   const progress = useMemo(() => (currentStep / 4) * 100, [currentStep]);
 
   function updateField(key: keyof DeliveryApplicationDraft, value: string) {
     setValidationError(null);
-    setForm((state) => {
-      const next: DeliveryApplicationDraft = { ...state, [key]: value };
-      onDraftChange?.(next);
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
       return next;
     });
+    setForm((state) => ({ ...state, [key]: value }));
   }
 
   function handleSelectShop(shop: ShopOption) {
     setValidationError(null);
-    setForm((state) => {
-      const next: DeliveryApplicationDraft = {
-        ...state,
-        shop_id: shop.shop_id || '',
-        shop_name: shop.shop_name || '',
-        seller_id: shop.seller_id || '',
-      };
-      onDraftChange?.(next);
-      return next;
-    });
+    setForm((state) => ({
+      ...state,
+      shop_id: shop.shop_id || "",
+      shop_name: shop.shop_name || "",
+      seller_id: shop.seller_id || "",
+    }));
   }
 
   function handleClearShop() {
-    setForm((state) => {
-      const next: DeliveryApplicationDraft = {
-        ...state,
-        shop_id: '',
-        shop_name: '',
-        seller_id: '',
-      };
-      onDraftChange?.(next);
-      return next;
-    });
+    setForm((state) => ({
+      ...state,
+      shop_id: "",
+      shop_name: "",
+      seller_id: "",
+    }));
+  }
+
+  function focusFirstInvalidField(errors: Record<string, string>) {
+    const firstKey = Object.keys(errors)[0];
+    if (!firstKey || typeof document === "undefined") return;
+    const el = document.getElementById(`delivery-field-${firstKey}`);
+    if (el) {
+      el.focus();
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setValidationError(null);
+    setFieldErrors({});
 
     // Step 1 validation: Must select a shop
     if (currentStep === 1) {
@@ -113,22 +133,47 @@ export default function DeliveryAgentApplicationForm({
       return;
     }
 
-    // Step 2 validation: Personal info
+    // Step 2 validation: Personal & Contact Details
     if (currentStep === 2) {
-      if (!form.fullName.trim() || !form.phone.trim() || !form.email.trim()) {
-        setValidationError("Please fill in your full name, phone number, and email address.");
+      const errors: Record<string, string> = {};
+      if (!form.fullName.trim()) errors.fullName = "Full legal name is required.";
+      if (!form.phone.trim()) errors.phone = "Mobile phone number is required.";
+      if (!form.email.trim()) {
+        errors.email = "Email address is required.";
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+        errors.email = "Enter a valid email address.";
+      }
+      if (!form.address_line_1.trim()) errors.address_line_1 = "Residential address is required.";
+      if (!form.city.trim()) errors.city = "City is required.";
+      if (!form.state.trim()) errors.state = "State is required.";
+      if (!form.country.trim()) errors.country = "Country is required.";
+      if (!form.address_pin_code.trim()) errors.address_pin_code = "Pincode is required.";
+
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+        setValidationError(`Please complete required personal details: ${Object.values(errors)[0]}`);
+        focusFirstInvalidField(errors);
         return;
       }
       setCurrentStep(3);
       return;
     }
 
-    // Step 3 validation: Vehicle details
+    // Step 3 validation: Vehicle & Qualifications
     if (currentStep === 3) {
-      const delivery_vehicle_type = form.delivery_vehicle_type;
-      const delivery_vehicle_number = form.delivery_vehicle_number;
-      if (!delivery_vehicle_type?.trim() || !delivery_vehicle_number?.trim()) {
-        setValidationError("Please provide your delivery vehicle type and registration number.");
+      const errors: Record<string, string> = {};
+      if (!form.delivery_vehicle_type?.trim()) errors.delivery_vehicle_type = "Vehicle type is required.";
+      if (!form.delivery_vehicle_number?.trim()) errors.delivery_vehicle_number = "Vehicle registration number is required.";
+      if (!form.emergencyContact.trim()) errors.emergencyContact = "Emergency contact number is required.";
+      if (!form.previousDeliveryExperience.trim()) errors.previousDeliveryExperience = "Previous delivery experience is required.";
+      if (!form.preferredDeliveryZones.trim()) errors.preferredDeliveryZones = "Preferred delivery zones are required.";
+      if (!form.languagePreferences.trim()) errors.languagePreferences = "Language preferences are required.";
+      if (!form.availability.trim()) errors.availability = "Availability timing is required.";
+
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+        setValidationError(`Please complete required vehicle & qualification fields: ${Object.values(errors)[0]}`);
+        focusFirstInvalidField(errors);
         return;
       }
       setCurrentStep(4);
@@ -194,7 +239,7 @@ export default function DeliveryAgentApplicationForm({
         </div>
       </div>
 
-      <form className="space-y-6 px-6 py-6 sm:px-8" onSubmit={handleSubmit}>
+      <form className="space-y-6 px-6 py-6 sm:px-8" onSubmit={handleSubmit} noValidate>
         {/* Sticky Selected Store Banner in subsequent steps */}
         {currentStep > 1 && form.shop_id ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-900 bg-slate-900 px-5 py-3 text-xs text-white shadow-sm">
@@ -218,7 +263,7 @@ export default function DeliveryAgentApplicationForm({
 
         {/* Validation Alert */}
         {validationError ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+          <div role="alert" aria-live="assertive" className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
             <span>{validationError}</span>
           </div>
@@ -253,85 +298,149 @@ export default function DeliveryAgentApplicationForm({
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Full Legal Name *</label>
+                <label htmlFor="delivery-field-fullName" className="text-xs font-bold uppercase tracking-wider text-slate-500">Full Legal Name *</label>
                 <Input
+                  id="delivery-field-fullName"
                   value={form.fullName}
                   onChange={(event) => updateField("fullName", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.fullName ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. Ramesh Kumar"
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName ? "delivery-err-fullName" : undefined}
                   required
                 />
+                {fieldErrors.fullName && (
+                  <p id="delivery-err-fullName" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.fullName}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Mobile Phone Number *</label>
+                <label htmlFor="delivery-field-phone" className="text-xs font-bold uppercase tracking-wider text-slate-500">Mobile Phone Number *</label>
                 <Input
+                  id="delivery-field-phone"
                   value={form.phone}
                   onChange={(event) => updateField("phone", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.phone ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. +91 9876543210"
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={fieldErrors.phone ? "delivery-err-phone" : undefined}
                   required
                 />
+                {fieldErrors.phone && (
+                  <p id="delivery-err-phone" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.phone}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Email Address *</label>
+                <label htmlFor="delivery-field-email" className="text-xs font-bold uppercase tracking-wider text-slate-500">Email Address *</label>
                 <Input
+                  id="delivery-field-email"
                   type="email"
                   value={form.email}
                   onChange={(event) => updateField("email", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.email ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="name@example.com"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "delivery-err-email" : undefined}
                   required
                 />
+                {fieldErrors.email && (
+                  <p id="delivery-err-email" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Residential Address *</label>
+                <label htmlFor="delivery-field-address_line_1" className="text-xs font-bold uppercase tracking-wider text-slate-500">Residential Address *</label>
                 <Input
+                  id="delivery-field-address_line_1"
                   value={form.address_line_1}
                   onChange={(event) => updateField("address_line_1", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.address_line_1 ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="House / Flat No., Street, Locality"
+                  aria-invalid={Boolean(fieldErrors.address_line_1)}
+                  aria-describedby={fieldErrors.address_line_1 ? "delivery-err-address_line_1" : undefined}
                   required
                 />
+                {fieldErrors.address_line_1 && (
+                  <p id="delivery-err-address_line_1" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.address_line_1}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">City *</label>
+                <label htmlFor="delivery-field-city" className="text-xs font-bold uppercase tracking-wider text-slate-500">City *</label>
                 <Input
+                  id="delivery-field-city"
                   value={form.city}
                   onChange={(event) => updateField("city", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.city ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="City"
+                  aria-invalid={Boolean(fieldErrors.city)}
+                  aria-describedby={fieldErrors.city ? "delivery-err-city" : undefined}
                   required
                 />
+                {fieldErrors.city && (
+                  <p id="delivery-err-city" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.city}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">State *</label>
+                <label htmlFor="delivery-field-state" className="text-xs font-bold uppercase tracking-wider text-slate-500">State *</label>
                 <Input
+                  id="delivery-field-state"
                   value={form.state}
                   onChange={(event) => updateField("state", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.state ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="State"
+                  aria-invalid={Boolean(fieldErrors.state)}
+                  aria-describedby={fieldErrors.state ? "delivery-err-state" : undefined}
                   required
                 />
+                {fieldErrors.state && (
+                  <p id="delivery-err-state" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.state}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Country *</label>
+                <label htmlFor="delivery-field-country" className="text-xs font-bold uppercase tracking-wider text-slate-500">Country *</label>
                 <Input
+                  id="delivery-field-country"
                   value={form.country}
                   onChange={(event) => updateField("country", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.country ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="Country"
+                  aria-invalid={Boolean(fieldErrors.country)}
+                  aria-describedby={fieldErrors.country ? "delivery-err-country" : undefined}
                   required
                 />
+                {fieldErrors.country && (
+                  <p id="delivery-err-country" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.country}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Pincode *</label>
+                <label htmlFor="delivery-field-address_pin_code" className="text-xs font-bold uppercase tracking-wider text-slate-500">Pincode *</label>
                 <Input
+                  id="delivery-field-address_pin_code"
                   value={form.address_pin_code}
                   onChange={(event) => updateField("address_pin_code", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.address_pin_code ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="Pincode"
+                  aria-invalid={Boolean(fieldErrors.address_pin_code)}
+                  aria-describedby={fieldErrors.address_pin_code ? "delivery-err-address_pin_code" : undefined}
                   required
                 />
+                {fieldErrors.address_pin_code && (
+                  <p id="delivery-err-address_pin_code" role="alert" className="mt-1 text-xs font-medium text-rose-600">
+                    {fieldErrors.address_pin_code}
+                  </p>
+                )}
               </div>
             </div>
           </section>
@@ -347,74 +456,109 @@ export default function DeliveryAgentApplicationForm({
 
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Vehicle Type *</label>
+                <label htmlFor="delivery-field-delivery_vehicle_type" className="text-xs font-bold uppercase tracking-wider text-slate-500">Vehicle Type *</label>
                 <Input
+                  id="delivery-field-delivery_vehicle_type"
                   value={form.delivery_vehicle_type || ""}
                   onChange={(event) => updateField("delivery_vehicle_type", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.delivery_vehicle_type ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. Motorcycle, Scooter, Electric Van, Bicycle"
+                  aria-invalid={Boolean(fieldErrors.delivery_vehicle_type)}
                   required
                 />
+                {fieldErrors.delivery_vehicle_type && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.delivery_vehicle_type}</p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Vehicle Registration Number *</label>
+                <label htmlFor="delivery-field-delivery_vehicle_number" className="text-xs font-bold uppercase tracking-wider text-slate-500">Vehicle Registration Number *</label>
                 <Input
+                  id="delivery-field-delivery_vehicle_number"
                   value={form.delivery_vehicle_number || ""}
                   onChange={(event) => updateField("delivery_vehicle_number", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.delivery_vehicle_number ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. MH-12-AB-1234"
+                  aria-invalid={Boolean(fieldErrors.delivery_vehicle_number)}
                   required
                 />
+                {fieldErrors.delivery_vehicle_number && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.delivery_vehicle_number}</p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Emergency Contact Number *</label>
+                <label htmlFor="delivery-field-emergencyContact" className="text-xs font-bold uppercase tracking-wider text-slate-500">Emergency Contact Number *</label>
                 <Input
+                  id="delivery-field-emergencyContact"
                   value={form.emergencyContact}
                   onChange={(event) => updateField("emergencyContact", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.emergencyContact ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="Family or guardian phone number"
+                  aria-invalid={Boolean(fieldErrors.emergencyContact)}
                   required
                 />
+                {fieldErrors.emergencyContact && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.emergencyContact}</p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Previous Delivery Experience *</label>
+                <label htmlFor="delivery-field-previousDeliveryExperience" className="text-xs font-bold uppercase tracking-wider text-slate-500">Previous Delivery Experience *</label>
                 <Input
+                  id="delivery-field-previousDeliveryExperience"
                   value={form.previousDeliveryExperience}
                   onChange={(event) => updateField("previousDeliveryExperience", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.previousDeliveryExperience ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. 2 years with local logistics / Swiggy / Zomato"
+                  aria-invalid={Boolean(fieldErrors.previousDeliveryExperience)}
                   required
                 />
+                {fieldErrors.previousDeliveryExperience && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.previousDeliveryExperience}</p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Preferred Delivery Zones *</label>
+                <label htmlFor="delivery-field-preferredDeliveryZones" className="text-xs font-bold uppercase tracking-wider text-slate-500">Preferred Delivery Zones *</label>
                 <Input
+                  id="delivery-field-preferredDeliveryZones"
                   value={form.preferredDeliveryZones}
                   onChange={(event) => updateField("preferredDeliveryZones", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.preferredDeliveryZones ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. Central Zone, Sector 4, Indiranagar"
+                  aria-invalid={Boolean(fieldErrors.preferredDeliveryZones)}
                   required
                 />
+                {fieldErrors.preferredDeliveryZones && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.preferredDeliveryZones}</p>
+                )}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Language Preferences *</label>
+                <label htmlFor="delivery-field-languagePreferences" className="text-xs font-bold uppercase tracking-wider text-slate-500">Language Preferences *</label>
                 <Input
+                  id="delivery-field-languagePreferences"
                   value={form.languagePreferences}
                   onChange={(event) => updateField("languagePreferences", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.languagePreferences ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. English, Hindi, Regional"
+                  aria-invalid={Boolean(fieldErrors.languagePreferences)}
                   required
                 />
+                {fieldErrors.languagePreferences && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.languagePreferences}</p>
+                )}
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Availability Timing *</label>
+                <label htmlFor="delivery-field-availability" className="text-xs font-bold uppercase tracking-wider text-slate-500">Availability Timing *</label>
                 <Input
+                  id="delivery-field-availability"
                   value={form.availability}
                   onChange={(event) => updateField("availability", event.target.value)}
-                  className="mt-1.5"
+                  className={fieldErrors.availability ? "mt-1.5 border-rose-500 focus:ring-rose-500" : "mt-1.5"}
                   placeholder="e.g. Full-time (9 AM - 6 PM) or Evening Shift"
+                  aria-invalid={Boolean(fieldErrors.availability)}
                   required
                 />
+                {fieldErrors.availability && (
+                  <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.availability}</p>
+                )}
               </div>
             </div>
 

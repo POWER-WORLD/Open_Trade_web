@@ -28,10 +28,17 @@ export const useProductImages = (
     return {};
   };
 
+  const resetImages = () => {
+    setImages([]);
+    setImagesTouched(false);
+    hasInitialized.current = false;
+  };
+
   return {
     images,
     handleImagesChange,
-    getImagePayload
+    getImagePayload,
+    resetImages
   };
 };
 

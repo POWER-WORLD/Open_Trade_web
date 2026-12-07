@@ -14,7 +14,7 @@ import { authService } from '../auth/auth.service';
 import { AppError } from '../../utils/appError';
 
 function getProviderId(req: Request): string | number {
-  const provider_id = req.auth?.provider_id ?? req.auth?.employeeId;
+  const provider_id = req.auth?.employeeId ?? req.auth?.provider_id;
   if (!provider_id) {
     throw new AppError(403, 'Authorization required.');
   }
@@ -26,17 +26,25 @@ export async function executorLoginController(req: Request, res: Response, next:
     const payload = executorLoginSchema.parse(req.body);
     const user = await authService.authenticate('service_operator', payload.employee_id, payload.password);
     const token = authService.issueToken(user);
+    const mustChange = Boolean(user.mustChangePassword);
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
+      mustChangePassword: mustChange,
+      must_change_password: mustChange,
       user: {
         role: user.role,
-        provider_id: user.dbId,
+        provider_id: user.employeeId,
+        executor_id: user.employeeId,
         provider_name: user.name,
         provider_email: user.email,
         employee_id: user.employeeId,
         name: user.name,
         email: user.email,
+        shop_id: user.shop_id ?? null,
+        shop_name: user.shop_name ?? null,
+        mustChangePassword: mustChange,
+        must_change_password: mustChange,
       },
     });
   } catch (error) {
@@ -166,6 +174,26 @@ export async function getPerformanceController(req: Request, res: Response, next
     const provider_id = getProviderId(req);
     const data = await serviceExecutorService.getPerformance(provider_id);
     sendSuccess(res, 200, 'Performance fetched.', data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getExecutorProfileController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const provider_id = getProviderId(req);
+    const data = await serviceExecutorService.getProfile(provider_id);
+    sendSuccess(res, 200, 'Executor profile fetched.', data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateExecutorProfileController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const provider_id = getProviderId(req);
+    const data = await serviceExecutorService.updateProfile(provider_id, req.body || {});
+    sendSuccess(res, 200, 'Executor profile updated.', data);
   } catch (error) {
     next(error);
   }

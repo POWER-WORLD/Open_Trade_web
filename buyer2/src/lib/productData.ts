@@ -24,7 +24,7 @@ const getProductsByQueryPath = cache(async function getProductsByQueryPath(
     queryPath,
     "products",
     undefined,
-    { tags: PRODUCT_TAGS, revalidate: 60 },
+    { tags: PRODUCT_TAGS, revalidate: 0 },
   );
 });
 
@@ -45,7 +45,7 @@ export const getAllProducts = cache(async function getAllProducts(
   return fetchMarketplaceCollection<ProductData>(
     path,
     "products",
-    { tags: PRODUCT_TAGS, revalidate: 60 },
+    { tags: PRODUCT_TAGS, revalidate: 0 },
   );
 });
 
@@ -56,7 +56,7 @@ export const getProductById = cache(async function getProductById(product_id: st
   return fetchMarketplaceSingle<ProductData>(
     `/products/${encodeURIComponent(normalizedId)}`,
     "product",
-    { tags: PRODUCT_TAGS, revalidate: 60 },
+    { tags: PRODUCT_TAGS, revalidate: 0 },
   );
 });
 

@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { CalendarSelect } from '@/components/ui/calendar-select';
 import { formatDateTime, formatCurrency } from '@/utils/formatters';
 import OrderInvoiceModal from '@/components/orders/OrderInvoiceModal';
+import { AssignDeliveryAgentModal } from '@/components/workforce/WorkforceAssignmentModals';
 
 type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'packed' | 'pickup_requested' | 'shipped' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
 type OrderFilterStatus = OrderStatus | 'all';
@@ -38,14 +39,21 @@ type OrderFilterStatus = OrderStatus | 'all';
 interface RawOrderItem {
   order_item_id?: string | number;
   product_id?: string | number;
+  order_item_name?: string;
   title?: string;
   product_name?: string;
+  order_item_sku?: string;
   sku?: string;
   sku_code?: string;
+  order_item_thumbnail?: string;
   thumbnail?: string;
+  order_item_quantity?: number | string;
   quantity?: number | string;
+  order_item_price?: number | string;
   price?: number | string;
+  order_item_total_amount?: number | string;
   total_price?: number | string;
+  order_item_currency?: string;
   currency?: string;
 }
 
@@ -54,21 +62,34 @@ interface RawOrder {
   order_number?: string;
   invoice_id?: string | number;
   tracking_id?: string | number;
+  delivery_id?: string | number;
   buyer_id?: string | number;
+  buyer_full_name?: string;
   buyer_name?: string;
+  buyer_phone_number?: string;
   buyer_phone?: string;
+  order_total_amount?: number | string;
   total_amount?: number | string;
+  order_currency?: string;
+  order_status?: string;
   status?: string;
+  order_payment_method?: string;
   payment_method?: string;
+  order_payment_status?: string;
   payment_status?: string;
+  order_shipping_status?: string;
   delivery_status?: string;
   shipping_provider?: string;
   tracking_number?: string;
   expected_delivery_at?: string;
   return_status?: string;
+  order_created_at?: string;
+  order_updated_at?: string;
   created_at?: string;
   updated_at?: string;
+  order_shipping_address?: Record<string, unknown>;
   address?: Record<string, unknown>;
+  order_items?: RawOrderItem[];
   items?: RawOrderItem[];
 }
 
@@ -101,6 +122,7 @@ interface Order {
   expectedDeliveryAt: string;
   returnStatus: string;
   totalAmount: number;
+  currency: string;
   createdAt: string;
   updatedAt: string;
   address: Record<string, unknown> | null;
@@ -226,6 +248,8 @@ const DELIVERY_META: Record<string, { label: string; className: string }> = {
 
 const PAYMENT_META: Record<string, { label: string; className: string }> = {
   paid: { label: 'Paid', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  completed: { label: 'Paid', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  pending: { label: 'Payment pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
   cod_pending: { label: 'COD pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
   refunded: { label: 'Refunded', className: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200' },
   partially_refunded: { label: 'Partial refund', className: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' },
@@ -276,15 +300,15 @@ function normalizeOptionalStatus(value: string | undefined): string {
 }
 
 function buyerNameFrom(order: RawOrder): string {
-  const address = order.address;
-  const addressName = address && typeof address === 'object' ? asString((address as Record<string, unknown>).full_name, '') : '';
-  return asString(order.buyer_name ?? addressName, 'Anonymous buyer');
+  const address = order.order_shipping_address ?? order.address;
+  const addressName = address && typeof address === 'object' ? asString((address as Record<string, unknown>).full_name ?? (address as Record<string, unknown>).buyer_full_name, '') : '';
+  return asString(order.buyer_full_name ?? order.buyer_name ?? addressName, 'Anonymous buyer');
 }
 
 function resolveRegion(order: Order): string {
   if (!order.address || typeof order.address !== 'object') return '';
   const address = order.address as Record<string, unknown>;
-  const region = asString(address.region ?? address.state ?? address.city ?? address.country, '').trim();
+  const region = asString(address.address_city ?? address.address_state ?? address.region ?? address.state ?? address.city ?? address.address_country ?? address.country, '').trim();
   return region;
 }
 
@@ -318,38 +342,44 @@ function resolveFulfillment(order: Order): string {
 }
 
 function normalizeOrder(order: RawOrder): Order {
-  const rawItems = Array.isArray(order.items) ? order.items : [];
+  const rawItems = Array.isArray(order.order_items) ? order.order_items : Array.isArray(order.items) ? order.items : [];
+  const shippingAddr = order.order_shipping_address ?? order.address;
+  const addrPhone = shippingAddr && typeof shippingAddr === 'object'
+    ? asString((shippingAddr as Record<string, unknown>).phone_number ?? (shippingAddr as Record<string, unknown>).phone, '')
+    : '';
+  const orderCurrency = asString(order.order_currency, 'INR');
 
   return {
     id: asString(order.order_id),
     orderNumber: asString(order.order_number, asString(order.order_id)),
     invoiceId: asString(order.invoice_id),
-    trackingId: asString(order.tracking_id),
+    trackingId: asString(order.tracking_id ?? order.delivery_id),
     buyer_id: asString(order.buyer_id),
     buyerName: buyerNameFrom(order),
-    buyerPhone: asString(order.buyer_phone),
-    status: normalizeOrderStatus(order.status),
-    paymentMethod: asString(order.payment_method, 'cod'),
-    paymentStatus: normalizeMaybeStatus(order.payment_status),
-    deliveryStatus: normalizeMaybeStatus(order.delivery_status),
+    buyerPhone: asString(order.buyer_phone_number ?? order.buyer_phone ?? addrPhone),
+    status: normalizeOrderStatus(order.order_status ?? order.status),
+    paymentMethod: asString(order.order_payment_method ?? order.payment_method, 'cod'),
+    paymentStatus: normalizeMaybeStatus(order.order_payment_status ?? order.payment_status),
+    deliveryStatus: normalizeMaybeStatus(order.order_shipping_status ?? order.delivery_status),
     shippingProvider: asString(order.shipping_provider),
     trackingNumber: asString(order.tracking_number),
     expectedDeliveryAt: asString(order.expected_delivery_at),
     returnStatus: normalizeOptionalStatus(order.return_status),
-    totalAmount: asNumber(order.total_amount),
-    createdAt: asString(order.created_at),
-    updatedAt: asString(order.updated_at),
-    address: order.address && typeof order.address === 'object' ? order.address : null,
+    totalAmount: asNumber(order.order_total_amount ?? order.total_amount),
+    currency: orderCurrency,
+    createdAt: asString(order.order_created_at ?? order.created_at),
+    updatedAt: asString(order.order_updated_at ?? order.updated_at),
+    address: shippingAddr && typeof shippingAddr === 'object' ? shippingAddr : null,
     items: rawItems.map((item) => ({
       id: asString(item.order_item_id ?? item.product_id),
       product_id: asString(item.product_id),
-      title: asString(item.title ?? item.product_name, 'Untitled item'),
-      sku: asString(item.sku ?? item.sku_code),
-      quantity: asNumber(item.quantity),
-      price: asNumber(item.price),
-      totalPrice: asNumber(item.total_price),
-      thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
-      currency: typeof item.currency === 'string' ? item.currency : undefined
+      title: asString(item.order_item_name ?? item.title ?? item.product_name, 'Untitled item'),
+      sku: asString(item.order_item_sku ?? item.sku ?? item.sku_code),
+      quantity: asNumber(item.order_item_quantity ?? item.quantity),
+      price: asNumber(item.order_item_price ?? item.price),
+      totalPrice: asNumber(item.order_item_total_amount ?? item.total_price),
+      thumbnail: typeof (item.order_item_thumbnail ?? item.thumbnail) === 'string' ? (item.order_item_thumbnail ?? item.thumbnail) : undefined,
+      currency: typeof (item.order_item_currency ?? item.currency) === 'string' ? (item.order_item_currency ?? item.currency) : orderCurrency
     }))
   };
 }
@@ -444,6 +474,7 @@ export default function OrdersPage(): JSX.Element {
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [invoiceModalOrder, setInvoiceModalOrder] = useState<Order | null>(null);
+  const [assigningOrderId, setAssigningOrderId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const handleFilterChange = useCallback((key: keyof FiltersState, value: any): void => {
@@ -1025,7 +1056,7 @@ export default function OrdersPage(): JSX.Element {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visibleOrders.map((order) => {
-                  const currency = order.items[0]?.currency ?? 'USD';
+                  const currency = order.items[0]?.currency ?? order.currency ?? 'INR';
                   const primaryItem = order.items[0];
                   const priority = resolvePriority(order);
                   const priorityMeta = PRIORITY_META[priority];
@@ -1140,6 +1171,17 @@ export default function OrdersPage(): JSX.Element {
                             <FileText className="h-3.5 w-3.5 shrink-0" />
                             <span>Invoice</span>
                           </button>
+
+                          {/* Assign Delivery Agent Button */}
+                          <button
+                            type="button"
+                            disabled={['delivered', 'cancelled', 'returned', 'refunded'].includes(order.status)}
+                            onClick={() => setAssigningOrderId(order.id)}
+                            className="inline-flex w-full max-w-[160px] items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                          >
+                            <Truck className="h-3.5 w-3.5 shrink-0" />
+                            <span>Assign Agent</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1183,6 +1225,14 @@ export default function OrdersPage(): JSX.Element {
           onClose={() => setInvoiceModalOrder(null)}
         />
       )}
+
+      <AssignDeliveryAgentModal
+        isOpen={Boolean(assigningOrderId)}
+        onClose={() => setAssigningOrderId(null)}
+        token={token || ''}
+        defaultOrderId={assigningOrderId || ''}
+        onSuccess={() => void fetchOrders()}
+      />
     </div>
   );
 }

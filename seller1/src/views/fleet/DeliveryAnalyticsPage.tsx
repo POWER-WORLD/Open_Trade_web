@@ -78,17 +78,32 @@ const DeliveryAnalyticsPage: React.FC = () => {
     toast.success('Analytics refreshed');
   };
 
-  // Derived Performance Metrics
+  // Derived Performance Metrics (never fabricate 100%, SLA Nominal, or 99.4% when denominators are 0)
+  const totalWorkers = analytics?.total_workers ?? 0;
+  const activeWorkers = analytics?.active_workers ?? 0;
+  const suspendedWorkers = analytics?.suspended_workers ?? 0;
+  const activeAssignments = analytics?.active_assignments ?? 0;
+  const completedAssignments = analytics?.completed_assignments ?? 0;
+  const totalDeliveries = activeAssignments + completedAssignments;
+
   const utilizationRate = useMemo(() => {
-    if (!analytics || !analytics.totalWorkers) return 100;
-    return Math.round((analytics.activeWorkers / analytics.totalWorkers) * 100);
-  }, [analytics]);
+    if (!analytics) return null;
+    if (typeof analytics.utilization_rate === 'number') return Math.round(analytics.utilization_rate);
+    if (totalWorkers <= 0) return null;
+    return Math.round((activeWorkers / totalWorkers) * 100);
+  }, [analytics, totalWorkers, activeWorkers]);
 
   const completionRate = useMemo(() => {
-    if (!analytics) return 100;
-    const totalDeliveries = (analytics.activeAssignments || 0) + (analytics.completedAssignments || 0);
-    if (!totalDeliveries) return 100;
-    return Math.round(((analytics.completedAssignments || 0) / totalDeliveries) * 100);
+    if (!analytics) return null;
+    if (typeof analytics.completion_rate === 'number') return Math.round(analytics.completion_rate);
+    if (totalDeliveries <= 0) return null;
+    return Math.round((completedAssignments / totalDeliveries) * 100);
+  }, [analytics, totalDeliveries, completedAssignments]);
+
+  const reliabilityRate = useMemo(() => {
+    if (!analytics) return null;
+    if (typeof analytics.reliability_rate === 'number') return Number(analytics.reliability_rate.toFixed(1));
+    return null;
   }, [analytics]);
 
   return (
@@ -120,7 +135,7 @@ const DeliveryAnalyticsPage: React.FC = () => {
             <StatCard
               icon={Truck}
               label="Total Agents"
-              value={analytics.totalWorkers ?? 0}
+              value={totalWorkers}
               iconBg="bg-blue-50"
               iconColor="text-blue-600"
               subtext="Assigned fleet capacity"
@@ -128,15 +143,15 @@ const DeliveryAnalyticsPage: React.FC = () => {
             <StatCard
               icon={Activity}
               label="Active Agents"
-              value={analytics.activeWorkers ?? 0}
+              value={activeWorkers}
               iconBg="bg-emerald-50"
               iconColor="text-emerald-600"
-              subtext={`${utilizationRate}% operational availability`}
+              subtext={utilizationRate !== null ? `${utilizationRate}% operational availability` : 'No data'}
             />
             <StatCard
               icon={XCircle}
               label="Suspended Agents"
-              value={analytics.suspendedWorkers ?? 0}
+              value={suspendedWorkers}
               iconBg="bg-amber-50"
               iconColor="text-amber-600"
               subtext="Compliance holds"
@@ -144,7 +159,7 @@ const DeliveryAnalyticsPage: React.FC = () => {
             <StatCard
               icon={Package}
               label="Active Dispatches"
-              value={analytics.activeAssignments ?? 0}
+              value={activeAssignments}
               iconBg="bg-indigo-50"
               iconColor="text-indigo-600"
               subtext="In transit right now"
@@ -152,7 +167,7 @@ const DeliveryAnalyticsPage: React.FC = () => {
             <StatCard
               icon={CheckCircle}
               label="Fulfilled Deliveries"
-              value={analytics.completedAssignments ?? 0}
+              value={completedAssignments}
               iconBg="bg-teal-50"
               iconColor="text-teal-600"
               subtext="Successful drop-offs"
@@ -173,18 +188,20 @@ const DeliveryAnalyticsPage: React.FC = () => {
                     <p className="text-xs text-slate-400">Ratio of ready vs total fleet workers</p>
                   </div>
                 </div>
-                <span className="text-lg font-bold text-blue-600">{utilizationRate}%</span>
+                <span className="text-lg font-bold text-blue-600">
+                  {utilizationRate !== null ? `${utilizationRate}%` : 'No data'}
+                </span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
                 <div
                   className="bg-gradient-to-r from-blue-500 to-indigo-600 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${utilizationRate}%` }}
+                  style={{ width: `${utilizationRate ?? 0}%` }}
                 ></div>
               </div>
               <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                <span>Active: {analytics.activeWorkers ?? 0}</span>
-                <span>Standby/Idle: {Math.max(0, (analytics.totalWorkers ?? 0) - (analytics.activeWorkers ?? 0))}</span>
-                <span>Total: {analytics.totalWorkers ?? 0}</span>
+                <span>Active: {activeWorkers}</span>
+                <span>Standby/Idle: {Math.max(0, totalWorkers - activeWorkers)}</span>
+                <span>Total: {totalWorkers}</span>
               </div>
             </Card>
 
@@ -201,19 +218,19 @@ const DeliveryAnalyticsPage: React.FC = () => {
                   </div>
                 </div>
                 <span className="text-lg font-bold text-emerald-600">
-                  {analytics.completedAssignments > 0 ? `${completionRate}%` : 'SLA Nominal'}
+                  {completionRate !== null ? `${completionRate}%` : 'No data'}
                 </span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
                 <div
                   className="bg-gradient-to-r from-emerald-500 to-teal-600 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.max(10, completionRate)}%` }}
+                  style={{ width: `${completionRate ?? 0}%` }}
                 ></div>
               </div>
               <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                <span>Completed: {analytics.completedAssignments ?? 0}</span>
-                <span>In Flight: {analytics.activeAssignments ?? 0}</span>
-                <span>Reliability: 99.4%</span>
+                <span>Completed: {completedAssignments}</span>
+                <span>In Flight: {activeAssignments}</span>
+                <span>Reliability: {reliabilityRate !== null ? `${reliabilityRate}%` : 'Not available'}</span>
               </div>
             </Card>
           </div>

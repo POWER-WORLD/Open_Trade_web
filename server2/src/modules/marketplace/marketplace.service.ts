@@ -1067,7 +1067,8 @@ function buildMarketplaceService(
 
   const resolvedSlug = asString(serviceDoc.service_slug || serviceDoc.slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service');
   const rawServiceStatus = serviceDoc.service_status || serviceDoc.status || 'active';
-  const resolvedStatus = mapStatus(rawServiceStatus, 'published');
+  const mappedServiceStatus = mapStatus(rawServiceStatus, 'published');
+  const resolvedStatus = mappedServiceStatus === 'published' ? 'active' : mappedServiceStatus;
   const resolvedVisibility = asString(serviceDoc.service_visibility || serviceDoc.visibility, 'public');
   const resolvedDescription = asString(serviceDoc.service_description || serviceDoc.description, `${serviceName} service listing`);
   const images = imageList.length > 0 ? imageList : [thumbnail];
@@ -1375,7 +1376,8 @@ function buildMarketplaceProvider(
     : 0;
 
   const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
-  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.status, 'active');
+  const mappedProviderStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status, 'active');
+  const resolvedStatus = mappedProviderStatus === 'published' ? 'active' : mappedProviderStatus;
   const resolvedDescription = asString(shopDoc.provider_description || shopDoc.description, `${providerName} service provider profile.`);
   const resolvedEmail = asString(shopDoc.provider_email || shopDoc.shop_email || shopDoc.business_email || sellerUser?.seller_email, '');
   const resolvedPhone = asString(shopDoc.provider_phone_number || shopDoc.shop_phone_number || shopDoc.business_phone || sellerUser?.seller_phone_number, '');

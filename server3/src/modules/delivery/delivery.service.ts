@@ -1,50 +1,8 @@
-import { query, queryOne, safeReadOne, safeReadQuery, withTransaction } from '../../db/pool';
+import { queryOne } from '../../db/pool';
+import { getMongoDb } from '../../database/mongodb';
+import { buyerInternalClient } from '../../services/buyerClient';
 import { AppError } from '../../utils/appError';
 import { normalizeCategories, normalizeSubcategories } from '../../utils/taxonomy';
-
-type DeliveryOrderRow = {
-  order_id: string;
-  buyer_id: string;
-  shop_id: string | null;
-  seller_id: string | null;
-  total_amount: string;
-  status: string;
-  payment_status: string;
-  delivery_status: string;
-  payment_type: string | null;
-  cod_amount: string | null;
-  cod_collected_amount: string | null;
-  delivery_distance_km: string | null;
-  estimated_time_minutes: number | null;
-  priority: string | null;
-  address: Record<string, unknown> | null;
-  pickup_location: Record<string, unknown> | null;
-  proof_photo_url: string | null;
-  proof_signature_name: string | null;
-  proof_notes: string | null;
-  customer_rating: number | null;
-  created_at: string;
-  updated_at: string;
-  customer_name: string | null;
-  customer_email: string | null;
-  customer_phone: string | null;
-  items: string;
-};
-
-type DeliveryStatusLogRow = {
-  status: string;
-  created_at: string;
-  notes: string | null;
-};
-
-type OrderState = {
-  order_id: string;
-  delivery_status: string;
-  status: string;
-  otp?: string;
-  payment_type?: string | null;
-  cod_amount?: string | null;
-};
 
 const DELIVERY_FLOW = [
   'placed',
@@ -61,9 +19,9 @@ const DELIVERY_FLOW = [
 ];
 
 const DELIVERY_TRANSITIONS: Record<string, string[]> = {
-  pending: ['assigned'],
-  placed: ['confirmed'],
-  confirmed: ['packed'],
+  pending: ['assigned', 'accepted'],
+  placed: ['confirmed', 'assigned'],
+  confirmed: ['packed', 'assigned'],
   packed: ['assigned'],
   assigned: ['accepted', 'rejected'],
   accepted: ['picked_up', 'rejected'],
@@ -75,36 +33,63 @@ const DELIVERY_TRANSITIONS: Record<string, string[]> = {
   failed: ['out_for_delivery'],
 };
 
-function normalizeAddress(address: Record<string, unknown> | null) {
-  const safe = address || {};
+function buildWorkerFilter(agentIdentifier: string | number) {
+  const idStr = String(agentIdentifier).trim();
   return {
-    line1: String(safe.addressLine || safe.line1 || safe.address_line || ''),
-    line2: String(safe.line2 || safe.addressLine2 || ''),
-    city: String(safe.city || ''),
-    state: String(safe.state || ''),
-    postalCode: String(safe.pincode || safe.postalCode || ''),
-    country: String(safe.country || ''),
-    latitude: safe.latitude ? Number(safe.latitude) : undefined,
-    longitude: safe.longitude ? Number(safe.longitude) : undefined,
+    $or: [
+      { deliver_agent_id: idStr },
+      { delivery_id: idStr },
+      { employee_id: idStr },
+      { employeeId: idStr },
+    ],
   };
 }
 
-function normalizePickup(pickup: Record<string, unknown> | null) {
-  if (!pickup) {
+function normalizeAddress(address: Record<string, unknown> | null | undefined) {
+  const safe = address && typeof address === 'object' ? address : {};
+  const line1 = String(
+    safe.address_line_1 || safe.addressLine || safe.line1 || safe.address_line || '',
+  );
+  const line2 = String(safe.address_line_2 || safe.line2 || safe.addressLine2 || '');
+  const city = String(safe.address_city || safe.city || '');
+  const state = String(safe.address_state || safe.state || '');
+  const pin = String(safe.address_pin_code || safe.pincode || safe.postalCode || '');
+  const country = String(safe.address_country || safe.country || 'India');
+
+  return {
+    address_line_1: line1,
+    address_line_2: line2,
+    address_city: city,
+    address_state: state,
+    address_pin_code: pin,
+    address_country: country,
+    line1,
+    line2,
+    city,
+    state,
+    postalCode: pin,
+    country,
+    latitude: safe.latitude !== undefined ? Number(safe.latitude) : undefined,
+    longitude: safe.longitude !== undefined ? Number(safe.longitude) : undefined,
+  };
+}
+
+function normalizePickup(pickup: Record<string, unknown> | null | undefined) {
+  if (!pickup || typeof pickup !== 'object') {
     return null;
   }
   return {
-    label: String(pickup.label || 'Warehouse'),
+    label: String(pickup.label || 'Merchant Store'),
     address: String(pickup.address || ''),
-    latitude: pickup.latitude ? Number(pickup.latitude) : undefined,
-    longitude: pickup.longitude ? Number(pickup.longitude) : undefined,
+    latitude: pickup.latitude !== undefined ? Number(pickup.latitude) : undefined,
+    longitude: pickup.longitude !== undefined ? Number(pickup.longitude) : undefined,
   };
 }
 
-function buildTimeline(currentStatus: string, logs: DeliveryStatusLogRow[]) {
-  const logMap = new Map<string, DeliveryStatusLogRow>();
-  for (const log of logs) {
-    if (!logMap.has(log.status)) {
+function buildTimeline(currentStatus: string, storedTimeline: any[] = []) {
+  const logMap = new Map<string, any>();
+  for (const log of Array.isArray(storedTimeline) ? storedTimeline : []) {
+    if (log?.status && !logMap.has(log.status)) {
       logMap.set(log.status, log);
     }
   }
@@ -114,69 +99,85 @@ function buildTimeline(currentStatus: string, logs: DeliveryStatusLogRow[]) {
     return {
       status,
       label: status,
-      timestamp: log ? log.created_at : null,
-      completed: index <= currentIndex,
+      timestamp: log?.timestamp || log?.created_at || null,
+      completed: log ? Boolean(log.completed ?? true) : index <= currentIndex,
     };
   });
 }
 
-function mapOrderSummary(row: DeliveryOrderRow) {
-  const statusValue = row.delivery_status === 'pending' ? 'assigned' : row.delivery_status;
-  const address = normalizeAddress(row.address);
-  const pickupLocation = normalizePickup(row.pickup_location);
-  const codAmount = Number(row.cod_amount ?? 0);
-  const totalAmount = Number(row.total_amount ?? 0);
-  const paymentType = (row.payment_type ?? 'prepaid') as any;
+function mapAssignmentSummary(doc: any) {
+  const statusValue = String(doc.delivery_status || doc.assignment_status || doc.status || 'assigned');
+  const address = normalizeAddress(doc.delivery_address);
+  const pickupLocation = normalizePickup(doc.pickup_address);
+  const codAmount = Number(doc.cod_amount ?? doc.codAmount ?? 0);
+  const totalAmount = Number(doc.order_total_amount ?? codAmount ?? 0);
+  const paymentMethod = String(doc.order_payment_method || (doc.is_cod ? 'cod' : 'prepaid')).toLowerCase();
+  const createdAt = String(doc.assigned_at || doc.created_at || doc.createdAt || new Date().toISOString());
+  const updatedAt = String(doc.updated_at || doc.updatedAt || createdAt);
 
   return {
-    order_id: row.order_id,
-    orderId: row.order_id,
-    buyer_id: row.buyer_id,
-    buyer_full_name: row.customer_name ?? 'Customer',
-    buyerName: row.customer_name ?? 'Customer',
-    buyer_phone_number: row.customer_phone,
-    buyerPhone: row.customer_phone,
+    assignment_id: String(doc.assignment_id || doc.assignmentId || ''),
+    order_id: String(doc.order_id || ''),
+    order_number: String(doc.order_number || doc.order_id || ''),
+    buyer_id: String(doc.buyer_id || ''),
+    buyer_full_name: String(doc.buyer_full_name || doc.customerName || 'Customer'),
+    buyerName: String(doc.buyer_full_name || doc.customerName || 'Customer'),
+    buyer_phone_number: doc.buyer_phone_number || doc.customerPhone || null,
+    buyerPhone: doc.buyer_phone_number || doc.customerPhone || null,
+    deliver_agent_id: String(doc.deliver_agent_id || doc.employee_id || doc.employeeId || ''),
+    delivery_id: String(doc.deliver_agent_id || doc.employee_id || doc.employeeId || ''),
     delivery_address: address,
     deliveryAddress: address,
     pickup_location: pickupLocation,
-    pickupLocation: pickupLocation,
+    pickupLocation,
     delivery_status: statusValue,
     order_status: statusValue,
     status: statusValue,
-    payment_method: paymentType,
-    paymentType,
+    order_payment_method: paymentMethod,
+    payment_method: paymentMethod,
+    paymentType: paymentMethod === 'cod' ? 'cod' : 'prepaid',
     order_total_amount: totalAmount,
     cod_amount: codAmount,
     codAmount,
-    delivery_distance_km: row.delivery_distance_km ? Number(row.delivery_distance_km) : null,
-    distanceKm: row.delivery_distance_km ? Number(row.delivery_distance_km) : null,
-    delivery_estimated_time_minutes: row.estimated_time_minutes ?? null,
-    etaMinutes: row.estimated_time_minutes ?? null,
-    priority: (row.priority ?? 'medium') as any,
-    order_created_at: row.created_at,
-    createdAt: row.created_at,
-    order_updated_at: row.updated_at,
-    updatedAt: row.updated_at,
+    delivery_distance_km: doc.delivery_distance_km !== undefined ? Number(doc.delivery_distance_km) : null,
+    distanceKm: doc.delivery_distance_km !== undefined ? Number(doc.delivery_distance_km) : null,
+    delivery_estimated_time_minutes: doc.estimated_time_minutes ?? null,
+    etaMinutes: doc.estimated_time_minutes ?? null,
+    priority: String(doc.priority || 'medium'),
+    order_created_at: createdAt,
+    createdAt,
+    order_updated_at: updatedAt,
+    updatedAt,
   };
 }
 
-function mapOrderDetail(row: DeliveryOrderRow, logs: DeliveryStatusLogRow[]) {
-  const statusValue = row.delivery_status === 'pending' ? 'assigned' : row.delivery_status;
-  const items = Array.isArray(row.items) ? row.items : JSON.parse(row.items || '[]');
-  const codAmount = Number(row.cod_amount ?? 0);
-  const collectedAmount = Number(row.cod_collected_amount ?? 0);
-  const settlementStatus = collectedAmount >= codAmount && codAmount > 0 ? 'submitted' : 'pending';
+function mapAssignmentDetail(doc: any, liveOrder?: any) {
+  const statusValue = String(doc.delivery_status || doc.assignment_status || doc.status || 'assigned');
+  const rawItems = Array.isArray(liveOrder?.order_items)
+    ? liveOrder.order_items
+    : Array.isArray(doc.items)
+      ? doc.items
+      : [];
+  const codAmount = Number(doc.cod_amount ?? doc.codAmount ?? 0);
+  const collectedAmount = Number(doc.cod_collected_amount ?? 0);
+  const settlementStatus =
+    doc.cod_settlement_status === 'settled'
+      ? 'settled'
+      : collectedAmount >= codAmount && codAmount > 0
+        ? 'submitted'
+        : 'pending';
+  const proofDoc = doc.proof && typeof doc.proof === 'object' ? doc.proof : {};
 
   return {
-    ...mapOrderSummary({ ...row, delivery_status: statusValue }),
-    seller_id: row.seller_id,
-    sellerId: row.seller_id,
-    shop_id: row.shop_id,
-    shopId: row.shop_id,
-    sellerName: row.shop_id ? `Shop ${row.shop_id}` : null,
-    sellerPhone: null,
-    items: items.map((item: any) => ({
-      order_item_id: String(item.order_item_id ?? item.id ?? item.product_id ?? item.productId ?? ''),
+    ...mapAssignmentSummary(doc),
+    shop_id: doc.shop_id ? String(doc.shop_id) : null,
+    shopId: doc.shop_id ? String(doc.shop_id) : null,
+    seller_id: doc.seller_id ? String(doc.seller_id) : null,
+    sellerId: doc.seller_id ? String(doc.seller_id) : null,
+    sellerName: doc.seller_name || (doc.shop_id ? `Shop ${doc.shop_id}` : null),
+    sellerPhone: doc.seller_phone || null,
+    items: rawItems.map((item: any) => ({
+      order_item_id: String(item.order_item_id ?? item.id ?? item.product_id ?? ''),
       product_id: String(item.product_id ?? ''),
       order_item_name: String(item.order_item_name ?? item.name ?? 'Product'),
       name: String(item.order_item_name ?? item.name ?? 'Product'),
@@ -184,77 +185,88 @@ function mapOrderDetail(row: DeliveryOrderRow, logs: DeliveryStatusLogRow[]) {
       quantity: Number(item.order_item_quantity ?? item.quantity ?? 0),
       order_item_price: Number(item.order_item_price ?? item.price ?? 0),
       price: Number(item.order_item_price ?? item.price ?? 0),
-      order_item_total_amount: Number(item.order_item_total_amount ?? item.total_price ?? item.totalPrice ?? 0),
-      totalPrice: Number(item.order_item_total_amount ?? item.total_price ?? item.totalPrice ?? 0),
+      order_item_total_amount: Number(item.order_item_total_amount ?? item.total_price ?? 0),
+      totalPrice: Number(item.order_item_total_amount ?? item.total_price ?? 0),
       sku: item.sku ? String(item.sku) : undefined,
-      thumbnail: item.thumbnail ? String(item.thumbnail) : undefined,
+      thumbnail: item.order_item_thumbnail || item.thumbnail || undefined,
     })),
-    timeline: buildTimeline(statusValue, logs),
+    timeline: buildTimeline(statusValue, doc.timeline),
     proof: {
-      photoUrl: row.proof_photo_url,
-      otpRequired: Boolean(row.delivery_status === 'reached_location' || row.delivery_status === 'out_for_delivery'),
-      signatureName: row.proof_signature_name,
-      note: row.proof_notes,
+      delivery_proof_image_url: proofDoc.delivery_proof_image_url || proofDoc.photoUrl || null,
+      photoUrl: proofDoc.delivery_proof_image_url || proofDoc.photoUrl || null,
+      otpRequired: Boolean(statusValue === 'reached_location' || statusValue === 'out_for_delivery'),
+      signature_name: proofDoc.signature_name || proofDoc.signatureName || null,
+      signatureName: proofDoc.signature_name || proofDoc.signatureName || null,
+      note: proofDoc.delivery_proof_notes || proofDoc.note || null,
     },
     codSummary: {
       amountDue: codAmount,
       amountCollected: collectedAmount,
       settlementStatus,
-      collectedAt: null,
+      collectedAt: doc.cod_collected_at || null,
     },
-    notes: row.proof_notes,
+    notes: doc.workload_notes || proofDoc.delivery_proof_notes || null,
   };
 }
 
-export const deliveryService = {
-  async getAssignedOrders(agentDbId: string | number, page: number, limit: number) {
-    const offset = (page - 1) * limit;
+function mapServer2StatusPayload(
+  nextStatus: string,
+  agentId: string,
+  isCod: boolean,
+  notes?: string,
+  codCollectedAmount?: number,
+) {
+  const payload: {
+    order_status?: string;
+    order_shipping_status: string;
+    order_payment_status?: string;
+    delivery_id: string;
+    actor_type: string;
+    changed_by: string;
+    message: string;
+  } = {
+    order_shipping_status: nextStatus,
+    delivery_id: agentId,
+    actor_type: 'delivery',
+    changed_by: agentId,
+    message: notes || `Delivery status updated to ${nextStatus}`,
+  };
 
-    const [countRows, rows] = await Promise.all([
-      safeReadQuery<{ total: string }>(
-        'SELECT COUNT(*)::text AS total FROM orders WHERE assigned_delivery_agent_id = $1',
-        [agentDbId],
-      ),
-      safeReadQuery<DeliveryOrderRow>(
-        `SELECT
-          o.order_id,
-          o.buyer_id,
-          o.shop_id,
-          o.seller_id,
-          o.total_amount::text AS total_amount,
-          o.status,
-          o.payment_status,
-          o.delivery_status,
-          o.payment_type,
-          o.cod_amount::text AS cod_amount,
-          o.cod_collected_amount::text AS cod_collected_amount,
-          o.delivery_distance_km::text AS delivery_distance_km,
-          o.estimated_time_minutes,
-          o.priority,
-          o.address,
-          o.pickup_location,
-          o.proof_photo_url,
-          o.proof_signature_name,
-          o.proof_notes,
-          o.customer_rating,
-          o.created_at,
-          o.updated_at,
-          b.full_name AS customer_name,
-          b.email AS customer_email,
-          b.phone AS customer_phone
-        FROM orders o
-        LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
-        WHERE o.assigned_delivery_agent_id = $1
-        ORDER BY o.created_at DESC
-        LIMIT $2 OFFSET $3`,
-        [agentDbId, limit, offset],
-      ),
+  if (nextStatus === 'picked_up') {
+    payload.order_status = 'shipped';
+    payload.order_shipping_status = 'in_transit';
+  } else if (nextStatus === 'out_for_delivery') {
+    payload.order_status = 'out_for_delivery';
+    payload.order_shipping_status = 'near_destination';
+  } else if (nextStatus === 'reached_location') {
+    payload.order_shipping_status = 'near_destination';
+  } else if (nextStatus === 'delivered') {
+    payload.order_status = 'delivered';
+    payload.order_shipping_status = 'delivered';
+    if (isCod || (typeof codCollectedAmount === 'number' && codCollectedAmount > 0)) {
+      payload.order_payment_status = 'paid';
+    }
+  } else if (nextStatus === 'failed' || nextStatus === 'rejected') {
+    payload.order_shipping_status = nextStatus;
+  }
+
+  return payload;
+}
+
+export const deliveryService = {
+  async getAssignedOrders(agentIdentifier: string | number, page: number, limit: number) {
+    const db = getMongoDb();
+    const col = db.collection('delivery_assignments');
+    const filter = buildWorkerFilter(agentIdentifier);
+    const skip = (page - 1) * limit;
+
+    const [total, rows] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ assigned_at: -1, created_at: -1 }).skip(skip).limit(limit).toArray(),
     ]);
 
-    const total = Number(countRows[0]?.total ?? 0);
-
     return {
-      items: rows.map(mapOrderSummary),
+      items: rows.map(mapAssignmentSummary),
       pagination: {
         page,
         limit,
@@ -264,74 +276,47 @@ export const deliveryService = {
     };
   },
 
-  async listOrders(agentDbId: string | number, queryParams: { status?: string; search?: string; page: number; limit: number }) {
-    const offset = (queryParams.page - 1) * queryParams.limit;
-    const filters: string[] = ['o.assigned_delivery_agent_id = $1'];
-    const values: Array<string | number> = [agentDbId];
+  async listOrders(
+    agentIdentifier: string | number,
+    queryParams: { status?: string; search?: string; page: number; limit: number },
+  ) {
+    const db = getMongoDb();
+    const col = db.collection('delivery_assignments');
+    const andConditions: Record<string, unknown>[] = [buildWorkerFilter(agentIdentifier)];
 
     if (queryParams.status) {
       if (queryParams.status === 'assigned') {
-        values.push('assigned', 'pending');
-        filters.push(`o.delivery_status IN ($${values.length - 1}, $${values.length})`);
+        andConditions.push({ delivery_status: { $in: ['assigned', 'pending'] } });
       } else {
-        values.push(queryParams.status);
-        filters.push(`o.delivery_status = $${values.length}`);
+        andConditions.push({
+          $or: [{ delivery_status: queryParams.status }, { assignment_status: queryParams.status }],
+        });
       }
     }
 
     if (queryParams.search) {
-      values.push(`%${queryParams.search}%`);
-      const placeholder = `$${values.length}`;
-      filters.push(`(o.order_id::text ILIKE ${placeholder} OR b.full_name ILIKE ${placeholder} OR b.phone ILIKE ${placeholder})`);
+      const escaped = queryParams.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = new RegExp(escaped, 'i');
+      andConditions.push({
+        $or: [
+          { order_id: rx },
+          { order_number: rx },
+          { buyer_full_name: rx },
+          { buyer_phone_number: rx },
+        ],
+      });
     }
 
-    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-    const countSql = queryParams.search
-      ? `SELECT COUNT(*)::text AS total FROM orders o LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id ${whereClause}`
-      : `SELECT COUNT(*)::text AS total FROM orders o ${whereClause}`;
+    const filter = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
+    const skip = (queryParams.page - 1) * queryParams.limit;
 
-    const [countRows, rows] = await Promise.all([
-      safeReadQuery<{ total: string }>(countSql, values),
-      safeReadQuery<DeliveryOrderRow>(
-        `SELECT
-          o.order_id,
-          o.buyer_id,
-          o.shop_id,
-          o.seller_id,
-          o.total_amount::text AS total_amount,
-          o.status,
-          o.payment_status,
-          o.delivery_status,
-          o.payment_type,
-          o.cod_amount::text AS cod_amount,
-          o.cod_collected_amount::text AS cod_collected_amount,
-          o.delivery_distance_km::text AS delivery_distance_km,
-          o.estimated_time_minutes,
-          o.priority,
-          o.address,
-          o.pickup_location,
-          o.proof_photo_url,
-          o.proof_signature_name,
-          o.proof_notes,
-          o.customer_rating,
-          o.created_at,
-          o.updated_at,
-          b.full_name AS customer_name,
-          b.email AS customer_email,
-          b.phone AS customer_phone
-        FROM orders o
-        LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
-        ${whereClause}
-        ORDER BY o.created_at DESC
-        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-        [...values, queryParams.limit, offset],
-      ),
+    const [total, rows] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ assigned_at: -1, created_at: -1 }).skip(skip).limit(queryParams.limit).toArray(),
     ]);
 
-    const total = Number(countRows[0]?.total ?? 0);
-
     return {
-      orders: rows.map(mapOrderSummary),
+      orders: rows.map(mapAssignmentSummary),
       pagination: {
         page: queryParams.page,
         limit: queryParams.limit,
@@ -341,308 +326,309 @@ export const deliveryService = {
     };
   },
 
-  async getOrderById(agentDbId: string | number, order_id: string) {
-    const [row, logs] = await Promise.all([
-      safeReadOne<DeliveryOrderRow>(
-        `SELECT
-          o.order_id,
-          o.buyer_id,
-          o.shop_id,
-          o.seller_id,
-          o.total_amount::text AS total_amount,
-          o.status,
-          o.payment_status,
-          o.delivery_status,
-          o.payment_type,
-          o.cod_amount::text AS cod_amount,
-          o.cod_collected_amount::text AS cod_collected_amount,
-          o.delivery_distance_km::text AS delivery_distance_km,
-          o.estimated_time_minutes,
-          o.priority,
-          o.address,
-          o.pickup_location,
-          o.proof_photo_url,
-          o.proof_signature_name,
-          o.proof_notes,
-          o.customer_rating,
-          o.created_at,
-          o.updated_at,
-          b.full_name AS customer_name,
-          b.email AS customer_email,
-          b.phone AS customer_phone,
-          COALESCE(
-            json_agg(
-              json_build_object(
-                'product_id', oi.product_id,
-                'quantity', oi.quantity,
-                'price', oi.price::text,
-                'total_price', oi.total_price::text
-              )
-            ) FILTER (WHERE oi.order_item_id IS NOT NULL),
-            '[]'
-          ) AS items
-        FROM orders o
-        LEFT JOIN order_items oi ON oi.order_id = o.order_id
-        LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
-        WHERE o.order_id = $1 AND o.assigned_delivery_agent_id = $2
-        GROUP BY o.order_id, b.full_name, b.email, b.phone`,
-        [order_id, agentDbId],
-      ),
-      safeReadQuery<DeliveryStatusLogRow>(
-        'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC LIMIT 100',
-        [order_id],
-      ),
-    ]);
+  async getOrderById(agentIdentifier: string | number, order_id: string) {
+    const db = getMongoDb();
+    const assignment = await db.collection('delivery_assignments').findOne({
+      $and: [
+        buildWorkerFilter(agentIdentifier),
+        { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
+      ],
+    });
 
-    if (!row) {
+    if (!assignment) {
       throw new AppError(404, 'Order not found for this agent.');
     }
 
-    return mapOrderDetail(row, logs);
+    const canonicalOrderId = String(assignment.order_id || order_id);
+    const liveRes = await buyerInternalClient.getOrderById(canonicalOrderId);
+    const liveOrder = liveRes.ok ? liveRes.order : null;
+
+    return mapAssignmentDetail(assignment, liveOrder);
   },
 
   async updateOrderStatus(
-    agentDbId: string | number,
+    agentIdentifier: string | number,
     order_id: string,
     nextStatus: string,
     otp?: string,
     notes?: string,
     codCollectedAmount?: number,
   ) {
-    const [agent, current, existingLogs] = await Promise.all([
+    const db = getMongoDb();
+    const agentIdStr = String(agentIdentifier).trim();
+
+    const [pgAgent, mongoAgent, assignment] = await Promise.all([
       queryOne<{ status: string }>(
-        'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 LIMIT 1',
-        [String(agentDbId)],
+        'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 OR delivery_id = $1 LIMIT 1',
+        [agentIdStr],
       ),
-      queryOne<OrderState>(
-        `SELECT order_id, delivery_status, status, otp, payment_type, cod_amount
-         FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2`,
-        [order_id, agentDbId],
-      ),
-      safeReadQuery<DeliveryStatusLogRow>(
-        'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC LIMIT 100',
-        [order_id],
-      ),
+      db.collection('delivery_agents').findOne(buildWorkerFilter(agentIdStr), {
+        projection: { status: 1, delivery_status: 1, deliver_agent_status: 1 },
+      }),
+      db.collection('delivery_assignments').findOne({
+        $and: [
+          buildWorkerFilter(agentIdStr),
+          { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
+        ],
+      }),
     ]);
 
-    if (agent && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(String(agent.status || '').toLowerCase())) {
-      throw new AppError(403, `Your delivery agent account is currently ${agent.status}. Operational delivery actions are disabled.`);
+    const workerStatus = String(
+      pgAgent?.status || mongoAgent?.deliver_agent_status || mongoAgent?.delivery_status || mongoAgent?.status || 'active',
+    ).toLowerCase();
+    if (['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(workerStatus)) {
+      throw new AppError(
+        403,
+        `Your delivery agent account is currently ${workerStatus}. Operational delivery actions are disabled.`,
+      );
     }
 
-    if (!current) {
+    if (!assignment) {
       throw new AppError(404, 'Order not found for this agent.');
     }
 
-    if (current.delivery_status === nextStatus) {
+    const currentStatus = String(assignment.delivery_status || assignment.assignment_status || 'assigned');
+    if (currentStatus === nextStatus) {
       throw new AppError(409, 'Order is already in that status.');
     }
 
-    const allowed = DELIVERY_TRANSITIONS[current.delivery_status] || [];
+    const allowed = DELIVERY_TRANSITIONS[currentStatus] || [];
     if (!allowed.includes(nextStatus)) {
-      throw new AppError(400, 'Invalid status transition.');
+      throw new AppError(400, `Invalid status transition from "${currentStatus}" to "${nextStatus}".`);
     }
 
     if (nextStatus === 'delivered') {
-      if (!otp || otp !== current.otp) {
-        throw new AppError(400, 'Invalid or missing OTP.');
+      const expectedOtp = String(assignment.delivery_otp || '').trim();
+      const providedOtp = String(otp || '').trim();
+      if (!providedOtp || (expectedOtp && providedOtp !== expectedOtp)) {
+        throw new AppError(400, 'Invalid or missing delivery OTP.');
       }
     }
 
-    const statusValue =
-      nextStatus === 'delivered'
-        ? 'delivered'
-        : nextStatus === 'rejected'
-        ? 'cancelled'
-        : nextStatus === 'failed'
-        ? 'failed'
-        : 'in_progress';
-
-    const timestampColumn =
-      nextStatus === 'accepted'
-        ? 'accepted_at'
-        : nextStatus === 'picked_up'
-        ? 'picked_up_at'
-        : nextStatus === 'out_for_delivery'
-        ? 'out_for_delivery_at'
-        : nextStatus === 'reached_location'
-        ? 'reached_location_at'
-        : nextStatus === 'delivered'
-        ? 'delivered_at'
-        : nextStatus === 'rejected'
-        ? 'rejected_at'
-        : nextStatus === 'failed'
-        ? 'failed_at'
-        : null;
-
-    const updates: string[] = [
-      'delivery_status = $1',
-      'status = $2',
-      'delivery_notes = COALESCE($5, delivery_notes)',
-      'delivery_status_updated_at = NOW()',
-      'updated_at = NOW()',
+    const nowIso = new Date().toISOString();
+    const existingTimeline = Array.isArray(assignment.timeline) ? assignment.timeline : [];
+    const nextTimeline = [
+      ...existingTimeline,
+      {
+        status: nextStatus,
+        label: nextStatus,
+        timestamp: nowIso,
+        completed: true,
+        note: notes || null,
+      },
     ];
 
-    if (timestampColumn) {
-      updates.push(`${timestampColumn} = NOW()`);
+    const isCod = Boolean(assignment.is_cod);
+    const codDue = Number(assignment.cod_amount ?? 0);
+    const resolvedCodCollected =
+      typeof codCollectedAmount === 'number'
+        ? codCollectedAmount
+        : nextStatus === 'delivered' && isCod
+          ? codDue
+          : Number(assignment.cod_collected_amount ?? 0);
+
+    const setFields: Record<string, unknown> = {
+      delivery_status: nextStatus,
+      assignment_status: nextStatus,
+      status: nextStatus,
+      timeline: nextTimeline,
+      updated_at: nowIso,
+      updatedAt: nowIso,
+      [`${nextStatus}_at`]: nowIso,
+    };
+
+    if (notes) {
+      setFields.workload_notes = notes;
     }
 
-    const params: unknown[] = [
+    if (typeof codCollectedAmount === 'number' || (nextStatus === 'delivered' && isCod)) {
+      setFields.cod_collected_amount = resolvedCodCollected;
+      setFields.cod_collected_at = nowIso;
+      setFields.cod_settlement_status = resolvedCodCollected > 0 ? 'submitted' : assignment.cod_settlement_status;
+    }
+
+    await db.collection('delivery_assignments').updateOne(
+      { _id: assignment._id },
+      { $set: setFields },
+    );
+
+    const canonicalOrderId = String(assignment.order_id || order_id);
+    const server2Payload = mapServer2StatusPayload(
       nextStatus,
-      statusValue,
-      order_id,
-      agentDbId,
-      notes || null,
-      current.delivery_status,
-    ];
+      agentIdStr,
+      isCod,
+      notes,
+      resolvedCodCollected,
+    );
+    const syncRes = await buyerInternalClient.updateOrderStatus(canonicalOrderId, server2Payload);
 
-    if (typeof codCollectedAmount === 'number') {
-      params.push(codCollectedAmount);
-      updates.push(
-        `cod_collected_amount = $${params.length}`,
-        'cod_collected_at = NOW()',
-        "cod_settlement_status = 'submitted'",
-      );
+    if (nextStatus === 'delivered') {
+      await db.collection('delivery_agents').updateOne(buildWorkerFilter(agentIdStr), {
+        $inc: {
+          completedDeliveries: 1,
+          completed_deliveries: 1,
+          ...(resolvedCodCollected > 0 ? { totalCODCollected: resolvedCodCollected } : {}),
+        },
+        $set: { updatedAt: nowIso, updated_at: nowIso },
+      });
+    } else if (nextStatus === 'failed') {
+      await db.collection('delivery_agents').updateOne(buildWorkerFilter(agentIdStr), {
+        $inc: { failedDeliveries: 1, failed_deliveries: 1 },
+        $set: { updatedAt: nowIso, updated_at: nowIso },
+      });
     }
 
-    const updateSql = `UPDATE orders SET ${updates.join(', ')}
-       WHERE order_id = $3 AND assigned_delivery_agent_id = $4 AND delivery_status = $6
-       RETURNING order_id, buyer_id, shop_id, seller_id, total_amount::text AS total_amount,
-                 status, payment_status, delivery_status, payment_type, cod_amount::text AS cod_amount,
-                 cod_collected_amount::text AS cod_collected_amount, delivery_distance_km::text AS delivery_distance_km,
-                 estimated_time_minutes, priority, address, pickup_location, proof_photo_url, proof_signature_name,
-                 proof_notes, customer_rating, created_at, updated_at`;
+    const updatedAssignment = await db.collection('delivery_assignments').findOne({ _id: assignment._id });
+    return mapAssignmentDetail(updatedAssignment || { ...assignment, ...setFields }, syncRes.order);
+  },
 
-    const { updated, insertedLog } = await withTransaction(async (client) => {
-      const updateRes = await client.query<DeliveryOrderRow>(updateSql, params);
-      const updatedRow = updateRes.rows[0];
-      if (!updatedRow) {
-        throw new AppError(409, 'Order status changed concurrently or order not found.');
+  async saveProof(
+    agentIdentifier: string | number,
+    order_id: string,
+    payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string },
+  ) {
+    const db = getMongoDb();
+    const agentIdStr = String(agentIdentifier).trim();
+    const assignment = await db.collection('delivery_assignments').findOne({
+      $and: [
+        buildWorkerFilter(agentIdStr),
+        { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
+      ],
+    });
+
+    if (!assignment) {
+      throw new AppError(404, 'Order not found for this agent.');
+    }
+
+    const expectedOtp = String(assignment.delivery_otp || '').trim();
+    if (payload.otp && expectedOtp && String(payload.otp).trim() !== expectedOtp) {
+      throw new AppError(400, 'Invalid delivery OTP provided.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const existingProof = assignment.proof && typeof assignment.proof === 'object' ? assignment.proof : {};
+    const nextProof = {
+      delivery_proof_image_url: payload.photoUrl || existingProof.delivery_proof_image_url || null,
+      photoUrl: payload.photoUrl || existingProof.photoUrl || null,
+      signature_name: payload.signatureName || existingProof.signature_name || null,
+      signatureName: payload.signatureName || existingProof.signatureName || null,
+      delivery_proof_notes: payload.note || existingProof.delivery_proof_notes || null,
+      note: payload.note || existingProof.note || null,
+      submitted_at: nowIso,
+    };
+
+    await Promise.all([
+      db.collection('delivery_proofs').insertOne({
+        order_id: String(assignment.order_id || order_id),
+        assignment_id: String(assignment.assignment_id || ''),
+        deliver_agent_id: agentIdStr,
+        ...nextProof,
+        created_at: nowIso,
+      }),
+      db.collection('delivery_assignments').updateOne(
+        { _id: assignment._id },
+        {
+          $set: {
+            proof: nextProof,
+            proof_status: 'submitted',
+            updated_at: nowIso,
+            updatedAt: nowIso,
+          },
+        },
+      ),
+    ]);
+
+    const updatedAssignment = await db.collection('delivery_assignments').findOne({ _id: assignment._id });
+    return mapAssignmentDetail(updatedAssignment || { ...assignment, proof: nextProof });
+  },
+
+  async saveLocation(
+    agentIdentifier: string | number,
+    order_id: string,
+    latitude: number,
+    longitude: number,
+    accuracy?: number,
+  ) {
+    const db = getMongoDb();
+    const agentIdStr = String(agentIdentifier).trim();
+    const assignment = await db.collection('delivery_assignments').findOne({
+      $and: [
+        buildWorkerFilter(agentIdStr),
+        { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
+      ],
+    });
+
+    if (!assignment) {
+      throw new AppError(404, 'Order not found for this agent.');
+    }
+
+    const nowIso = new Date().toISOString();
+    await db.collection('delivery_locations').insertOne({
+      employeeId: agentIdStr,
+      deliver_agent_id: agentIdStr,
+      order_id: String(assignment.order_id || order_id),
+      assignment_id: String(assignment.assignment_id || ''),
+      latitude,
+      longitude,
+      accuracy_meters: accuracy ?? null,
+      recordedAt: nowIso,
+    });
+  },
+
+  async getDashboard(agentIdentifier: string | number) {
+    const db = getMongoDb();
+    const filter = buildWorkerFilter(agentIdentifier);
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+
+    const [allAssignments, agentDoc, recent] = await Promise.all([
+      db.collection('delivery_assignments').find(filter).toArray(),
+      db.collection('delivery_agents').findOne(filter, { projection: { delivery_rating: 1, customerRating: 1 } }),
+      deliveryService.listOrders(agentIdentifier, { page: 1, limit: 5 }),
+    ]);
+
+    let completedDeliveries = 0;
+    let activeDeliveries = 0;
+    let todayDeliveries = 0;
+    let codPending = 0;
+    let earningsToday = 0;
+
+    for (const a of allAssignments) {
+      const st = String(a.delivery_status || a.assignment_status || '').toLowerCase();
+      const created = String(a.assigned_at || a.created_at || '');
+      const deliveredAt = String(a.delivered_at || '');
+
+      if (st === 'delivered') {
+        completedDeliveries += 1;
+        if (deliveredAt.startsWith(todayPrefix)) {
+          earningsToday += Number(a.delivery_fee ?? 0);
+        }
+      } else if (!['failed', 'rejected', 'cancelled'].includes(st)) {
+        activeDeliveries += 1;
       }
 
-      const logRes = await client.query<DeliveryStatusLogRow>(
-        `INSERT INTO delivery_status_logs (order_id, agent_id, status, notes)
-         VALUES ($1, $2, $3, $4)
-         RETURNING status, created_at, notes`,
-        [order_id, agentDbId, nextStatus, notes || null],
-      );
+      if (created.startsWith(todayPrefix)) {
+        todayDeliveries += 1;
+      }
 
-      return { updated: updatedRow, insertedLog: logRes.rows[0] };
-    });
-
-    const logs = insertedLog ? [...existingLogs, insertedLog] : existingLogs;
-    return mapOrderDetail(updated, logs);
-  },
-
-  async saveProof(agentDbId: string | number, order_id: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) {
-    const [current, logs] = await Promise.all([
-      queryOne<OrderState>(
-        'SELECT order_id, delivery_status, otp FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
-        [order_id, agentDbId],
-      ),
-      safeReadQuery<DeliveryStatusLogRow>(
-        'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC LIMIT 100',
-        [order_id],
-      ),
-    ]);
-
-    if (!current) {
-      throw new AppError(404, 'Order not found for this agent.');
+      if (a.is_cod) {
+        const due = Number(a.cod_amount ?? 0);
+        const collected = Number(a.cod_collected_amount ?? 0);
+        codPending += Math.max(0, due - collected);
+      }
     }
 
-    if (payload.otp && payload.otp !== current.otp) {
-      throw new AppError(400, 'Invalid OTP provided.');
-    }
-
-    const updated = await withTransaction(async (client) => {
-      await client.query(
-        `INSERT INTO delivery_proofs (order_id, agent_id, photo_url, signature_name, note)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [order_id, agentDbId, payload.photoUrl || null, payload.signatureName || null, payload.note || null],
-      );
-
-      const updateRes = await client.query<DeliveryOrderRow>(
-        `UPDATE orders
-         SET proof_photo_url = COALESCE($1, proof_photo_url),
-             proof_signature_name = COALESCE($2, proof_signature_name),
-             proof_notes = COALESCE($3, proof_notes),
-             proof_status = 'submitted',
-             updated_at = NOW()
-         WHERE order_id = $4 AND assigned_delivery_agent_id = $5
-         RETURNING order_id, buyer_id, shop_id, seller_id, total_amount::text AS total_amount,
-                   status, payment_status, delivery_status, payment_type, cod_amount::text AS cod_amount,
-                   cod_collected_amount::text AS cod_collected_amount, delivery_distance_km::text AS delivery_distance_km,
-                   estimated_time_minutes, priority, address, pickup_location, proof_photo_url, proof_signature_name,
-                   proof_notes, customer_rating, created_at, updated_at`,
-        [payload.photoUrl || null, payload.signatureName || null, payload.note || null, order_id, agentDbId],
-      );
-
-      return updateRes.rows[0] ?? null;
-    });
-
-    if (!updated) {
-      throw new AppError(404, 'Order not found for this agent.');
-    }
-
-    return mapOrderDetail(updated, logs);
-  },
-
-  async saveLocation(agentDbId: string | number, order_id: string, latitude: number, longitude: number, accuracy?: number) {
-    const order = await queryOne<{ order_id: string }>(
-      'SELECT order_id FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
-      [order_id, agentDbId],
-    );
-
-    if (!order) {
-      throw new AppError(404, 'Order not found for this agent.');
-    }
-
-    await query(
-      `INSERT INTO delivery_locations (agent_id, order_id, latitude, longitude, accuracy_meters)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [agentDbId, order_id, latitude, longitude, accuracy ?? null],
-    );
-  },
-
-  async getDashboard(agentDbId: string | number) {
-    const [aggRow, recent] = await Promise.all([
-      safeReadOne<{
-        completed_deliveries: string;
-        active_deliveries: string;
-        today_deliveries: string;
-        cod_pending: string;
-        earnings_today: string;
-        avg_rating: string;
-      }>(
-        `SELECT
-          COUNT(*) FILTER (WHERE delivery_status = 'delivered')::text AS completed_deliveries,
-          COUNT(*) FILTER (WHERE delivery_status NOT IN ('delivered', 'failed', 'rejected'))::text AS active_deliveries,
-          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE AND created_at < CURRENT_DATE + INTERVAL '1 day')::text AS today_deliveries,
-          COALESCE(SUM(cod_amount - COALESCE(cod_collected_amount, 0)) FILTER (WHERE payment_type = 'cod'), 0)::text AS cod_pending,
-          COALESCE(SUM(delivery_fee) FILTER (WHERE delivery_status = 'delivered' AND delivered_at >= CURRENT_DATE AND delivered_at < CURRENT_DATE + INTERVAL '1 day'), 0)::text AS earnings_today,
-          COALESCE(AVG(customer_rating) FILTER (WHERE customer_rating IS NOT NULL), 0)::text AS avg_rating
-         FROM orders
-         WHERE assigned_delivery_agent_id = $1`,
-        [agentDbId],
-      ),
-      deliveryService.listOrders(agentDbId, { page: 1, limit: 5 }),
-    ]);
-
-    const completedDeliveries = Number(aggRow?.completed_deliveries ?? 0);
-    const activeDeliveries = Number(aggRow?.active_deliveries ?? 0);
-    const customerRating = Number(aggRow?.avg_rating ?? 0);
+    const customerRating = Number(agentDoc?.delivery_rating ?? agentDoc?.customerRating ?? 0);
+    const totalAttempts = activeDeliveries + completedDeliveries;
 
     const stats = {
-      todayDeliveries: Number(aggRow?.today_deliveries ?? 0),
+      todayDeliveries,
       pendingDeliveries: activeDeliveries,
       completedDeliveries,
       activeDeliveries,
-      codPending: Number(aggRow?.cod_pending ?? 0),
-      earningsToday: Number(aggRow?.earnings_today ?? 0),
+      codPending,
+      earningsToday,
       customerRating,
-      performanceScore:
-        completedDeliveries + customerRating > 0
-          ? Math.min(100, Math.round((completedDeliveries / Math.max(1, activeDeliveries + completedDeliveries)) * 100))
-          : 0,
+      performanceScore: totalAttempts > 0 ? Math.round((completedDeliveries / totalAttempts) * 100) : 0,
     };
 
     return {
@@ -651,95 +637,183 @@ export const deliveryService = {
     };
   },
 
-  async getNotifications(agentDbId: string | number) {
-    const rows = await safeReadQuery<{
-      id: number;
-      title: string;
-      body: string;
-      categories: string[] | null;
-      subcategories: string[] | null;
-      severity: string;
-      is_read: boolean;
-      created_at: string;
-    }>(
-      `SELECT id, title, body, categories, subcategories, severity, is_read, created_at
-       FROM delivery_notifications
-       WHERE agent_id = $1
-       ORDER BY created_at DESC
-       LIMIT 50`,
-      [agentDbId],
-    );
+  async getNotifications(agentIdentifier: string | number) {
+    const db = getMongoDb();
+    const agentIdStr = String(agentIdentifier).trim();
+    const agentDoc = await db.collection('delivery_agents').findOne(buildWorkerFilter(agentIdStr), {
+      projection: { shop_id: 1 },
+    });
+    const shopId = agentDoc?.shop_id ? String(agentDoc.shop_id).trim() : '';
+
+    const workerMatch: Record<string, unknown> = {
+      $or: [
+        { employeeId: agentIdStr },
+        { employee_id: agentIdStr },
+        { deliver_agent_id: agentIdStr },
+      ],
+    };
+    const filter = shopId
+      ? {
+          $and: [
+            workerMatch,
+            { $or: [{ shop_id: shopId }, { shop_id: { $exists: false } }, { shop_id: '' }] },
+          ],
+        }
+      : workerMatch;
+
+    const rows = await db
+      .collection('delivery_notifications')
+      .find(filter)
+      .sort({ createdAt: -1, created_at: -1 })
+      .limit(50)
+      .toArray();
 
     return {
-      notifications: rows.map((row) => ({
-        id: String(row.id),
-        title: row.title,
-        body: row.body,
+      notifications: rows.map((row: any) => ({
+        id: String(row.notification_id || row._id),
+        title: String(row.title || 'Notification'),
+        body: String(row.body || ''),
         categories: normalizeCategories(row.categories, ['general']),
         subcategories: normalizeSubcategories(row.subcategories, []),
-        severity: row.severity as 'info' | 'warning' | 'urgent',
-        createdAt: row.created_at,
-        isRead: row.is_read,
+        severity: (row.severity || 'info') as 'info' | 'warning' | 'urgent',
+        createdAt: String(row.createdAt || row.created_at || new Date().toISOString()),
+        isRead: Boolean(row.isRead ?? row.is_read ?? false),
       })),
     };
   },
 
-  async getEarnings(agentDbId: string | number) {
-    const [rows, settlements] = await Promise.all([
-      safeReadQuery<{ total: string; pending: string }>(
-        `SELECT
-          COALESCE(SUM(delivery_fee), 0)::text AS total,
-          COALESCE(SUM(cod_amount - COALESCE(cod_collected_amount, 0)), 0)::text AS pending
-         FROM orders
-         WHERE assigned_delivery_agent_id = $1`,
-        [agentDbId],
-      ),
-      safeReadQuery<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM delivery_cod_records WHERE agent_id = $1 AND status = 'settled'`,
-        [agentDbId],
-      ),
-    ]);
+  async getEarnings(agentIdentifier: string | number) {
+    const db = getMongoDb();
+    const assignments = await db.collection('delivery_assignments').find(buildWorkerFilter(agentIdentifier)).toArray();
+
+    let total = 0;
+    let pendingCod = 0;
+    let settlements = 0;
+
+    for (const a of assignments) {
+      if (String(a.delivery_status || a.assignment_status || '').toLowerCase() === 'delivered') {
+        total += Number(a.delivery_fee ?? 0);
+      }
+      if (a.is_cod) {
+        if (a.cod_settlement_status === 'settled') {
+          settlements += 1;
+        } else {
+          pendingCod += Math.max(0, Number(a.cod_amount ?? 0) - Number(a.cod_collected_amount ?? 0));
+        }
+      }
+    }
 
     return {
-      total: Number(rows[0]?.total ?? 0),
-      pendingCod: Number(rows[0]?.pending ?? 0),
-      settlements: Number(settlements[0]?.count ?? 0),
+      total,
+      pendingCod,
+      settlements,
     };
   },
 
-  async getPerformance(agentDbId: string | number) {
-    const row = await safeReadOne<{
-      total: string;
-      completed: string;
-      failed: string;
-      avg_minutes: string;
-      avg_rating: string;
-      total_earnings: string;
-    }>(
-      `SELECT
-        COUNT(*)::text AS total,
-        COUNT(*) FILTER (WHERE delivery_status = 'delivered')::text AS completed,
-        COUNT(*) FILTER (WHERE delivery_status = 'failed')::text AS failed,
-        COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - picked_up_at)) / 60) FILTER (WHERE delivered_at IS NOT NULL AND picked_up_at IS NOT NULL), 0)::text AS avg_minutes,
-        COALESCE(AVG(customer_rating) FILTER (WHERE customer_rating IS NOT NULL), 0)::text AS avg_rating,
-        COALESCE(SUM(delivery_fee) FILTER (WHERE delivery_status = 'delivered'), 0)::text AS total_earnings
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1`,
-      [agentDbId],
-    );
+  async getPerformance(agentIdentifier: string | number) {
+    const db = getMongoDb();
+    const filter = buildWorkerFilter(agentIdentifier);
+    const [assignments, agentDoc] = await Promise.all([
+      db.collection('delivery_assignments').find(filter).toArray(),
+      db.collection('delivery_agents').findOne(filter, { projection: { delivery_rating: 1, customerRating: 1 } }),
+    ]);
 
-    const total = Number(row?.total ?? 0);
-    const completed = Number(row?.completed ?? 0);
+    const total = assignments.length;
+    let completed = 0;
+    let failed = 0;
+    let totalMinutes = 0;
+    let timedCount = 0;
+    let totalEarnings = 0;
+
+    for (const a of assignments) {
+      const st = String(a.delivery_status || a.assignment_status || '').toLowerCase();
+      if (st === 'delivered') {
+        completed += 1;
+        totalEarnings += Number(a.delivery_fee ?? 0);
+        if (a.picked_up_at && a.delivered_at) {
+          const mins = (new Date(a.delivered_at).getTime() - new Date(a.picked_up_at).getTime()) / 60000;
+          if (Number.isFinite(mins) && mins >= 0) {
+            totalMinutes += mins;
+            timedCount += 1;
+          }
+        }
+      } else if (st === 'failed') {
+        failed += 1;
+      }
+    }
 
     return {
       performance: {
         completedDeliveries: completed,
-        averageDeliveryMinutes: Math.round(Number(row?.avg_minutes ?? 0)),
-        totalEarnings: Number(row?.total_earnings ?? 0),
-        customerRating: Number(row?.avg_rating ?? 0),
+        averageDeliveryMinutes: timedCount > 0 ? Math.round(totalMinutes / timedCount) : 0,
+        totalEarnings,
+        customerRating: Number(agentDoc?.delivery_rating ?? agentDoc?.customerRating ?? 0),
         completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
-        failedDeliveries: Number(row?.failed ?? 0),
+        failedDeliveries: failed,
       },
     };
+  },
+
+  async getProfile(agentIdentifier: string | number) {
+    const db = getMongoDb();
+    const agent = await db.collection('delivery_agents').findOne(buildWorkerFilter(agentIdentifier), {
+      projection: { passwordHash: 0, password_hash: 0, hashedPassword: 0, password: 0, temporaryPassword: 0 },
+    });
+
+    if (!agent) {
+      throw new AppError(404, 'Delivery agent profile not found.');
+    }
+
+    const employeeId = String(agent.deliver_agent_id || agent.delivery_id || agent.employeeId || agentIdentifier);
+    return {
+      profile: {
+        employee_id: employeeId,
+        deliver_agent_id: employeeId,
+        full_name: String(agent.deliver_agent_full_name || agent.delivery_full_name || agent.fullName || agent.name || ''),
+        email: String(agent.deliver_agent_email || agent.delivery_email || agent.email || ''),
+        phone: String(agent.deliver_agent_phone || agent.delivery_phone_number || agent.phone || ''),
+        shop_id: String(agent.shop_id || ''),
+        shop_name: String(agent.shop_name || ''),
+        city: String(agent.city || ''),
+        state: String(agent.state || ''),
+        address: String(agent.address || ''),
+        status: String(agent.deliver_agent_status || agent.delivery_status || agent.status || 'active'),
+        is_available: Boolean(agent.delivery_is_available ?? agent.online ?? true),
+        vehicle_type: String(agent.deliver_agent_vehicle_type || agent.delivery_vehicle_type || ''),
+        vehicle_number: String(agent.deliver_agent_vehicle_number || agent.delivery_vehicle_number || ''),
+        assigned_regions: Array.isArray(agent.assignedRegions) ? agent.assignedRegions : [],
+        completed_tasks: Number(agent.completedDeliveries ?? agent.completed_deliveries ?? 0),
+        rating: Number(agent.delivery_rating ?? agent.customerRating ?? 0),
+        account_activated_at: agent.accountActivatedAt || agent.createdAt || null,
+      },
+    };
+  },
+
+  async updateProfile(
+    agentIdentifier: string | number,
+    payload: { is_available?: boolean; vehicle_type?: string; vehicle_number?: string; city?: string; state?: string },
+  ) {
+    const db = getMongoDb();
+    const filter = buildWorkerFilter(agentIdentifier);
+    const nowIso = new Date().toISOString();
+    const updates: Record<string, unknown> = { updatedAt: nowIso, updated_at: nowIso };
+
+    if (payload.is_available !== undefined) {
+      updates.delivery_is_available = Boolean(payload.is_available);
+      updates.online = Boolean(payload.is_available);
+    }
+    if (payload.vehicle_type !== undefined) {
+      updates.deliver_agent_vehicle_type = payload.vehicle_type.trim();
+      updates.delivery_vehicle_type = payload.vehicle_type.trim();
+    }
+    if (payload.vehicle_number !== undefined) {
+      updates.deliver_agent_vehicle_number = payload.vehicle_number.trim();
+      updates.delivery_vehicle_number = payload.vehicle_number.trim();
+    }
+    if (payload.city !== undefined) updates.city = payload.city.trim();
+    if (payload.state !== undefined) updates.state = payload.state.trim();
+
+    await db.collection('delivery_agents').updateOne(filter, { $set: updates });
+    return this.getProfile(agentIdentifier);
   },
 };

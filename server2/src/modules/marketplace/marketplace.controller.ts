@@ -73,6 +73,7 @@ export async function getShopsController(
 ): Promise<void> {
   try {
     const { params, isStructuredQuery } = extractCatalogQuery(req);
+    res.setHeader('Cache-Control', 'no-store');
     if (isStructuredQuery) {
       const result = await marketplaceService.queryShops(params);
       sendSuccess(res, 200, 'Shops fetched successfully.', result);
@@ -124,6 +125,7 @@ export async function getProductsController(
 ): Promise<void> {
   try {
     const { params, isStructuredQuery } = extractCatalogQuery(req);
+    res.setHeader('Cache-Control', 'no-store');
     if (isStructuredQuery) {
       const result = await marketplaceService.queryProducts(params);
       sendSuccess(res, 200, 'Products fetched successfully.', result);
@@ -175,6 +177,7 @@ export async function getServicesController(
 ): Promise<void> {
   try {
     const { params, isStructuredQuery } = extractCatalogQuery(req);
+    res.setHeader('Cache-Control', 'no-store');
     if (isStructuredQuery) {
       const result = await marketplaceService.queryServices(params);
       sendSuccess(res, 200, 'Services fetched successfully.', result);
@@ -202,6 +205,7 @@ export async function getServiceByIdController(
 ): Promise<void> {
   try {
     const service_id = typeof req.params.id === 'string' ? req.params.id : '';
+    res.setHeader('Cache-Control', 'no-store');
 
     if (!service_id) {
       throw new AppError(400, 'Service id is required.');
@@ -226,6 +230,7 @@ export async function getProvidersController(
 ): Promise<void> {
   try {
     const { params, isStructuredQuery } = extractCatalogQuery(req);
+    res.setHeader('Cache-Control', 'no-store');
     if (isStructuredQuery) {
       const result = await marketplaceService.queryProviders(params);
       sendSuccess(res, 200, 'Providers fetched successfully.', result);

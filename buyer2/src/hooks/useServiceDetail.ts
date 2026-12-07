@@ -86,7 +86,8 @@ function inferServiceType(service: ServiceData): string {
 function estimateNextSlot(service: ServiceData): string {
   const slots = service.availability?.timeSlots ?? [];
   const days = service.availability?.days ?? [];
-  if (service.status !== "active" || slots.length === 0) {
+  const serviceStatus = (service.service_status ?? service.status ?? "").toLowerCase();
+  if ((serviceStatus !== "active" && serviceStatus !== "published") || slots.length === 0) {
     return "No immediate slot";
   }
 
@@ -266,21 +267,23 @@ export function useServiceDetail(
     const slots = service.availability?.timeSlots ?? [];
     return provider?.availability?.workingHours ?? (slots.length > 0 ? `${slots[0]} onwards` : "By appointment");
   }, [provider?.availability?.workingHours, service.availability?.timeSlots]);
-  const holidayMode = service.status !== "active" || provider?.status === "on_leave";
+  const resolvedServiceStatus = (service.service_status ?? service.status ?? "").toLowerCase();
+  const isServiceActive = resolvedServiceStatus === "active" || resolvedServiceStatus === "published";
+  const holidayMode = !isServiceActive || provider?.status === "on_leave";
   const responseRate = useMemo(
     () => provider?.stats?.responseRate ?? 0,
     [provider?.stats?.responseRate],
   );
   const bookingCount = Number(service.bookingCount ?? 0);
   const realtimeAvailability = useMemo(() => {
-    if (service.status !== "active") {
+    if (!isServiceActive) {
       return "Provider is currently not taking live bookings";
     }
     if (bookingCount > 0) {
       return `${bookingCount.toLocaleString()} total bookings completed • Accepting new requests`;
     }
     return "Accepting new booking requests";
-  }, [bookingCount, service.status]);
+  }, [bookingCount, isServiceActive]);
   const durationMinutes = service.service_duration_minutes ?? service.duration?.estimatedMinutes ?? 60;
   const durationMaxMinutes = service.duration?.maxMinutes ?? durationMinutes * 2;
 
@@ -295,8 +298,8 @@ export function useServiceDetail(
   );
   const serviceTypeLabel = useMemo(() => inferServiceType(service), [service]);
   const availabilityLabel = useMemo(
-    () => (service.status === "active" ? "Available for booking" : "Temporarily unavailable"),
-    [service.status],
+    () => (isServiceActive ? "Available for booking" : "Temporarily unavailable"),
+    [isServiceActive],
   );
   const nextAvailableSlot = useMemo(() => estimateNextSlot(service), [service]);
   const calendarDays = useMemo(

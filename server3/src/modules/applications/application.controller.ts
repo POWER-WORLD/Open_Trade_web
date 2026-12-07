@@ -47,7 +47,7 @@ export async function getEligibleShopsController(req: Request, res: Response, ne
   try {
     const role = typeof req.query.role === 'string' ? req.query.role : undefined;
     const shops = await applicationService.getEligibleShops(role);
-    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=30');
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=15');
     sendSuccess(res, 200, 'Eligible shops fetched.', shops);
   } catch (error) {
     next(error);

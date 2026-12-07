@@ -28,10 +28,18 @@ export interface SerializedApplicationDraft extends Record<string, unknown> {
 type AuthSessionUser = {
   role: string;
   employee_id?: string;
+  deliver_agent_id?: string;
+  executor_id?: string;
   employeeId?: string;
+  shop_id?: string | null;
+  shop_name?: string | null;
   name: string;
   email: string;
   status: string;
+  must_change_password?: boolean;
+  mustChangePassword?: boolean;
+  is_temporary_password?: boolean;
+  isTemporaryPassword?: boolean;
 };
 
 interface RawStatusLog {
@@ -82,22 +90,31 @@ function normalizeRole(role: string): ApplicationRole {
 
 function normalizeLoginResult(
   token: string,
-  user: AuthSessionUser & { mustChangePassword?: boolean; isTemporaryPassword?: boolean },
+  user: AuthSessionUser,
   mustChangePasswordOverride?: boolean
 ): ApplicationLoginResult {
   const mustChange = typeof mustChangePasswordOverride === "boolean"
     ? mustChangePasswordOverride
-    : Boolean(user.mustChangePassword);
+    : Boolean(user.must_change_password ?? user.mustChangePassword);
+
+  const workerId =
+    user.employee_id ??
+    user.deliver_agent_id ??
+    user.executor_id ??
+    user.employeeId ??
+    "";
 
   return {
     token,
     role: normalizeRole(user.role),
-    employeeId: user.employee_id ?? user.employeeId ?? "",
+    employeeId: workerId,
+    shop_id: user.shop_id ?? null,
+    shop_name: user.shop_name ?? null,
     status: user.status,
     name: user.name,
     email: user.email,
     mustChangePassword: mustChange,
-    isTemporaryPassword: user.isTemporaryPassword ?? mustChange,
+    isTemporaryPassword: user.is_temporary_password ?? user.isTemporaryPassword ?? mustChange,
   };
 }
 
@@ -121,11 +138,15 @@ export function serializeApplicationFiles(documents: Array<{ type: ApplicationUp
   );
 }
 
-export async function fetchEligibleShops(role?: ApplicationRole, signal?: AbortSignal): Promise<ShopOption[]> {
+export async function fetchEligibleShops(
+  role?: ApplicationRole,
+  signal?: AbortSignal,
+  forceRefresh = false
+): Promise<ShopOption[]> {
   const cacheKey = role ?? "all";
   const now = Date.now();
   const cached = shopsCache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
+  if (!forceRefresh && cached && cached.expiresAt > now) {
     return cached.data;
   }
 
@@ -134,17 +155,33 @@ export async function fetchEligibleShops(role?: ApplicationRole, signal?: AbortS
   }
 
   let pending = shopsInFlight.get(cacheKey);
-  if (!pending) {
+  if (!pending || forceRefresh) {
     const query = role ? `?role=${encodeURIComponent(role)}` : "";
-    pending = apiRequest<ApiResponse<ShopOption[]>>(`/applications/shops${query}`)
+    pending = apiRequest<ApiResponse<Record<string, unknown>[]>>(`/applications/shops${query}`, { cache: "no-store" })
       .then((response) => {
-        const list = Array.isArray(response.data) ? response.data : [];
+        const rawList = Array.isArray(response.data) ? response.data : [];
+        const list: ShopOption[] = rawList.map((raw) => {
+          const shopType = String(raw.shop_type || raw.shopType || "goods") as ShopOption["shopType"];
+          const sellerTypeLabel = String(
+            raw.seller_type_label ||
+              raw.sellerTypeLabel ||
+              (shopType === "hybrid_seller" ? "Hybrid Seller" : shopType === "services" ? "Services Seller" : "Goods Seller")
+          );
+          return {
+            shop_id: String(raw.shop_id || ""),
+            seller_id: String(raw.seller_id || ""),
+            shop_name: String(raw.shop_name || "Merchant Store"),
+            shopType,
+            sellerTypeLabel,
+            shopStatus: String(raw.shop_status || raw.shopStatus || "active"),
+            city: raw.city ? String(raw.city) : undefined,
+            state: raw.state ? String(raw.state) : undefined,
+            address: raw.address ? String(raw.address) : undefined,
+            description: raw.description ? String(raw.description) : undefined,
+          };
+        });
         shopsCache.set(cacheKey, { data: list, expiresAt: Date.now() + SHOP_CACHE_TTL_MS });
         return list;
-      })
-      .catch((error) => {
-        console.error("[applications] Failed to fetch eligible shops:", error);
-        return [];
       })
       .finally(() => {
         shopsInFlight.delete(cacheKey);
@@ -240,8 +277,15 @@ export async function loginEmployee(payload: { employeeId: string; password: str
     })
   });
 
-  const dataWithFlag = response.data as ApiLoginResponse["data"] & { mustChangePassword?: boolean };
-  const mustChange = dataWithFlag.mustChangePassword ?? response.data.user?.mustChangePassword;
+  const dataWithFlag = response.data as ApiLoginResponse["data"] & {
+    must_change_password?: boolean;
+    mustChangePassword?: boolean;
+  };
+  const mustChange =
+    dataWithFlag.must_change_password ??
+    dataWithFlag.mustChangePassword ??
+    response.data.user?.must_change_password ??
+    response.data.user?.mustChangePassword;
   return normalizeLoginResult(response.data.token, response.data.user, mustChange);
 }
 

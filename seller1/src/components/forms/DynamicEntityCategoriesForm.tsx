@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'react-hot-toast';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -69,12 +69,18 @@ const toReadableLabel = (value = ''): string =>
 const buildZodSchema = (
   sections: EntityFormSection[],
   primaryNameField: 'productName' | 'serviceName',
-  primaryLabel: string
+  primaryLabel: string,
+  isService: boolean
 ) => {
   const shape: Record<string, z.ZodTypeAny> = {
-    [primaryNameField]: z.string().min(3, `${primaryLabel} must be at least 3 characters`),
-    description: z.string().min(15, 'Description must be at least 15 characters'),
+    [primaryNameField]: z.string().trim().min(3, `${primaryLabel} must be at least 3 characters`),
+    description: z.string().trim().min(15, 'Description must be at least 15 characters'),
   };
+
+  if (isService) {
+    shape.service_status = z.enum(['active', 'inactive']).optional();
+    shape.service_visibility = z.enum(['public', 'private']).optional();
+  }
 
   sections.forEach((section) => {
     section.fields.forEach((field) => {
@@ -85,12 +91,22 @@ const buildZodSchema = (
 
       if (field.type === 'number') {
         const minValue = typeof field.defaultValue === 'number' ? field.defaultValue : 0;
-        shape[name] = field.required
-          ? z.number().min(minValue, `${field.label} cannot be negative`)
-          : z.number().optional();
+        const baseNum = z.number({
+          required_error: `${field.label.replace(/\s*\*$/, '')} is required`,
+          invalid_type_error: `${field.label.replace(/\s*\*$/, '')} must be a valid number`,
+        }).min(minValue, `${field.label.replace(/\s*\*$/, '')} cannot be less than ${minValue}`);
+
+        shape[name] = z.preprocess(
+          (val) => {
+            if (val === '' || val === null || val === undefined) return undefined;
+            const parsed = Number(val);
+            return Number.isNaN(parsed) ? undefined : parsed;
+          },
+          field.required ? baseNum : baseNum.optional()
+        );
       } else {
         shape[name] = field.required
-          ? z.string().min(1, `${field.label} is required`)
+          ? z.string().trim().min(1, `${field.label.replace(/\s*\*$/, '')} is required`)
           : z.string().optional();
       }
     });
@@ -144,9 +160,11 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
   const listRoute = isService ? '/seller/services' : '/seller/products';
   const moduleLabel = isService ? 'Service Management' : 'Product Management';
 
+  const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [selectedType, setSelectedType] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [formFeedback, setFormFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
   const availableTypes = useMemo(() => {
     return (config.under_products || []).map((key) => {
@@ -174,14 +192,15 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
   }, [selectedType, availableTypes]);
 
   const schema = useMemo(
-    () => buildZodSchema(activeSections, primaryNameField, primaryLabel),
-    [activeSections, primaryNameField, primaryLabel]
+    () => buildZodSchema(activeSections, primaryNameField, primaryLabel, isService),
+    [activeSections, primaryNameField, primaryLabel, isService]
   );
 
   const defaultValues = useMemo(() => {
     const defaults: Record<string, any> = {
       description: '',
       [primaryNameField]: '',
+      ...(isService ? { service_status: 'active', service_visibility: 'public' } : {}),
     };
 
     activeSections.forEach((section) => {
@@ -191,13 +210,13 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
           field.defaultValue !== undefined
             ? field.defaultValue
             : field.type === 'number'
-            ? 0
+            ? undefined
             : '';
       });
     });
 
     return defaults;
-  }, [activeSections, primaryNameField]);
+  }, [activeSections, primaryNameField, isService]);
 
   const {
     register,
@@ -215,7 +234,7 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
     ? editPayload?.service_images || editPayload?.images
     : editPayload?.product_images || editPayload?.images;
 
-  const { images, handleImagesChange, getImagePayload } = useProductImages(
+  const { images, handleImagesChange, getImagePayload, resetImages } = useProductImages(
     initialImages,
     imageFieldName
   );
@@ -239,8 +258,12 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
       if (resolvedName) dataToReset[primaryNameField] = resolvedName;
       if (resolvedDesc) dataToReset.description = resolvedDesc;
       if (editPayload.productType) dataToReset.productType = editPayload.productType;
+      if (isService) {
+        dataToReset.service_status = editPayload.service_status === 'inactive' ? 'inactive' : 'active';
+        dataToReset.service_visibility = editPayload.service_visibility === 'private' ? 'private' : 'public';
+      }
 
-      reset(dataToReset);
+      reset({ ...defaultValues, ...dataToReset });
     }
   }, [editPayload, defaultValues, reset, isService, primaryNameField]);
 
@@ -260,6 +283,7 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
 
   const onSubmit = async (data: Record<string, any>) => {
     setSubmitting(true);
+    setFormFeedback(null);
 
     try {
       const normalizedCategories = normalizeRequiredCategories(
@@ -273,8 +297,12 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
             categories: normalizedCategories,
             subcategories: normalizedSubcategories,
             productType: selectedType,
-            service_name: data.serviceName,
-            service_description: data.description,
+            service_name: String(data.serviceName || '').trim(),
+            service_description: String(data.description || '').trim(),
+            service_price: Number(data.service_price ?? data.price ?? 0),
+            service_status: data.service_status === 'inactive' ? 'inactive' : 'active',
+            service_visibility: data.service_visibility === 'private' ? 'private' : 'public',
+            location: String(data.location || data.serviceCoverage || '').trim(),
             ...data,
             ...getImagePayload(),
           }
@@ -282,8 +310,8 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
             categories: normalizedCategories,
             subcategories: normalizedSubcategories,
             productType: selectedType,
-            product_name: data.productName,
-            product_description: data.description,
+            product_name: String(data.productName || '').trim(),
+            product_description: String(data.description || '').trim(),
             ...data,
             ...getImagePayload(),
           };
@@ -292,19 +320,52 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
         ? (window as any).__submitSellerService
         : (window as any).__submitSellerProduct;
 
-      await submitHandler?.(payload);
-      toast.success(`${entityNoun} saved successfully`);
-      reset();
-    } catch (error) {
-      toast.error(`Failed to save ${entityNoun.toLowerCase()}`);
+      if (typeof submitHandler !== 'function') {
+        throw new Error(`${entityNoun} submission handler is not ready. Please reload and try again.`);
+      }
+
+      await submitHandler(payload);
+      const successMsg = `${entityNoun} saved successfully`;
+      setFormFeedback({ type: 'success', message: successMsg });
+      toast.success(successMsg);
+      reset(defaultValues, { keepDirty: false, keepValues: false });
+      resetImages();
+      navigate(listRoute);
+    } catch (error: any) {
+      const apiValidationErrors = Array.isArray(error?.payload?.errors)
+        ? error.payload.errors.map((e: any) => e?.message).filter(Boolean).join('; ')
+        : '';
+      const errorMsg = apiValidationErrors || error?.message || `Failed to save ${entityNoun.toLowerCase()}`;
+      setFormFeedback({ type: 'error', message: errorMsg });
+      toast.error(errorMsg);
       console.error(`[DynamicEntityCategoriesForm] ${entityNoun} save failed:`, error);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const onInvalid = () => {
-    toast.error('Please fill all required fields correctly');
+  const onInvalid = (formErrors: FieldErrors<Record<string, any>>) => {
+    const entries = Object.entries(formErrors);
+    const messages = entries
+      .map(([, err]) =>
+        err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+          ? err.message
+          : ''
+      )
+      .filter(Boolean);
+    const summary = messages.length > 0
+      ? messages.join(' • ')
+      : 'Please fill all required fields correctly.';
+
+    setFormFeedback({ type: 'error', message: summary });
+    toast.error(messages[0] || 'Please fill all required fields correctly');
+
+    const firstFieldKey = entries[0]?.[0];
+    if (firstFieldKey && typeof document !== 'undefined') {
+      const target = document.querySelector(`[name="${firstFieldKey}"]`) as HTMLElement | null;
+      target?.focus();
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
 
   const selectedLabel = useMemo(() => {
@@ -338,6 +399,25 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
           </>
         }
       />
+
+      {formFeedback && (
+        <div
+          role={formFeedback.type === 'error' ? 'alert' : 'status'}
+          className={cn(
+            'flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium',
+            formFeedback.type === 'error'
+              ? 'border-destructive/40 bg-destructive/10 text-destructive'
+              : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+          )}
+        >
+          {formFeedback.type === 'error' ? (
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{formFeedback.message}</span>
+        </div>
+      )}
 
       {/* Type Search & Selection Section */}
       <div className="relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm">
@@ -549,17 +629,61 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
           ))}
 
           <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="mb-3 text-lg font-semibold text-foreground">Detailed Description</h2>
+            <h2 className="mb-1 text-lg font-semibold text-foreground">Detailed Description *</h2>
+            <p className="mb-3 text-xs text-muted-foreground">Minimum 15 characters required.</p>
             <RichTextEditor
               value={watch('description') || ''}
               onChange={(value: string) =>
                 setValue('description', value, { shouldDirty: true, shouldValidate: true })
               }
               minHeight={170}
-              placeholder={`Document complete ${entityNoun.toLowerCase()} details...`}
+              placeholder={`Document complete ${entityNoun.toLowerCase()} details (minimum 15 characters)...`}
               error={errors.description?.message as string | undefined}
             />
           </div>
+
+          {isService && (
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm space-y-4">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Live Booking &amp; Visibility</h2>
+                <p className="text-xs text-muted-foreground">
+                  Control whether buyers can book this service immediately on the storefront.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <FormSelect
+                  name="service_status"
+                  label="Live Booking Availability *"
+                  options={[
+                    { value: 'active', label: 'Active — Taking Live Bookings' },
+                    { value: 'inactive', label: 'Inactive — Paused' },
+                  ]}
+                  value={watch('service_status') || 'active'}
+                  onChange={(event) =>
+                    setValue('service_status', event.target.value, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                />
+                <FormSelect
+                  name="service_visibility"
+                  label="Catalog Visibility *"
+                  options={[
+                    { value: 'public', label: 'Public — Listed in Marketplace' },
+                    { value: 'private', label: 'Private — Direct Link Only' },
+                  ]}
+                  value={watch('service_visibility') || 'public'}
+                  onChange={(event) =>
+                    setValue('service_visibility', event.target.value, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
 
           <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
             <h2 className="mb-4 text-lg font-semibold text-foreground">{entityNoun} Images</h2>

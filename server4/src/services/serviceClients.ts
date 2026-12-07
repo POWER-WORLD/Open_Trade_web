@@ -359,28 +359,42 @@ export const workforceApiClient = {
   },
 
   async createDeliveryAssignment(payload: Record<string, unknown>) {
-    const data = await fetchFromService(
-      env.DELIVERY_BACKEND_URL,
-      '/api/internal/workforce/assignments/delivery',
-      env.DELIVERY_INTERNAL_API_KEY,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
+    const url = `${normalizeBaseUrl(env.DELIVERY_BACKEND_URL)}/api/internal/workforce/assignments/delivery`;
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(env.INTERNAL_SERVICE_TIMEOUT_MS),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': sanitizeKey(env.DELIVERY_INTERNAL_API_KEY),
       },
-    );
-    return data?.data || null;
+      body: JSON.stringify(payload),
+    });
+    const json = (await response.json().catch(() => null)) as any;
+    if (!response.ok) {
+      const err = new Error(json?.message || `Delivery assignment failed (${response.status})`);
+      (err as any).statusCode = response.status;
+      throw err;
+    }
+    return json?.data || null;
   },
 
   async createServiceAssignment(payload: Record<string, unknown>) {
-    const data = await fetchFromService(
-      env.DELIVERY_BACKEND_URL,
-      '/api/internal/workforce/assignments/service',
-      env.DELIVERY_INTERNAL_API_KEY,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
+    const url = `${normalizeBaseUrl(env.DELIVERY_BACKEND_URL)}/api/internal/workforce/assignments/service`;
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(env.INTERNAL_SERVICE_TIMEOUT_MS),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': sanitizeKey(env.DELIVERY_INTERNAL_API_KEY),
       },
-    );
-    return data?.data || null;
+      body: JSON.stringify(payload),
+    });
+    const json = (await response.json().catch(() => null)) as any;
+    if (!response.ok) {
+      const err = new Error(json?.message || `Service assignment failed (${response.status})`);
+      (err as any).statusCode = response.status;
+      throw err;
+    }
+    return json?.data || null;
   },
 };

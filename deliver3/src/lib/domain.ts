@@ -87,11 +87,11 @@ export function getPortalConfig(role: PortalRole): PortalMetadataConfig {
   if (role === "service-executor") {
     return {
       role: "service-executor",
-      portalName: "Service Executer Portal",
+      portalName: "Service Executor Portal",
       badgeLabel: "Service Specialist Console",
       tagline: "Dedicated gateway for certified technicians and on-demand service specialists.",
       title: "Service Specialist Console",
-      metaTitle: "Service Executer Portal Sign In • OpenedTrade Workforce",
+      metaTitle: "Service Executor Portal Sign In • OpenedTrade Workforce",
       metaDescription:
         "Sign in to access your OpenedTrade Service Specialist Console. Manage customer bookings, service appointments, proofs of completion, and payout balances.",
       identifierLabel: "Operator ID or Registered Email",
@@ -157,7 +157,7 @@ export function getPortalConfig(role: PortalRole): PortalMetadataConfig {
     dashboardPath: "/delivery/dashboard",
     alternatePortal: {
       role: "service-executor",
-      label: "Service Executer Portal",
+      label: "Service Executor Portal",
       description: "Looking for field services? Sign in as a Service Specialist",
       url: BRAND_DOMAINS.serviceExecuter.com,
     },

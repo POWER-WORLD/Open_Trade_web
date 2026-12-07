@@ -34,22 +34,28 @@ export default function NotificationRail({ title, items }: NotificationRailProps
       </div>
       <Divider className="border-slate-200" />
       <div className="space-y-3">
-        {items.map((item) => (
-          <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 transition-all duration-200 hover:border-amber-200 hover:bg-amber-50/40">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-              <ShieldCheck className="h-4 w-4 text-amber-500" />
-              <span>{formatTaxonomyList(item.categories, "General")}</span>
-            </div>
-            <p className="mt-2 text-sm font-bold text-slate-900">{item.title}</p>
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-              <div className="flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5" />
-                <span>{item.location}</span>
-              </div>
-              <span>{formatTime(item.time)}</span>
-            </div>
+        {items.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
+            No notifications for your account yet.
           </div>
-        ))}
+        ) : (
+          items.map((item) => (
+            <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 transition-all duration-200 hover:border-amber-200 hover:bg-amber-50/40">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <ShieldCheck className="h-4 w-4 text-amber-500" />
+                <span>{formatTaxonomyList(item.categories, "General")}</span>
+              </div>
+              <p className="mt-2 text-sm font-bold text-slate-900">{item.title}</p>
+              <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>{item.location}</span>
+                </div>
+                <span>{formatTime(item.time)}</span>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </Card>
   );

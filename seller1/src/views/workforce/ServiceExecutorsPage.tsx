@@ -80,7 +80,7 @@ function ExecutorDetailModal({
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
               <span className="text-xs text-muted-foreground font-medium">Completed Jobs</span>
-              <p className="text-xl font-bold text-foreground mt-0.5">{executor.completedServices ?? 0}</p>
+              <p className="text-xl font-bold text-foreground mt-0.5">{executor.completed_services ?? executor.completedServices ?? 0}</p>
             </div>
             <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
               <span className="text-xs text-muted-foreground font-medium">Customer Rating</span>
@@ -204,7 +204,7 @@ function ExecutorCard({
       {/* Stats */}
       <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-3 gap-2 relative z-10">
         <div className="text-center">
-          <p className="text-base font-bold text-slate-900">{executor.completedServices ?? 0}</p>
+          <p className="text-base font-bold text-slate-900">{executor.completed_services ?? executor.completedServices ?? 0}</p>
           <p className="text-[11px] text-slate-400 font-medium">Services</p>
         </div>
         <div className="text-center border-x border-slate-100">

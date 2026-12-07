@@ -39,6 +39,7 @@ import {
   rejectServiceApplication,
   requestResubmissionServiceApplication,
 } from '@/services/workforceService';
+import { resolveAuthoritativeTrustScore } from '@/components/workforce/WorkforceOnboardingUtils';
 
 // ─── Interfaces & Types ───────────────────────────────────────────────────────
 
@@ -189,18 +190,14 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
   const [rejectionNotes, setRejectionNotes] = useState<string>('');
   const [resubmissionDefects, setResubmissionDefects] = useState<string[]>(['driving_license']);
   const [resubmissionInstructions, setResubmissionInstructions] = useState<string>('');
+  const [testUnverifiedOverride, setTestUnverifiedOverride] = useState<boolean>(false);
+  const [overrideReason, setOverrideReason] = useState<string>('');
 
-  // Calculate Automated Trust Score (0-100%)
-  const calculatedTrustScore = useMemo(() => {
-    let score = 30; // base for completing registration
-    if (phone && phone.length >= 10) score += 15;
-    if (email && email.includes('@')) score += 10;
-    if (application.uploads && application.uploads.length >= 2) score += 20;
-    if (isDelivery && (deliveryApp?.delivery_vehicle_number || draft.delivery_vehicle_number)) score += 15;
-    if (!isDelivery && (serviceApp?.skills || draft.skills)) score += 15;
-    if (application.city && application.address_pin_code) score += 10;
-    return Math.min(score, 100);
-  }, [application, isDelivery, phone, email, deliveryApp, draft, serviceApp]);
+  // Authoritative Trust Score (matches queue card)
+  const calculatedTrustScore = useMemo(
+    () => resolveAuthoritativeTrustScore(application, role),
+    [application, role]
+  );
 
   // Checklist completion percentage
   const checklistCompletion = useMemo(() => {
@@ -209,6 +206,20 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     const completed = keys.filter((k) => checklist[k]).length;
     return Math.round((completed / total) * 100);
   }, [checklist]);
+
+  // Uploaded docs list from application or draft (never invent mock verification files)
+  const uploads: ApplicationUploadItem[] = useMemo(() => {
+    if (Array.isArray(application.uploads) && application.uploads.length > 0) {
+      return application.uploads;
+    }
+    if (Array.isArray(draft.uploads) && draft.uploads.length > 0) {
+      return draft.uploads as ApplicationUploadItem[];
+    }
+    return [];
+  }, [application.uploads, draft.uploads]);
+
+  const meetsStandardVerification = uploads.length > 0 && checklistCompletion === 100;
+  const canSubmitApproval = meetsStandardVerification || (testUnverifiedOverride && overrideReason.trim().length >= 5);
 
   // ─── Actions Handlers ───────────────────────────────────────────────────────
 
@@ -219,15 +230,28 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
       return;
     }
 
+    if (!meetsStandardVerification) {
+      if (!testUnverifiedOverride) {
+        toast.error('Standard approval requires supporting documents and 100% due-diligence checklist completion.');
+        return;
+      }
+      if (overrideReason.trim().length < 5) {
+        toast.error('Please enter an audit reason (minimum 5 characters) for Test / Unverified QA Override.');
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
       const payload = {
-        tempPassword: cleanPassword,
-        reviewNotes: sellerNotes || 'Approved by shop owner after verified document audit.',
-        assignedRegions: assignedRegions.split(',').map((r) => r.trim()).filter(Boolean),
+        temporary_password: cleanPassword,
+        review_notes: sellerNotes || (testUnverifiedOverride
+          ? `QA Override: ${overrideReason.trim()}`
+          : 'Approved by shop owner after verified document audit.'),
+        assigned_regions: assignedRegions.split(',').map((r) => r.trim()).filter(Boolean),
         categories: categoriesInput.split(',').map((c) => c.trim()).filter(Boolean),
-        compensationRate,
-        verificationChecklist: {
+        compensation_rate: compensationRate,
+        verification_checklist: {
           idVerified: checklist.identityVerified,
           licenseVerified: isDelivery ? checklist.licenseOrTradeVerified : undefined,
           tradeVerified: !isDelivery ? checklist.licenseOrTradeVerified : undefined,
@@ -235,16 +259,32 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
           addressVerified: checklist.addressVerified,
           backgroundVerified: checklist.backgroundVerified,
         },
-        trustScore: calculatedTrustScore,
+        trust_score: calculatedTrustScore,
+        ...(testUnverifiedOverride && !meetsStandardVerification
+          ? {
+              test_unverified_override: true,
+              override_reason: overrideReason.trim(),
+            }
+          : {}),
       };
 
-      if (isDelivery) {
-        await approveDeliveryApplication(application.applicationId, payload, token);
-      } else {
-        await approveServiceApplication(application.applicationId, payload, token);
-      }
+      const result = isDelivery
+        ? await approveDeliveryApplication(application.applicationId, payload, token)
+        : await approveServiceApplication(application.applicationId, payload, token);
 
-      toast.success(`${isDelivery ? 'Delivery Agent' : 'Service Executor'} approved & activated successfully!`);
+      const approvedData = result?.data as
+        | { employee_id?: string; deliver_agent_id?: string; executor_id?: string; employeeId?: string }
+        | undefined;
+      const workerId =
+        approvedData?.employee_id ||
+        approvedData?.deliver_agent_id ||
+        approvedData?.executor_id ||
+        approvedData?.employeeId;
+      toast.success(
+        workerId
+          ? `${isDelivery ? 'Delivery Agent' : 'Service Executor'} approved (${workerId})!`
+          : `${isDelivery ? 'Delivery Agent' : 'Service Executor'} approved & activated successfully!`
+      );
       setShowApproveConfirm(false);
       onDecisionComplete();
       onClose();
@@ -314,16 +354,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     }
   };
 
-  // Uploaded docs list from application or draft (never invent mock verification files)
-  const uploads: ApplicationUploadItem[] = useMemo(() => {
-    if (Array.isArray(application.uploads) && application.uploads.length > 0) {
-      return application.uploads;
-    }
-    if (Array.isArray(draft.uploads) && draft.uploads.length > 0) {
-      return draft.uploads as ApplicationUploadItem[];
-    }
-    return [];
-  }, [application.uploads, draft.uploads]);
+  // Upload parsing completed above; render dialog below
 
   return (
     <div
@@ -974,7 +1005,49 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               <p>• Official Employee ID will be generated</p>
               <p>• Temporary password ({tempPassword}) assigned</p>
               <p>• Linked to your shop ({application.shopName || 'Active Store'})</p>
+              <p>• Uploaded documents: {uploads.length} • Checklist: {checklistCompletion}%</p>
             </div>
+
+            {!meetsStandardVerification && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs space-y-3">
+                <div className="flex items-start gap-2 text-amber-900">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div>
+                    <p className="font-bold">Standard Verification Incomplete</p>
+                    <p className="mt-0.5 text-amber-800">
+                      Standard approval requires at least 1 supporting document ({uploads.length} uploaded) and a 100% Due Diligence Checklist ({checklistCompletion}% complete).
+                    </p>
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 font-semibold text-amber-950 cursor-pointer pt-1 border-t border-amber-200">
+                  <input
+                    type="checkbox"
+                    checked={testUnverifiedOverride}
+                    onChange={(e) => setTestUnverifiedOverride(e.target.checked)}
+                    className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Test / Unverified QA Override</span>
+                </label>
+
+                {testUnverifiedOverride && (
+                  <div>
+                    <label htmlFor="qa-override-reason" className="block font-semibold text-amber-950 mb-1">
+                      Audited Override Reason *
+                    </label>
+                    <input
+                      id="qa-override-reason"
+                      type="text"
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="e.g. QA synthetic worker verification test"
+                      className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -985,11 +1058,15 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               </button>
               <button
                 type="button"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !canSubmitApproval}
                 onClick={handleApprove}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? 'Onboarding...' : 'Confirm Approval'}
+                {isSubmitting
+                  ? 'Onboarding...'
+                  : !meetsStandardVerification && testUnverifiedOverride
+                  ? 'Confirm QA Override Approval'
+                  : 'Confirm Approval'}
               </button>
             </div>
           </div>

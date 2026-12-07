@@ -33,8 +33,13 @@ import {
   fetchServiceApplications,
   submitServiceApplication,
   ServiceApplication,
+  ApplicationUploadItem,
 } from '@/services/workforceService';
 import { ApplicationVerificationModal } from '@/components/workforce/ApplicationVerificationModal';
+import {
+  resolveAuthoritativeTrustScore,
+  WorkforceDocumentUploadsField,
+} from '@/components/workforce/WorkforceOnboardingUtils';
 
 // ─── Status Visual Styles ────────────────────────────────────────────────────
 
@@ -64,15 +69,11 @@ function ApplicationCard({
   const skills = draft.skills || (application.categories || []).join(', ') || 'General Service Technician';
   const experience = draft.yearsOfExperience || application.experienceYears || '2+ yrs';
 
-  // Calculate algorithmic trust score
-  const trustScore = useMemo(() => {
-    let score = 30;
-    if (phone && phone.length >= 10) score += 20;
-    if (email && email.includes('@')) score += 15;
-    if (application.uploads && application.uploads.length > 0) score += 20;
-    if (draft.certifications) score += 15;
-    return Math.min(score, 100);
-  }, [application, phone, email, draft]);
+  // Authoritative Trust Score (identical across queue card and dossier)
+  const trustScore = useMemo(
+    () => resolveAuthoritativeTrustScore(application, 'service-executor'),
+    [application]
+  );
 
   return (
     <div
@@ -146,6 +147,7 @@ interface NewServiceModalProps {
 function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
   const { token } = useAuth() as any;
   const [submitting, setSubmitting] = useState(false);
+  const [uploads, setUploads] = useState<ApplicationUploadItem[]>([]);
   const [formData, setFormData] = useState({
     fullName: '',
     phone: '',
@@ -181,8 +183,20 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
 
     setSubmitting(true);
     try {
-      await submitServiceApplication(formData, token);
+      await submitServiceApplication(
+        {
+          ...formData,
+          provider_name: formData.fullName,
+          provider_phone_number: formData.phone,
+          provider_email: formData.email,
+          address_line_1: formData.address,
+          address_pin_code: formData.pincode,
+          uploads,
+        },
+        token
+      );
       toast.success('Service executor candidate registered successfully');
+      setUploads([]);
       onSuccess();
       onClose();
     } catch (error: any) {
@@ -305,6 +319,17 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
               />
             </div>
           </div>
+
+          <WorkforceDocumentUploadsField
+            slots={[
+              { type: 'profile_photo', label: 'Profile Photo' },
+              { type: 'government_id', label: 'Government ID' },
+              { type: 'certification', label: 'Trade Certification / License' },
+            ]}
+            uploads={uploads}
+            onChange={setUploads}
+            disabled={submitting}
+          />
       </form>
     </BaseModal>
   );

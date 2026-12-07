@@ -142,9 +142,16 @@ export function validateStatusTransition(
     return { valid: true, normalizedCurrent, normalizedTarget };
   }
 
-  // Check state machine transitions
+  // Check state machine transitions (delivery partners can advance assigned orders directly through fulfillment)
+  const isDeliveryForwardStep =
+    actorType === 'delivery' &&
+    ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'in_transit', 'out_for_delivery'].includes(
+      normalizedCurrent,
+    ) &&
+    ['shipped', 'in_transit', 'out_for_delivery', 'delivered'].includes(normalizedTarget);
+
   const allowed = VALID_STATUS_TRANSITIONS[normalizedCurrent] || [];
-  if (!allowed.includes(normalizedTarget)) {
+  if (!isDeliveryForwardStep && !allowed.includes(normalizedTarget)) {
     return {
       valid: false,
       normalizedCurrent,

@@ -16,8 +16,14 @@ export interface OpsUserProfile {
   id: string;
   employeeId: string;
   name: string;
+  email?: string;
+  phone?: string | null;
+  shop_id?: string | null;
+  shop_name?: string | null;
   role: OpsRole;
   status: AccountStatus;
+  mustChangePassword?: boolean;
+  must_change_password?: boolean;
 }
 
 export interface AuthSession {
@@ -36,13 +42,19 @@ export interface ApiLoginResponse {
   message: string;
   data: {
     token: string;
+    must_change_password?: boolean;
     mustChangePassword?: boolean;
     user: {
       role: ApiRole;
       employee_id: string;
+      deliver_agent_id?: string;
+      executor_id?: string;
+      shop_id?: string | null;
+      shop_name?: string | null;
       name: string;
       email: string;
       status: AccountStatus;
+      must_change_password?: boolean;
       mustChangePassword?: boolean;
     };
   };

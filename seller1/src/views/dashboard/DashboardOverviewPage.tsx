@@ -460,22 +460,35 @@ const DashboardOverviewPage: React.FC = () => {
                       ) : (
                         stats.orders.orders.map((order: any) => {
                           const order_id = String(order.order_id || '');
+                          const orderStatus = String(order.order_status || order.status || 'pending');
+                          const orderAmount = Number(order.order_total_amount ?? order.total_amount ?? 0);
+                          const safeAmount = Number.isFinite(orderAmount) ? orderAmount : 0;
+                          const currency = String(order.order_currency || order.currency || 'INR');
+                          const itemList = Array.isArray(order.order_items)
+                            ? order.order_items
+                            : Array.isArray(order.items)
+                            ? order.items
+                            : [];
+                          const paymentMethod = String(order.order_payment_method || order.payment_method || 'cod').toUpperCase();
+                          const paymentStatus = String(order.order_payment_status || order.payment_status || 'pending').replace(/_/g, ' ').toUpperCase();
                           return (
                             <div key={order_id} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-sm font-bold text-slate-800">#{order_id.slice(0, 8)}</span>
-                                  <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(order.status)}`}>
-                                    {order.status}
+                                  <span className="text-sm font-bold text-slate-800">{order.order_number || `#${order_id.slice(0, 8)}`}</span>
+                                  <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(orderStatus)}`}>
+                                    {orderStatus}
                                   </Badge>
                                 </div>
                                 <p className="text-xs text-slate-500 font-medium">
-                                  {order.items?.length || 1} item{order.items?.length > 1 ? 's' : ''} • {formatDateTime(order.created_at)}
+                                  {itemList.length || 1} item{itemList.length > 1 ? 's' : ''} • {formatDateTime(order.order_created_at || order.created_at)}
                                 </p>
                               </div>
                               <div className="text-right">
-                                <span className="text-sm font-extrabold text-slate-800">{formatCurrency(Number(order.total_amount))}</span>
-                                <p className="text-[10px] text-slate-400 font-medium uppercase">{order.payment_status || 'PREPAID'}</p>
+                                <span className="text-sm font-extrabold text-slate-800">{formatCurrency(safeAmount, currency)}</span>
+                                <p className="text-[10px] text-slate-500 font-medium uppercase">
+                                  {paymentMethod} • {paymentStatus}
+                                </p>
                               </div>
                             </div>
                           );
@@ -495,22 +508,27 @@ const DashboardOverviewPage: React.FC = () => {
                       ) : (
                         stats.bookings.bookings.map((booking: any) => {
                           const booking_id = String(booking.booking_id || '');
+                          const bookingStatus = String(booking.status || booking.booking_status || 'pending');
+                          const bookingPrice = Number(booking.price ?? booking.booking_amount ?? 0);
+                          const safePrice = Number.isFinite(bookingPrice) ? bookingPrice : 0;
+                          const currency = String(booking.currency || 'INR');
+                          const paymentStatus = String(booking.payment_status || 'pending').replace(/_/g, ' ').toUpperCase();
                           return (
                             <div key={booking_id} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2">
                                   <span className="text-sm font-bold text-slate-800">#{booking_id.slice(0, 8)}</span>
-                                  <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(booking.status)}`}>
-                                    {booking.status}
+                                  <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(bookingStatus)}`}>
+                                    {bookingStatus}
                                   </Badge>
                                 </div>
                                 <p className="text-xs text-slate-500 font-medium">
-                                  Slot: {booking.time_slot || ''} • {formatDateTime(booking.created_at)}
+                                  Slot: {booking.time_slot || 'Flexible'} • {formatDateTime(booking.booking_created_at || booking.created_at)}
                                 </p>
                               </div>
                               <div className="text-right">
-                                <span className="text-sm font-extrabold text-slate-800">{formatCurrency(Number(booking.price))}</span>
-                                <p className="text-[10px] text-slate-400 font-medium uppercase">{booking.payment_status || 'PREPAID'}</p>
+                                <span className="text-sm font-extrabold text-slate-800">{formatCurrency(safePrice, currency)}</span>
+                                <p className="text-[10px] text-slate-500 font-medium uppercase">{paymentStatus}</p>
                               </div>
                             </div>
                           );

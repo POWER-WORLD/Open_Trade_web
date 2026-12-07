@@ -194,36 +194,41 @@ export class ProductService {
     const initialPrice = Number(payload.product_price || 0);
     const initialStock = Number(payload.product_stock_quantity || 0);
 
-    await PriceInventoryManagement.create({
-      shop_id,
-      shopId: shop_id,
-      product_id: product.product_id,
-      productId: product.product_id,
-      pricing: {
-        currency: payload.currency || 'INR',
-        listPrice: initialPrice,
-        salePrice: initialPrice,
-        costPrice: Math.round(initialPrice * 0.5),
-        taxRate: 0,
-        discountType: 'none',
-        discountValue: 0
-      },
-      inventory: {
-        inventory_available_quantity: initialStock,
-        inventory_reserved_quantity: 0,
-        incomingStock: 0,
-        inventory_reorder_level: 5,
-        safetyStock: 2,
-        allowBackorder: false,
-        minOrderQty: 1,
-        maxOrderQty: 0
-      },
-      status: 'active',
-      updatedBy: seller_id || ''
-    });
+    try {
+      await PriceInventoryManagement.create({
+        shop_id,
+        shopId: shop_id,
+        product_id: product.product_id,
+        productId: product.product_id,
+        pricing: {
+          currency: payload.currency || 'INR',
+          listPrice: initialPrice,
+          salePrice: initialPrice,
+          costPrice: Math.round(initialPrice * 0.5),
+          taxRate: 0,
+          discountType: 'none',
+          discountValue: 0
+        },
+        inventory: {
+          inventory_available_quantity: initialStock,
+          inventory_reserved_quantity: 0,
+          incomingStock: 0,
+          inventory_reorder_level: 5,
+          safetyStock: 2,
+          allowBackorder: false,
+          minOrderQty: 1,
+          maxOrderQty: 0
+        },
+        status: 'active',
+        updated_by: seller_id || ''
+      });
+    } catch (invError) {
+      await Product.deleteOne({ product_id: product.product_id }).catch(() => {});
+      throw invError;
+    }
 
     await invalidateProductCaches(shop_id, seller_id);
-    dispatchSyncEvent('ProductCreated', product.product_id);
+    await dispatchSyncEvent('ProductCreated', product.product_id);
 
     return {
       message: 'Product added successfully',

@@ -102,7 +102,8 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
   }, [detail.plans, selectedPlanId]);
 
   const categoriesList = service.categories?.length ? service.categories : ["Service"];
-  const isBookable = service.status === "active";
+  const serviceStatus = (service.service_status ?? service.status ?? "").toLowerCase();
+  const isBookable = serviceStatus === "active" || serviceStatus === "published";
   const selectedPlanPrice = selectedPlan?.price ?? service.service_price ?? service.pricing?.basePrice ?? 0;
 
   const ensureAuthenticated = useCallback(() => {

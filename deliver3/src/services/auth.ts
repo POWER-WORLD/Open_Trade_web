@@ -16,13 +16,17 @@ export async function login(payload: LoginPayload): Promise<AuthSession> {
   });
 
   const user = response.data.user;
+  const workerId = user.employee_id || user.deliver_agent_id || user.executor_id || "";
 
   return {
     token: response.data.token,
     profile: {
-      id: user.employee_id,
-      employeeId: user.employee_id,
+      id: workerId,
+      employeeId: workerId,
       name: user.name,
+      email: user.email,
+      shop_id: user.shop_id ?? null,
+      shop_name: user.shop_name ?? null,
       role: fromApiRole(user.role),
       status: user.status
     }

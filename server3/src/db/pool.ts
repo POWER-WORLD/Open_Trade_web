@@ -161,24 +161,15 @@ export async function queryOne<T>(text: string, params?: unknown[]): Promise<T |
 }
 
 /**
- * Executes read-only queries against tables that may experience schema drift or absence
- * in legacy deployments, logging the exact PostgreSQL error before returning a safe fallback.
+ * Executes read-only queries and rethrows PostgreSQL errors so schema drift or query
+ * failures are never masked by silent empty fallbacks.
  */
-export async function safeReadQuery<T>(text: string, params?: unknown[], fallback: T[] = []): Promise<T[]> {
-  try {
-    return await query<T>(text, params);
-  } catch (error: any) {
-    logger.warn(
-      { code: error?.code, message: error?.message, schemaDrift: SCHEMA_DRIFT_PG_CODES.has(String(error?.code || '')) },
-      '[Delivery Pool] Read query failed; returning safe fallback',
-    );
-    return fallback;
-  }
+export async function safeReadQuery<T>(text: string, params?: unknown[]): Promise<T[]> {
+  return query<T>(text, params);
 }
 
 export async function safeReadOne<T>(text: string, params?: unknown[]): Promise<T | null> {
-  const rows = await safeReadQuery<T>(text, params, []);
-  return rows[0] ?? null;
+  return queryOne<T>(text, params);
 }
 
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {

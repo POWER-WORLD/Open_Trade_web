@@ -278,7 +278,7 @@ const NavbarLogo = memo(function NavbarLogo({
           className="flex shrink-0 items-center cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           aria-label="OpenedTrade homepage"
         >
-          <OpenedTradeLogo size="md" />
+          <OpenedTradeLogo size="md" href="" />
         </Link>
         <Link
           href={addressHref}

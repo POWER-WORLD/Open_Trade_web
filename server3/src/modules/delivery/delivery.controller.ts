@@ -16,7 +16,7 @@ import { sendSuccess } from '../../utils/response';
 import { authService } from '../auth/auth.service';
 
 function getDeliveryId(req: Request): string | number {
-  const delivery_id = req.auth?.delivery_id ?? req.auth?.employeeId;
+  const delivery_id = req.auth?.employeeId ?? req.auth?.delivery_id;
   if (!delivery_id) {
     throw new AppError(403, 'Authorization required.');
   }
@@ -177,23 +177,51 @@ export async function getDeliveryPerformanceController(req: Request, res: Respon
   }
 }
 
+export async function getDeliveryProfileController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const delivery_id = getDeliveryId(req);
+    const data = await deliveryService.getProfile(delivery_id);
+    sendSuccess(res, 200, 'Delivery profile fetched.', data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateDeliveryProfileController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const delivery_id = getDeliveryId(req);
+    const data = await deliveryService.updateProfile(delivery_id, req.body || {});
+    sendSuccess(res, 200, 'Delivery profile updated.', data);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function deliveryLoginController(req: Request, res: Response, next: NextFunction) {
   try {
     const payload = deliveryLoginSchema.parse(req.body);
     const identifier = payload.delivery_id || payload.employee_id!;
     const user = await authService.authenticate('delivery_person', identifier, payload.password);
     const token = authService.issueToken(user);
+    const mustChange = Boolean(user.mustChangePassword);
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
+      mustChangePassword: mustChange,
+      must_change_password: mustChange,
       user: {
         role: user.role,
         delivery_id: user.delivery_id || user.employeeId,
+        deliver_agent_id: user.employeeId,
         delivery_full_name: user.delivery_full_name || user.name,
         delivery_email: user.delivery_email || user.email,
         employee_id: user.employeeId,
         name: user.name,
         email: user.email,
+        shop_id: user.shop_id ?? null,
+        shop_name: user.shop_name ?? null,
+        mustChangePassword: mustChange,
+        must_change_password: mustChange,
       },
     });
   } catch (error) {

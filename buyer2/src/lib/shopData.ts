@@ -22,7 +22,7 @@ const getShopsByQueryPath = cache(async function getShopsByQueryPath(
     queryPath,
     "shops",
     undefined,
-    { tags: SHOP_TAGS, revalidate: 60 },
+    { tags: SHOP_TAGS, revalidate: 0 },
   );
 });
 
@@ -42,7 +42,7 @@ export const getAllShops = cache(async function getAllShops(
   const path = params ? buildMarketplaceQueryPath("/shops", params) : "/shops";
   return fetchMarketplaceCollection<ShopData>(path, "shops", {
     tags: SHOP_TAGS,
-    revalidate: 60,
+    revalidate: 0,
   });
 });
 
@@ -53,7 +53,7 @@ export const getShopBySlug = cache(async function getShopBySlug(slug: string): P
   return fetchMarketplaceSingle<ShopData>(
     `/shops/${encodeURIComponent(normalizedSlug)}`,
     "shop",
-    { tags: SHOP_TAGS, revalidate: 60 },
+    { tags: SHOP_TAGS, revalidate: 0 },
   );
 });
 

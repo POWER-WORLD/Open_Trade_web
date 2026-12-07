@@ -32,6 +32,11 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+
+  onCloseRef.current = onClose;
+  closeDisabledRef.current = closeDisabled;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -42,13 +47,15 @@ export const BaseModal: React.FC<BaseModalProps> = ({
 
     // Move initial focus inside dialog for keyboard and screen reader users
     const focusTimer = window.setTimeout(() => {
-      dialogRef.current?.focus();
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        dialogRef.current.focus();
+      }
     }, 0);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !closeDisabled) {
+      if (event.key === 'Escape' && !closeDisabledRef.current) {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -60,7 +67,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
       document.body.style.overflow = previousOverflow;
       previousFocused?.focus?.();
     };
-  }, [isOpen, onClose, closeDisabled]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -72,7 +79,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6"
       role="presentation"
     >
       <div

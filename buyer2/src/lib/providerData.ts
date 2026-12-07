@@ -22,7 +22,7 @@ const getProvidersByQueryPath = cache(async function getProvidersByQueryPath(
     queryPath,
     "providers",
     undefined,
-    { tags: PROVIDER_TAGS, revalidate: 60 },
+    { tags: PROVIDER_TAGS, revalidate: 0 },
   );
 });
 
@@ -42,7 +42,7 @@ export const getAllProviders = cache(async function getAllProviders(
   const path = params ? buildMarketplaceQueryPath("/providers", params) : "/providers";
   return fetchMarketplaceCollection<ServiceProviderData>(path, "providers", {
     tags: PROVIDER_TAGS,
-    revalidate: 60,
+    revalidate: 0,
   });
 });
 
@@ -53,6 +53,6 @@ export const getProviderBySlug = cache(async function getProviderBySlug(slug: st
   return fetchMarketplaceSingle<ServiceProviderData>(
     `/providers/${encodeURIComponent(normalizedSlug)}`,
     "provider",
-    { tags: PROVIDER_TAGS, revalidate: 60 },
+    { tags: PROVIDER_TAGS, revalidate: 0 },
   );
 });

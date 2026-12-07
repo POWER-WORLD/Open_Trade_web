@@ -61,12 +61,22 @@ export default function LoginPageContent({
 
   // Forced First-Time Password Change States
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [rotationRequiredNotice, setRotationRequiredNotice] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("password_rotation_required") === "1") {
+        queueMicrotask(() => {
+          setRotationRequiredNotice(true);
+        });
+      }
+    }
+
     return () => {
       if (redirectTimerRef.current) {
         clearTimeout(redirectTimerRef.current);
@@ -103,8 +113,13 @@ export default function LoginPageContent({
           id: result.employeeId,
           employeeId: result.employeeId,
           name: result.name,
+          email: result.email,
+          shop_id: result.shop_id ?? null,
+          shop_name: result.shop_name ?? null,
           role: result.role,
           status: (result.status as AccountStatus) || "active",
+          mustChangePassword: false,
+          must_change_password: false,
         },
       });
       setStatus("success");
@@ -155,10 +170,16 @@ export default function LoginPageContent({
           id: updated.employeeId,
           employeeId: updated.employeeId,
           name: updated.name,
+          email: updated.email,
+          shop_id: updated.shop_id ?? null,
+          shop_name: updated.shop_name ?? null,
           role: updated.role,
           status: (updated.status as AccountStatus) || "active",
+          mustChangePassword: false,
+          must_change_password: false,
         },
       });
+      setRotationRequiredNotice(false);
       setStatus("success");
 
       if (redirectTimerRef.current) {
@@ -291,6 +312,19 @@ export default function LoginPageContent({
               </p>
             </div>
 
+            {/* Forced Password Rotation Banner */}
+            {rotationRequiredNotice && !isChangingPassword && (
+              <div
+                role="alert"
+                className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-medium text-amber-950 sm:text-sm"
+              >
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <span className="leading-relaxed">
+                  Password rotation is required for this account. Sign in with your temporary password to set a permanent password before accessing your workspace.
+                </span>
+              </div>
+            )}
+
             {/* Error Notification */}
             {errorMessage && (
               <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs font-medium text-rose-900 sm:text-sm">
@@ -327,7 +361,7 @@ export default function LoginPageContent({
                           Active Console
                         </p>
                         <p className="text-xs font-bold text-slate-900">
-                          {isDelivery ? "Delivery Fleet Agent" : "Service Executer Specialist"}
+                          {isDelivery ? "Delivery Fleet Agent" : "Service Executor Specialist"}
                         </p>
                       </div>
                     </div>

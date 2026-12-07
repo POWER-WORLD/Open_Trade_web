@@ -24,10 +24,10 @@ export interface DeliveryAgent {
   deliver_agent_vehicle_number?: string;
   deliver_agent_status: string;
   deliver_agent_rating: number;
-  completedDeliveries: number;
-  failedDeliveries: number;
-  deliveryCompletionRate: number;
-  assignedRegions: string[];
+  completed_deliveries: number;
+  failed_deliveries: number;
+  delivery_completion_rate: number;
+  assigned_regions: string[];
   online?: boolean;
 }
 
@@ -84,7 +84,9 @@ export interface DeliveryApplication {
   seller_id?: string;
   uploads?: ApplicationUploadItem[];
   documents?: any[];
+  trust_score?: number;
   trustScore?: number;
+  verification_checklist?: VerificationChecklistState;
   verificationChecklist?: VerificationChecklistState;
   rejectionReason?: string;
   reviewNotes?: string;
@@ -97,20 +99,28 @@ export interface DeliveryApplication {
 }
 
 export interface DeliveryAssignment {
-  assignmentId: string;
+  assignment_id: string;
   order_id?: string;
-  employeeId: string;
-  customerName?: string;
-  customerPhone?: string;
-  pickupAddress?: string;
-  deliveryAddress?: string;
-  status: string;
-  isCOD?: boolean;
-  codAmount?: number;
-  deliveryZone?: string;
+  deliver_agent_id: string;
+  worker_name?: string;
+  shop_id?: string;
+  seller_id?: string;
+  buyer_id?: string;
+  buyer_full_name?: string;
+  buyer_phone_number?: string;
+  pickup_address?: string;
+  delivery_address?: string;
+  order_total_amount?: number;
+  order_payment_method?: string;
+  assignment_status: string;
+  is_cod?: boolean;
+  cod_amount?: number;
+  delivery_zone?: string;
+  delivery_otp?: string;
   priority?: string;
-  assignedAt?: string;
-  createdAt?: string;
+  assigned_at?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ServiceExecutor {
@@ -124,7 +134,8 @@ export interface ServiceExecutor {
   provider_status: string;
   provider_rating: number;
   provider_experience: number;
-  completedServices: number;
+  completed_services?: number;
+  completedServices?: number;
   categories: string[];
   subcategories?: string[];
   online?: boolean;
@@ -169,7 +180,9 @@ export interface ServiceApplication {
   uploads?: ApplicationUploadItem[];
   documents?: any[];
   portfolio?: any[];
+  trust_score?: number;
   trustScore?: number;
+  verification_checklist?: VerificationChecklistState;
   verificationChecklist?: VerificationChecklistState;
   rejectionReason?: string;
   reviewNotes?: string;
@@ -182,29 +195,42 @@ export interface ServiceApplication {
 }
 
 export interface ServiceAssignment {
-  assignmentId: string;
+  assignment_id: string;
   booking_id?: string;
-  requestId?: string;
-  employeeId: string;
-  customerName?: string;
-  customerPhone?: string;
-  serviceAddress?: string;
-  serviceLocation?: string;
-  status: string;
+  executor_id: string;
+  worker_name?: string;
+  shop_id?: string;
+  service_id?: string;
+  service_name?: string;
+  buyer_id?: string;
+  buyer_full_name?: string;
+  buyer_phone_number?: string;
+  service_address?: string;
+  assignment_status: string;
   priority?: string;
-  serviceFee?: number;
-  isPaid?: boolean;
-  scheduledAt?: string;
-  assignedAt?: string;
-  createdAt?: string;
+  service_fee?: number;
+  is_paid?: boolean;
+  payment_status?: string;
+  service_otp?: string;
+  booking_date?: string;
+  time_slot?: string;
+  assigned_at?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface WorkforceAnalytics {
-  totalWorkers: number;
-  activeWorkers: number;
-  suspendedWorkers: number;
-  activeAssignments: number;
-  completedAssignments: number;
+  total_workers: number;
+  active_workers: number;
+  suspended_workers: number;
+  active_assignments: number;
+  completed_assignments: number;
+  failed_assignments: number;
+  utilization_rate: number | null;
+  completion_rate: number | null;
+  reliability_rate: number | null;
+  csat_score: number | null;
+  status_label: 'no_data' | 'operational';
 }
 
 export interface PaginatedResponse<T> {
@@ -304,15 +330,31 @@ export const fetchDeliveryApplication = async (applicationId: string, token: str
 export const approveDeliveryApplication = async (
   applicationId: string,
   payload: {
-    tempPassword?: string;
-    reviewNotes?: string;
-    assignedRegions?: string[];
-    compensationRate?: string | number;
-    verificationChecklist?: Record<string, boolean>;
-    trustScore?: number;
+    temporary_password?: string;
+    review_notes?: string;
+    assigned_regions?: string[];
+    compensation_rate?: string | number;
+    verification_checklist?: Record<string, boolean>;
+    trust_score?: number;
+    test_unverified_override?: boolean;
+    override_reason?: string;
   },
   token: string
-): Promise<{ success: boolean; data?: { applicationId: string; employeeId: string; status: string; temporaryPassword?: string }; message?: string }> => {
+): Promise<{
+  success: boolean;
+  data?: {
+    application_id?: string;
+    applicationId?: string;
+    employee_id?: string;
+    employeeId?: string;
+    deliver_agent_id?: string;
+    status: string;
+    temporary_password?: string;
+    temporaryPassword?: string;
+    trust_score?: number;
+  };
+  message?: string;
+}> => {
   return apiRequest(`/api/seller/workforce/delivery/applications/${applicationId}/approve`, {
     method: 'PATCH',
     body: payload,
@@ -376,10 +418,31 @@ export const fetchDeliveryAssignments = async (params: DeliveryAssignmentsParams
   if (page) query.set('page', String(page));
   if (limit) query.set('limit', String(limit));
   if (status) query.set('status', status);
-  if (employeeId) query.set('employeeId', employeeId);
+  if (employeeId) query.set('employee_id', employeeId);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
   return apiRequest(`/api/seller/workforce/delivery/assignments${qs}`, { method: 'GET', token });
+};
+
+/**
+ * Create a new delivery assignment linking an order to an active delivery agent.
+ */
+export const createDeliveryAssignment = async (
+  payload: {
+    order_id: string;
+    deliver_agent_id: string;
+    priority?: string;
+    delivery_zone?: string;
+    workload_notes?: string;
+    estimated_delivery_time?: string;
+  },
+  token: string
+): Promise<{ success: boolean; data?: DeliveryAssignment; message?: string }> => {
+  return apiRequest('/api/seller/workforce/delivery/assignments', {
+    method: 'POST',
+    body: payload,
+    token,
+  });
 };
 
 /**
@@ -469,17 +532,33 @@ export const fetchServiceApplication = async (applicationId: string, token: stri
 export const approveServiceApplication = async (
   applicationId: string,
   payload: {
-    tempPassword?: string;
-    reviewNotes?: string;
-    assignedRegions?: string[];
+    temporary_password?: string;
+    review_notes?: string;
+    assigned_regions?: string[];
     categories?: string[];
     subcategories?: string[];
-    compensationRate?: string | number;
-    verificationChecklist?: Record<string, boolean>;
-    trustScore?: number;
+    compensation_rate?: string | number;
+    verification_checklist?: Record<string, boolean>;
+    trust_score?: number;
+    test_unverified_override?: boolean;
+    override_reason?: string;
   },
   token: string
-): Promise<{ success: boolean; data?: { applicationId: string; employeeId: string; status: string; temporaryPassword?: string }; message?: string }> => {
+): Promise<{
+  success: boolean;
+  data?: {
+    application_id?: string;
+    applicationId?: string;
+    employee_id?: string;
+    employeeId?: string;
+    executor_id?: string;
+    status: string;
+    temporary_password?: string;
+    temporaryPassword?: string;
+    trust_score?: number;
+  };
+  message?: string;
+}> => {
   return apiRequest(`/api/seller/workforce/service/applications/${applicationId}/approve`, {
     method: 'PATCH',
     body: payload,
@@ -543,10 +622,29 @@ export const fetchServiceAssignments = async (params: ServiceAssignmentsParams):
   if (page) query.set('page', String(page));
   if (limit) query.set('limit', String(limit));
   if (status) query.set('status', status);
-  if (employeeId) query.set('employeeId', employeeId);
+  if (employeeId) query.set('employee_id', employeeId);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
   return apiRequest(`/api/seller/workforce/service/assignments${qs}`, { method: 'GET', token });
+};
+
+/**
+ * Create a new service assignment linking a booking to an active service executor.
+ */
+export const createServiceAssignment = async (
+  payload: {
+    booking_id: string;
+    executor_id: string;
+    priority?: string;
+    service_notes?: string;
+  },
+  token: string
+): Promise<{ success: boolean; data?: ServiceAssignment; message?: string }> => {
+  return apiRequest('/api/seller/workforce/service/assignments', {
+    method: 'POST',
+    body: payload,
+    token,
+  });
 };
 
 /**

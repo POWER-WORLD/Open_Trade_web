@@ -7,7 +7,6 @@ import AppShell from "@/components/layout/AppShell";
 import type { NotificationRailItem } from "@/components/layout/NotificationRail";
 import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
 import { executorNavigation } from "@/constants/navigation";
-import { notifications as fallbackNotifications } from "@/features/notifications/data";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { normalizeCategories, normalizeSubcategories } from "@/lib/taxonomy";
 import { useAuthStore } from "@/store/authStore";
@@ -52,28 +51,15 @@ export default function ExecutorShell({ children }: { children: ReactNode }) {
   }, [bookings]);
 
   const notificationItems: NotificationRailItem[] = useMemo(() => {
-    if (serviceNotifications.length > 0) {
-      return serviceNotifications
-        .filter((item) => !item.role || item.role === "service-executor")
-        .map((item) => ({
-          id: item.id,
-          categories: normalizeCategories(item.categories),
-          subcategories: normalizeSubcategories(item.subcategories),
-          title: item.title,
-          location: item.body,
-          time: item.createdAt,
-        }));
-    }
-
-    return fallbackNotifications
-      .filter((item) => item.role === "service-executor")
+    return serviceNotifications
+      .filter((item) => !item.role || item.role === "service-executor")
       .map((item) => ({
         id: item.id,
         categories: normalizeCategories(item.categories),
         subcategories: normalizeSubcategories(item.subcategories),
         title: item.title,
-        location: item.location,
-        time: item.time,
+        location: item.body,
+        time: item.createdAt,
       }));
   }, [serviceNotifications]);
 

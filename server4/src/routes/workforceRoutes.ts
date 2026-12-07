@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import prisma from '../database/prisma';
 import { getWorkforceDb } from '../database/mongodb';
 import { adminAuth } from '../middleware/auth';
+import { workforceApiClient } from '../services/serviceClients';
 import { hashPassword } from '../utils/password';
 import { adminSummaryCache, CACHE_KEYS, invalidateAdminSummaryCaches } from '../utils/cache';
 import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/query';
@@ -83,28 +84,136 @@ async function nextSequenceId(prefix: string, counterKey: string = prefix): Prom
 
 async function generateUniqueWorkerId(rolePrefix: string, prismaModel: 'deliveryAgent' | 'serviceOperator'): Promise<string> {
   const collectionName = prismaModel === 'deliveryAgent' ? DELIVERY_WORKERS : SERVICE_WORKERS;
-  const candidate = await nextSequenceId(rolePrefix, `worker_${rolePrefix}`);
-  const idField = prismaModel === 'deliveryAgent' ? 'delivery_id' : 'provider_id';
+  const appCollectionName = prismaModel === 'deliveryAgent' ? DELIVERY_APPLICATIONS : SERVICE_APPLICATIONS;
+  const stamp = todayStamp();
+  const prefixPattern = new RegExp(`^${rolePrefix}-${stamp}-(\\d+)$`);
+  const db = getDb();
 
+  // Seed counter at least as high as any existing ID for today across PG + Mongo
+  let maxExistingSeq = 0;
   try {
-    const [existingPg, existingMongo] = await Promise.all([
-      (prisma as any)[prismaModel].findFirst({
-        where: { [idField]: candidate },
-        select: { id: true },
-      }),
-      getDb().collection(collectionName).findOne(
-        { $or: [{ employeeId: candidate }, { [prismaModel === 'deliveryAgent' ? 'delivery_id' : 'operator_id']: candidate }] },
+    const [pgRows, mongoWorkers, mongoApps] = await Promise.all([
+      prismaModel === 'deliveryAgent'
+        ? (prisma as any).deliveryAgent.findMany({
+            select: { agentId: true, delivery_id: true },
+          })
+        : (prisma as any).serviceOperator.findMany({
+            select: { operatorId: true, provider_id: true },
+          }),
+      db
+        .collection(collectionName)
+        .find({}, { projection: { employeeId: 1, delivery_id: 1, deliver_agent_id: 1, provider_id: 1, operatorId: 1 } })
+        .toArray(),
+      db
+        .collection(appCollectionName)
+        .find({}, { projection: { employeeId: 1, delivery_id: 1, provider_id: 1 } })
+        .toArray(),
+    ]);
+
+    const allIds: string[] = [];
+    for (const r of pgRows || []) {
+      if (r.agentId) allIds.push(String(r.agentId));
+      if (r.delivery_id) allIds.push(String(r.delivery_id));
+      if (r.operatorId) allIds.push(String(r.operatorId));
+      if (r.provider_id) allIds.push(String(r.provider_id));
+    }
+    for (const w of mongoWorkers || []) {
+      for (const k of ['employeeId', 'delivery_id', 'deliver_agent_id', 'provider_id', 'operatorId']) {
+        if (w[k]) allIds.push(String(w[k]));
+      }
+    }
+    for (const a of mongoApps || []) {
+      for (const k of ['employeeId', 'delivery_id', 'provider_id']) {
+        if (a[k]) allIds.push(String(a[k]));
+      }
+    }
+
+    for (const id of allIds) {
+      const m = id.match(prefixPattern);
+      if (m?.[1]) {
+        const parsed = parseInt(m[1], 10);
+        if (Number.isFinite(parsed) && parsed > maxExistingSeq) {
+          maxExistingSeq = parsed;
+        }
+      }
+    }
+  } catch {}
+
+  const counterKey = `worker_${rolePrefix}_${stamp}`;
+  if (maxExistingSeq > 0) {
+    await db.collection(WORKFORCE_COUNTERS).updateOne(
+      { _id: counterKey } as any,
+      { $max: { seq: maxExistingSeq } },
+      { upsert: true },
+    ).catch(() => {});
+  }
+
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const candidate = await nextSequenceId(rolePrefix, counterKey);
+    const [existingPg, existingMongo, existingApp] = await Promise.all([
+      prismaModel === 'deliveryAgent'
+        ? (prisma as any).deliveryAgent.findFirst({
+            where: { OR: [{ agentId: candidate }, { delivery_id: candidate }] },
+            select: { id: true },
+          })
+        : (prisma as any).serviceOperator.findFirst({
+            where: { OR: [{ operatorId: candidate }, { provider_id: candidate }] },
+            select: { id: true },
+          }),
+      db.collection(collectionName).findOne(
+        {
+          $or: [
+            { employeeId: candidate },
+            { delivery_id: candidate },
+            { deliver_agent_id: candidate },
+            { operatorId: candidate },
+            { provider_id: candidate },
+          ],
+        },
+        { projection: { _id: 1 } },
+      ),
+      db.collection(appCollectionName).findOne(
+        { $or: [{ employeeId: candidate }, { delivery_id: candidate }, { provider_id: candidate }] },
         { projection: { _id: 1 } },
       ),
     ]);
-    if (!existingPg && !existingMongo) {
+
+    if (!existingPg && !existingMongo && !existingApp) {
       return candidate;
     }
-  } catch {
-    return `${rolePrefix}-${todayStamp()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   }
 
-  return `${rolePrefix}-${todayStamp()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  return `${rolePrefix}-${stamp}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+}
+
+function computeAuthoritativeTrustScore(document: any): number {
+  const draft = normalizeObject(document?.draft);
+  const phone = clean(document?.delivery_phone_number || document?.provider_phone_number || document?.phone || draft.phone);
+  const email = clean(document?.delivery_email || document?.provider_email || document?.email || draft.email);
+  const uploads = Array.isArray(document?.uploads)
+    ? document.uploads
+    : Array.isArray(draft.uploads)
+      ? draft.uploads
+      : Array.isArray(document?.documents)
+        ? document.documents
+        : [];
+  const city = clean(document?.city || draft.city);
+  const pin = clean(document?.address_pin_code || draft.address_pin_code);
+  const hasRoleEvidence = Boolean(
+    clean(document?.delivery_vehicle_number || draft.delivery_vehicle_number) ||
+      clean(document?.skills || draft.skills) ||
+      (Array.isArray(document?.certifications) && document.certifications.length > 0) ||
+      clean(draft.certifications),
+  );
+
+  let score = 30;
+  if (phone.length >= 10) score += 15;
+  if (email.includes('@')) score += 10;
+  if (uploads.length >= 2) score += 25;
+  else if (uploads.length === 1) score += 15;
+  if (hasRoleEvidence) score += 10;
+  if (city && pin) score += 10;
+  return Math.min(score, 100);
 }
 
 function normalizeList(value: unknown) {
@@ -133,6 +242,13 @@ function publicApplication(document: any) {
   const delivery_vehicle_number = clean(document.delivery_vehicle_number || draft.delivery_vehicle_number);
   const delivery_id = (document.delivery_id || document.employeeId) ?? null;
   const delivery_status = String(document.delivery_status || document.status || 'pending');
+  const uploads = Array.isArray(document.uploads)
+    ? document.uploads
+    : Array.isArray(draft.uploads)
+      ? draft.uploads
+      : [];
+  const addressLine = clean(document.address_line_1 || document.address || draft.address_line_1 || draft.address);
+  const authoritativeTrustScore = computeAuthoritativeTrustScore({ ...document, uploads });
 
   return {
     delivery_id,
@@ -151,7 +267,8 @@ function publicApplication(document: any) {
     seller_id: clean(document.seller_id || draft.seller_id),
     applicationId: String(document.applicationId || document.applicationNumber || document._id),
     role: document.role,
-    address: clean(document.address || draft.address),
+    address_line_1: addressLine,
+    address: addressLine,
     city: clean(document.city || draft.city),
     state: clean(document.state || draft.state),
     country: clean(document.country || draft.country),
@@ -161,7 +278,11 @@ function publicApplication(document: any) {
     reviewNotes: document.reviewNotes ?? null,
     resubmissionRequiredFor: Array.isArray(document.resubmissionRequiredFor) ? document.resubmissionRequiredFor : [],
     verificationChecklist: document.verificationChecklist || null,
-    trustScore: Number(document.trustScore ?? 0),
+    trust_score: authoritativeTrustScore,
+    trustScore: authoritativeTrustScore,
+    test_unverified_override: Boolean(document.test_unverified_override),
+    override_reason: document.override_reason ?? null,
+    verification_status: document.verification_status ?? null,
     compensationRate: document.compensationRate || null,
     verifiedBy: document.verifiedBy || null,
     temporaryPassword: document.temporaryPassword || null,
@@ -173,7 +294,7 @@ function publicApplication(document: any) {
     portfolio: Array.isArray(document.portfolio) ? document.portfolio : Array.isArray(draft.portfolio) ? draft.portfolio : [],
     emergencyContact: document.emergencyContact ?? draft.emergencyContact ?? null,
     preferredZones: normalizeList(document.preferredZones ?? draft.preferredZones),
-    uploads: Array.isArray(document.uploads) ? document.uploads : [],
+    uploads,
     submittedAt: String(document.submittedAt || document.createdAt || new Date().toISOString()),
     updatedAt: String(document.updatedAt || document.submittedAt || new Date().toISOString()),
     draft: document.draft || document,
@@ -181,20 +302,34 @@ function publicApplication(document: any) {
 }
 
 function deliveryWorker(document: any, profile: any = {}) {
-  const delivery_id = String(profile.delivery_id || document.delivery_id || profile.employeeId || document.employeeId || '');
-  const delivery_full_name = String(profile.delivery_full_name || document.delivery_full_name || profile.fullName || document.fullName || profile.name || document.name || '');
-  const delivery_email = String(profile.delivery_email || document.delivery_email || profile.email || document.email || '');
-  const delivery_phone_number = String(profile.delivery_phone_number || document.delivery_phone_number || profile.phone || document.phone || '');
-  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || '');
-  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || '');
-  const delivery_status = String(profile.delivery_status || document.delivery_status || profile.status || document.status || 'active');
-  const delivery_rating = Number(profile.delivery_rating ?? document.delivery_rating ?? document.rating ?? profile.customerRating ?? profile.rating ?? 0);
+  const delivery_id = String(profile.deliver_agent_id || profile.delivery_id || document.deliver_agent_id || document.delivery_id || profile.employeeId || document.employeeId || '');
+  const delivery_full_name = String(profile.deliver_agent_full_name || profile.delivery_full_name || document.deliver_agent_full_name || document.delivery_full_name || profile.fullName || document.fullName || profile.name || document.name || '');
+  const delivery_email = String(profile.deliver_agent_email || profile.delivery_email || document.deliver_agent_email || document.delivery_email || profile.email || document.email || '');
+  const delivery_phone_number = String(profile.deliver_agent_phone || profile.delivery_phone_number || document.deliver_agent_phone || document.delivery_phone_number || profile.phone || document.phone || '');
+  const delivery_vehicle_type = String(profile.deliver_agent_vehicle_type || profile.delivery_vehicle_type || document.deliver_agent_vehicle_type || document.delivery_vehicle_type || '');
+  const delivery_vehicle_number = String(profile.deliver_agent_vehicle_number || profile.delivery_vehicle_number || document.deliver_agent_vehicle_number || document.delivery_vehicle_number || '');
+  const delivery_status = String(profile.deliver_agent_status || profile.delivery_status || document.deliver_agent_status || document.delivery_status || profile.status || document.status || 'active');
+  const delivery_rating = Number(profile.deliver_agent_rating ?? profile.delivery_rating ?? document.deliver_agent_rating ?? document.delivery_rating ?? document.rating ?? profile.customerRating ?? profile.rating ?? 0);
   const delivery_latitude = profile.delivery_latitude ?? document.delivery_latitude ?? null;
   const delivery_longitude = profile.delivery_longitude ?? document.delivery_longitude ?? null;
   const delivery_is_available = Boolean(profile.delivery_is_available ?? document.delivery_is_available ?? document.isOnline ?? true);
+  const completedDeliveries = Number(profile.completedDeliveries ?? profile.completed_deliveries ?? document.completedDeliveries ?? document.totalDeliveries ?? 0);
+  const failedDeliveries = Number(profile.failedDeliveries ?? profile.failed_deliveries ?? document.failedDeliveries ?? 0);
+  const deliveryCompletionRate = Number(profile.deliveryCompletionRate ?? document.deliveryCompletionRate ?? 0);
 
   return {
     _id: String(document._id || profile._id || delivery_id),
+    deliver_agent_id: delivery_id,
+    deliver_agent_full_name: delivery_full_name,
+    deliver_agent_email: delivery_email,
+    deliver_agent_phone: delivery_phone_number,
+    deliver_agent_vehicle_type: delivery_vehicle_type,
+    deliver_agent_vehicle_number: delivery_vehicle_number,
+    deliver_agent_status: delivery_status,
+    deliver_agent_rating: delivery_rating,
+    completed_deliveries: completedDeliveries,
+    failed_deliveries: failedDeliveries,
+    delivery_completion_rate: deliveryCompletionRate,
     delivery_id,
     employeeId: delivery_id,
     delivery_full_name,
@@ -222,12 +357,15 @@ function deliveryWorker(document: any, profile: any = {}) {
     vehicleModel: String(profile.vehicleModel || document.vehicleModel || ''),
     deliveryType: String(profile.deliveryType || document.deliveryType || ''),
     operationalStatus: String(profile.operationalStatus || document.operationalStatus || ''),
+    verification_status: String(profile.verification_status || document.verification_status || ''),
+    test_unverified_override: Boolean(profile.test_unverified_override ?? document.test_unverified_override),
+    override_reason: profile.override_reason ?? document.override_reason ?? null,
     shiftInfo: profile.shiftInfo ?? document.shiftInfo ?? null,
     currentWorkload: Number(profile.currentWorkload ?? document.currentWorkload ?? 0),
     assignedRegions: normalizeList(profile.assignedRegions || document.assignedRegions),
-    completedDeliveries: Number(profile.completedDeliveries ?? document.completedDeliveries ?? document.totalDeliveries ?? 0),
-    failedDeliveries: Number(profile.failedDeliveries ?? document.failedDeliveries ?? 0),
-    deliveryCompletionRate: Number(profile.deliveryCompletionRate ?? document.deliveryCompletionRate ?? 0),
+    completedDeliveries,
+    failedDeliveries,
+    deliveryCompletionRate,
     totalCODCollected: Number(profile.totalCODCollected ?? document.totalCODCollected ?? 0),
     totalEarnings: Number(profile.totalEarnings ?? document.totalEarnings ?? 0),
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
@@ -859,20 +997,26 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id
   const shop_id = clean(body.shop_id || '');
   const shop_name = clean(body.shop_name || body.shopName || '');
   const seller_id = clean(body.seller_id || '');
-  const mustChange = body.mustChangePassword !== false;
+  const mustChange = true;
   const now = new Date().toISOString();
   const agentUuid = crypto.randomUUID();
 
   const agentProfile = {
     employeeId,
+    deliver_agent_id: employeeId,
     delivery_id: employeeId,
+    deliver_agent_full_name: fullName,
     delivery_full_name: fullName,
     fullName,
+    deliver_agent_email: email,
     delivery_email: email,
     email,
+    deliver_agent_phone: phone,
     delivery_phone_number: phone,
     phone,
+    deliver_agent_vehicle_type: delivery_vehicle_type,
     delivery_vehicle_type,
+    deliver_agent_vehicle_number: delivery_vehicle_number,
     delivery_vehicle_number,
     city,
     state,
@@ -880,8 +1024,10 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id
     shop_id,
     shop_name,
     seller_id,
+    deliver_agent_status: 'active',
     delivery_status: 'active',
     status: 'active',
+    deliver_agent_rating: 0,
     delivery_rating: 0,
     completedDeliveries: 0,
     failedDeliveries: 0,
@@ -889,6 +1035,7 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id
     totalCODCollected: 0,
     totalEarnings: 0,
     online: false,
+    must_change_password: mustChange,
     mustChangePassword: mustChange,
     isTemporaryPassword: mustChange,
     temporaryPassword: rawPassword,
@@ -981,7 +1128,7 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
   const shop_id = clean(body.shop_id || '');
   const shop_name = clean(body.shop_name || body.shopName || '');
   const seller_id = clean(body.seller_id || '');
-  const mustChange = body.mustChangePassword !== false;
+  const mustChange = true;
   const now = new Date().toISOString();
   const opUuid = crypto.randomUUID();
 
@@ -1014,6 +1161,7 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
     totalEarnings: 0,
     earnings: 0,
     online: false,
+    must_change_password: mustChange,
     mustChangePassword: mustChange,
     isTemporaryPassword: mustChange,
     temporaryPassword: rawPassword,
@@ -1105,145 +1253,6 @@ async function forceLogoutServiceWorker(employeeId: string, admin_id: string) {
     }),
   ]);
   return { employeeId, lastLogoutAt: now };
-}
-
-async function createDeliveryAssignment(body: Record<string, unknown>, employeeIdOverride?: string) {
-  const now = new Date().toISOString();
-  const employeeId = clean(employeeIdOverride || body.employeeId);
-
-  const [assignmentId, assignmentLogId, worker] = await Promise.all([
-    nextSequenceId('DLV-ASG'),
-    nextSequenceId('DLV-ASG-LOG'),
-    employeeId
-      ? getDb().collection(DELIVERY_WORKERS).findOne(
-        { $or: [{ employeeId }, { delivery_id: employeeId }] },
-        { projection: { delivery_status: 1, status: 1 } },
-      )
-      : Promise.resolve(null),
-  ]);
-
-  if (worker) {
-    const workerStatus = String(worker.delivery_status || worker.status || 'active').toLowerCase();
-    if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
-      throw new Error(`Cannot assign order: Delivery agent ${employeeId} is currently ${workerStatus}.`);
-    }
-  }
-
-  const document = {
-    assignmentId,
-    order_id: clean(body.order_id),
-    employeeId,
-    customerName: clean(body.customerName),
-    customerPhone: clean(body.customerPhone),
-    pickupAddress: clean(body.pickupAddress),
-    deliveryAddress: clean(body.deliveryAddress),
-    status: 'assigned',
-    isCOD: Boolean(body.isCOD),
-    codAmount: body.codAmount ? Number(body.codAmount) : undefined,
-    deliveryZone: clean(body.deliveryZone || body.zone),
-    priority: clean(body.priority || 'normal'),
-    workloadNotes: clean(body.workloadNotes || ''),
-    estimatedDeliveryTime: clean(body.estimatedDeliveryTime || ''),
-    assignedAt: now,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  const performedBy = String(body.admin_id || body.performedBy || 'admin');
-  await Promise.all([
-    getDb().collection(DELIVERY_ASSIGNMENTS).insertOne(document),
-    writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
-      assignmentLogId,
-      assignmentId,
-      employeeId: document.employeeId,
-      previousStatus: 'pending',
-      newStatus: 'assigned',
-      action: 'assignment_created',
-      reason: 'New assignment created by admin',
-      performedBy,
-      createdAt: now,
-    }),
-    writeActivity(DELIVERY_ACTIVITY, {
-      employeeId: document.employeeId,
-      action: 'assignment_created',
-      admin_id: performedBy,
-      details: document,
-    }),
-    writeNotification(DELIVERY_NOTIFICATIONS, {
-      employeeId: document.employeeId,
-      title: 'New assignment received',
-      body: `Order ${document.order_id} is ready.`,
-      categories: ['assignment'],
-      subcategories: [],
-      severity: 'info',
-      meta: document,
-    }),
-  ]);
-
-  invalidateAdminSummaryCaches();
-  return document;
-}
-
-async function createServiceAssignment(body: Record<string, unknown>, employeeIdOverride?: string) {
-  const now = new Date().toISOString();
-  const employeeId = clean(employeeIdOverride || body.employeeId);
-
-  const [assignmentId, worker] = await Promise.all([
-    nextSequenceId('SRV-ASG'),
-    employeeId
-      ? getDb().collection(SERVICE_WORKERS).findOne(
-        { $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }] },
-        { projection: { provider_status: 1, status: 1 } },
-      )
-      : Promise.resolve(null),
-  ]);
-
-  if (worker) {
-    const workerStatus = String(worker.provider_status || worker.status || 'active').toLowerCase();
-    if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
-      throw new Error(`Cannot assign request: Service executor ${employeeId} is currently ${workerStatus}.`);
-    }
-  }
-
-  const document = {
-    assignmentId,
-    requestId: clean(body.requestId),
-    employeeId,
-    customerName: clean(body.customerName),
-    customerPhone: clean(body.customerPhone),
-    serviceLocation: clean(body.serviceLocation),
-    serviceSummary: clean(body.serviceSummary),
-    status: 'assigned',
-    isPaid: Boolean(body.isPaid),
-    serviceFee: body.serviceFee ? Number(body.serviceFee) : undefined,
-    priority: clean(body.priority || 'normal'),
-    assignedAt: now,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  const performedBy = String(body.admin_id || body.performedBy || 'admin');
-  await Promise.all([
-    getDb().collection(SERVICE_ASSIGNMENTS).insertOne(document),
-    writeActivity(SERVICE_ACTIVITY, {
-      employeeId: document.employeeId,
-      action: 'assignment_created',
-      admin_id: performedBy,
-      details: document,
-    }),
-    writeNotification(SERVICE_NOTIFICATIONS, {
-      employeeId: document.employeeId,
-      title: 'New assignment received',
-      body: `Service request ${document.requestId} is ready.`,
-      categories: ['assignment'],
-      subcategories: [],
-      severity: 'info',
-      meta: document,
-    }),
-  ]);
-
-  invalidateAdminSummaryCaches();
-  return document;
 }
 
 async function updateServiceAssignment(assignmentId: string, body: Record<string, unknown>, status?: string, action = 'assignment_updated', newEmployeeId?: string) {
@@ -1447,29 +1456,63 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
   const collection = getDb().collection(collectionName);
   const applicationId = String(body.applicationId || body.applicationNumber || `${role === 'delivery-agent' ? 'DLV' : 'EXE'}-APP-${Date.now()}`);
   const now = new Date().toISOString();
-  const document = {
+  const uploads = Array.isArray(body.uploads) && body.uploads.length > 0
+    ? body.uploads
+    : Array.isArray(body.documents)
+      ? body.documents
+      : [];
+  const addressLine = clean(body.address_line_1 || body.address);
+  const baseDoc: Record<string, unknown> = {
     applicationId,
     role,
-    fullName: clean(body.fullName),
-    phone: clean(body.phone),
-    email: clean(body.email),
+    fullName: clean(body.fullName || body.delivery_full_name || body.provider_name),
+    phone: clean(body.phone || body.delivery_phone_number || body.provider_phone_number),
+    email: clean(body.email || body.delivery_email || body.provider_email),
     shop_id: clean(body.shop_id),
     shop_name: clean(body.shop_name || body.shopName),
     seller_id: clean(body.seller_id),
-    address: clean(body.address),
+    address_line_1: addressLine,
+    address: addressLine,
     city: clean(body.city),
     state: clean(body.state),
     country: clean(body.country),
-    address_pin_code: clean(body.address_pin_code),
+    address_pin_code: clean(body.address_pin_code || body.pincode),
+    delivery_vehicle_type: clean(body.delivery_vehicle_type || body.vehicleType),
+    delivery_vehicle_number: clean(body.delivery_vehicle_number || body.vehicleNumber),
+    skills: clean(body.skills),
+    yearsOfExperience: body.yearsOfExperience ?? body.experienceYears ?? 0,
+    certifications: body.certifications ?? [],
+    categories: normalizeTaxonomyValues(body.categories, ['general']),
+    subcategories: normalizeTaxonomyValues(body.subcategories, []),
     status: 'pending',
     submittedAt: now,
     updatedAt: now,
-    uploads: Array.isArray(body.uploads) ? body.uploads : [],
+    uploads,
+    documents: Array.isArray(body.documents) ? body.documents : uploads,
     draft: body,
+  };
+  const trustScore = computeAuthoritativeTrustScore(baseDoc);
+  const document = {
+    ...baseDoc,
+    applicationId,
+    submittedAt: now,
+    trust_score: trustScore,
+    trustScore,
   };
 
   await collection.updateOne({ applicationId }, { $set: document }, { upsert: true });
   return document;
+}
+
+function isVerificationChecklistComplete(checklist: Record<string, unknown>, isDelivery: boolean): boolean {
+  if (!checklist || typeof checklist !== 'object') return false;
+  const idOk = Boolean(checklist.idVerified ?? checklist.identityVerified);
+  const addressOk = Boolean(checklist.addressVerified);
+  const backgroundOk = Boolean(checklist.backgroundVerified);
+  const roleOk = isDelivery
+    ? Boolean(checklist.licenseVerified ?? checklist.licenseOrTradeVerified) && Boolean(checklist.vehicleVerified)
+    : Boolean(checklist.tradeVerified ?? checklist.licenseOrTradeVerified);
+  return idOk && addressOk && backgroundOk && roleOk;
 }
 
 async function approveApplication(
@@ -1485,10 +1528,49 @@ async function approveApplication(
     $or: [{ applicationId: targetAppId }, { applicationNumber: targetAppId }],
   });
   if (!application) {
-    throw new Error('Application not found.');
+    const err = new Error('Application not found.');
+    (err as any).statusCode = 404;
+    throw err;
   }
 
-  const tempPassword = String(body.password || body.tempPassword || 'openedtrade@123');
+  if (String(application.status || '').toLowerCase() === 'approved' && application.employeeId) {
+    const err = new Error(`Application ${application.applicationId} is already approved (${application.employeeId}).`);
+    (err as any).statusCode = 409;
+    throw err;
+  }
+
+  const isDelivery = prismaModel === 'deliveryAgent';
+  const uploads = Array.isArray(application.uploads)
+    ? application.uploads
+    : Array.isArray(application.draft?.uploads)
+      ? application.draft.uploads
+      : [];
+  const documents = Array.isArray(application.documents) ? application.documents : [];
+  const hasDocuments = uploads.length > 0 || documents.length > 0;
+
+  const rawChecklist = (body.verification_checklist || body.verificationChecklist || {}) as Record<string, unknown>;
+  const checklistComplete = isVerificationChecklistComplete(rawChecklist, isDelivery);
+  const testUnverifiedOverride = Boolean(body.test_unverified_override);
+  const overrideReason = clean(body.override_reason);
+
+  if ((!hasDocuments || !checklistComplete) && !testUnverifiedOverride) {
+    const missingParts: string[] = [];
+    if (!hasDocuments) missingParts.push('supporting documents');
+    if (!checklistComplete) missingParts.push('100% due-diligence checklist completion');
+    const err = new Error(
+      `Standard approval blocked: ${missingParts.join(' and ')} required. Use explicit test_unverified_override with override_reason for QA test accounts.`,
+    );
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  if (testUnverifiedOverride && !overrideReason) {
+    const err = new Error('override_reason is required when test_unverified_override is enabled.');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const tempPassword = String(body.temporary_password || body.password || body.tempPassword || `OPENTRADE@${crypto.randomInt(100000, 999999)}`);
   const [employeeId, hashedPassword] = await Promise.all([
     generateUniqueWorkerId(rolePrefix, prismaModel),
     hashPassword(tempPassword),
@@ -1496,17 +1578,24 @@ async function approveApplication(
   const agentUuid = crypto.randomUUID();
 
   let prismaOp: Promise<unknown>;
-  if (prismaModel === 'deliveryAgent') {
+  if (isDelivery) {
     const agentEmail = String(application.delivery_email || application.email || '').toLowerCase().trim();
     const existingAgent = agentEmail
       ? await (prisma as any).deliveryAgent.findFirst({ where: { OR: [{ email: agentEmail }, { delivery_email: agentEmail }] } })
       : null;
 
     if (existingAgent) {
+      const existingWorkerId = String(existingAgent.agentId || existingAgent.delivery_id || '');
+      if (existingWorkerId && existingWorkerId !== employeeId) {
+        const err = new Error(`A delivery agent with email ${agentEmail} already exists (${existingWorkerId}).`);
+        (err as any).statusCode = 409;
+        throw err;
+      }
       prismaOp = (prisma as any).deliveryAgent.update({
         where: { id: existingAgent.id },
         data: {
-          delivery_id: existingAgent.delivery_id || employeeId,
+          agentId: employeeId,
+          delivery_id: employeeId,
           delivery_full_name: application.delivery_full_name || application.fullName,
           name: application.delivery_full_name || application.fullName,
           delivery_phone_number: application.delivery_phone_number || application.phone,
@@ -1543,10 +1632,17 @@ async function approveApplication(
       : null;
 
     if (existingOperator) {
+      const existingOpId = String(existingOperator.operatorId || existingOperator.provider_id || '');
+      if (existingOpId && existingOpId !== employeeId) {
+        const err = new Error(`A service executor with email ${providerEmail} already exists (${existingOpId}).`);
+        (err as any).statusCode = 409;
+        throw err;
+      }
       prismaOp = (prisma as any).serviceOperator.update({
         where: { id: existingOperator.id },
         data: {
-          provider_id: existingOperator.provider_id || employeeId,
+          operatorId: employeeId,
+          provider_id: employeeId,
           provider_name: application.provider_name || application.fullName,
           name: application.provider_name || application.fullName,
           provider_phone_number: application.provider_phone_number || application.phone,
@@ -1577,7 +1673,7 @@ async function approveApplication(
   }
 
   const now = new Date().toISOString();
-  const regions = normalizeList(body.assignedRegions || body.assignedZones);
+  const regions = normalizeList(body.assigned_regions || body.assignedRegions || body.assignedZones);
   const categories = normalizeTaxonomyValues(
     body.categories ?? application.categories ?? application.draft?.categories,
     ['general'],
@@ -1586,45 +1682,88 @@ async function approveApplication(
     body.subcategories ?? application.subcategories ?? application.draft?.subcategories,
     [],
   );
-  const isDelivery = prismaModel === 'deliveryAgent';
-  const resolvedVehicleType = (application.delivery_vehicle_type || application.draft?.delivery_vehicle_type) ?? null;
-  const resolvedVehicleNumber = (application.delivery_vehicle_number || application.draft?.delivery_vehicle_number) ?? null;
+  const resolvedVehicleType = clean(application.delivery_vehicle_type || application.draft?.delivery_vehicle_type || body.delivery_vehicle_type) || 'motorcycle';
+  const resolvedVehicleNumber = clean(application.delivery_vehicle_number || application.draft?.delivery_vehicle_number || body.delivery_vehicle_number);
+  const resolvedName = clean(application.delivery_full_name || application.provider_name || application.fullName);
+  const resolvedEmail = clean(application.delivery_email || application.provider_email || application.email).toLowerCase();
+  const resolvedPhone = clean(application.delivery_phone_number || application.provider_phone_number || application.phone);
+  const resolvedShopId = clean(application.shop_id || application.draft?.shop_id || body.shop_id);
+  const resolvedShopName = clean(application.shop_name || application.draft?.shop_name || body.shop_name);
+  const resolvedSellerId = clean(application.seller_id || application.draft?.seller_id || body.seller_id);
+  const authoritativeTrustScore = computeAuthoritativeTrustScore({ ...application, uploads });
+  const verificationStatus = testUnverifiedOverride ? 'unverified_qa_override' : 'verified';
+  const reviewerId = clean(body.seller_id || body.admin_id || 'seller');
+
+  const activityOps: Promise<unknown>[] = [
+    writeActivity(rolePrefix === 'DLV' ? DELIVERY_ACTIVITY : SERVICE_ACTIVITY, {
+      applicationId: application.applicationId,
+      employeeId,
+      action: testUnverifiedOverride ? 'qa_unverified_override_approval' : 'application_approved',
+      admin_id: reviewerId,
+      details: {
+        assignedRegions: regions,
+        categories,
+        subcategories,
+        compensationRate: body.compensation_rate ?? body.compensationRate ?? null,
+        verification_status: verificationStatus,
+        test_unverified_override: testUnverifiedOverride,
+        override_reason: testUnverifiedOverride ? overrideReason : null,
+      },
+    }),
+  ];
 
   await Promise.all([
     prismaOp,
     upsertWorkerProfile(workerCollectionName, employeeId, {
       ...(isDelivery
         ? {
+          deliver_agent_id: employeeId,
           delivery_id: employeeId,
-          delivery_full_name: application.delivery_full_name || application.fullName,
-          delivery_email: application.delivery_email || application.email,
-          delivery_phone_number: application.delivery_phone_number || application.phone,
+          deliver_agent_full_name: resolvedName,
+          delivery_full_name: resolvedName,
+          deliver_agent_email: resolvedEmail,
+          delivery_email: resolvedEmail,
+          deliver_agent_phone: resolvedPhone,
+          delivery_phone_number: resolvedPhone,
+          deliver_agent_vehicle_type: resolvedVehicleType,
           delivery_vehicle_type: resolvedVehicleType,
+          deliver_agent_vehicle_number: resolvedVehicleNumber,
           delivery_vehicle_number: resolvedVehicleNumber,
+          deliver_agent_status: 'active',
           delivery_status: 'active',
+          deliver_agent_rating: 0,
           delivery_rating: 0,
         }
         : {
           provider_id: employeeId,
-          provider_name: application.provider_name || application.fullName,
-          provider_email: application.provider_email || application.email,
-          provider_phone_number: application.provider_phone_number || application.phone,
+          operatorId: employeeId,
+          provider_name: resolvedName,
+          provider_email: resolvedEmail,
+          provider_phone_number: resolvedPhone,
           provider_status: 'active',
           provider_rating: 0,
+          skills: clean(application.skills || application.draft?.skills || ''),
+          provider_experience: Number(application.experienceYears ?? application.draft?.yearsOfExperience ?? 0),
         }),
       employeeId,
-      fullName: application.delivery_full_name || application.provider_name || application.fullName,
-      email: application.delivery_email || application.provider_email || application.email,
-      phone: application.delivery_phone_number || application.provider_phone_number || application.phone,
-      shop_id: clean(application.shop_id || application.draft?.shop_id || body.shop_id),
-      shop_name: clean(application.shop_name || application.draft?.shop_name || body.shop_name),
-      seller_id: clean(application.seller_id || application.draft?.seller_id || body.seller_id),
-      city: application.city,
-      state: application.state,
+      fullName: resolvedName,
+      email: resolvedEmail,
+      phone: resolvedPhone,
+      shop_id: resolvedShopId,
+      shop_name: resolvedShopName,
+      seller_id: resolvedSellerId,
+      address: clean(application.address_line_1 || application.address || application.draft?.address_line_1),
+      city: clean(application.city || application.draft?.city),
+      state: clean(application.state || application.draft?.state),
       status: 'active',
+      verification_status: verificationStatus,
+      test_unverified_override: testUnverifiedOverride,
+      override_reason: testUnverifiedOverride ? overrideReason : null,
+      override_at: testUnverifiedOverride ? now : null,
       accountActivatedAt: now,
       lastLoginAt: null,
       online: false,
+      must_change_password: true,
       mustChangePassword: true,
       isTemporaryPassword: true,
       tempPasswordUsedCount: 0,
@@ -1649,37 +1788,48 @@ async function approveApplication(
         employeeId,
         activatedAt: now,
         temporaryPassword: tempPassword,
+        must_change_password: true,
         mustChangePassword: true,
         isTemporaryPassword: true,
         tempPasswordUsedCount: 0,
-        reviewNotes: String(body.reviewNotes || body.notes || ''),
-        verificationChecklist: body.verificationChecklist || null,
-        trustScore: Number(body.trustScore ?? 100),
-        compensationRate: body.compensationRate || null,
-        verifiedBy: clean(body.seller_id || body.admin_id || 'seller'),
+        reviewNotes: String(body.review_notes || body.reviewNotes || body.notes || ''),
+        verificationChecklist: rawChecklist,
+        trust_score: authoritativeTrustScore,
+        trustScore: authoritativeTrustScore,
+        verification_status: verificationStatus,
+        test_unverified_override: testUnverifiedOverride,
+        override_reason: testUnverifiedOverride ? overrideReason : null,
+        override_at: testUnverifiedOverride ? now : null,
+        compensationRate: body.compensation_rate ?? body.compensationRate ?? null,
+        verifiedBy: reviewerId,
         updatedAt: now,
       },
     }),
-    writeActivity(rolePrefix === 'DLV' ? DELIVERY_ACTIVITY : SERVICE_ACTIVITY, {
-      applicationId: application.applicationId,
-      employeeId,
-      action: 'application_approved',
-      admin_id: String(body.admin_id || body.seller_id || 'admin'),
-      details: { assignedRegions: regions, categories, subcategories, compensationRate: body.compensationRate },
-    }),
+    ...activityOps,
     writeNotification(rolePrefix === 'DLV' ? DELIVERY_NOTIFICATIONS : SERVICE_NOTIFICATIONS, {
       employeeId,
+      employee_id: employeeId,
+      shop_id: resolvedShopId,
       title: 'Account approved',
       body: `Your workforce account has been activated. Employee ID: ${employeeId}`,
       categories: ['approval'],
       subcategories: [],
       severity: 'info',
-      meta: { applicationId: application.applicationId },
+      meta: { applicationId: application.applicationId, verification_status: verificationStatus },
     }),
   ]);
 
   invalidateAdminSummaryCaches();
-  return { applicationId: application.applicationId, employeeId, status: 'approved', temporaryPassword: tempPassword };
+  return {
+    applicationId: application.applicationId,
+    employeeId,
+    employee_id: employeeId,
+    status: 'approved',
+    temporaryPassword: tempPassword,
+    must_change_password: true,
+    verification_status: verificationStatus,
+    test_unverified_override: testUnverifiedOverride,
+  };
 }
 
 async function rejectApplication(collectionName: string, body: Record<string, unknown>) {
@@ -1846,8 +1996,9 @@ const handleApproveDeliveryApp = async (req: any, res: any) => {
   try {
     const result = await approveApplication(DELIVERY_APPLICATIONS, DELIVERY_WORKERS, 'deliveryAgent', 'DLV', { ...req.body, applicationId: req.params.applicationId }, req.body);
     res.json(toSuccess('Delivery application approved.', result));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to approve delivery application.', data: null, error: String(error) });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: error?.message || 'Failed to approve delivery application.', data: null, error: String(error?.message || error) });
   }
 };
 
@@ -1955,8 +2106,9 @@ const handleApproveServiceApp = async (req: any, res: any) => {
   try {
     const result = await approveApplication(SERVICE_APPLICATIONS, SERVICE_WORKERS, 'serviceOperator', 'EXE', { ...req.body, applicationId: req.params.applicationId }, req.body);
     res.json(toSuccess('Service application approved.', result));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to approve service application.', data: null, error: String(error) });
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: error?.message || 'Failed to approve service application.', data: null, error: String(error?.message || error) });
   }
 };
 
@@ -2005,9 +2157,7 @@ router.get('/delivery/agents', async (req, res) => {
 
     const andConditions: Record<string, unknown>[] = [];
     if (shop_id) {
-      andConditions.push({
-        $or: [{ shop_id }, { shop_id: '' }, { shop_id: null }, { shop_id: { $exists: false } }],
-      });
+      andConditions.push({ shop_id });
     }
     if (status && status.toLowerCase() !== 'all') {
       andConditions.push({ $or: [{ delivery_status: status }, { status }] });
@@ -2099,10 +2249,15 @@ router.post('/delivery/agents/:employeeId/reset-password', async (req, res) => {
 
 router.post('/delivery/agents/:employeeId/assignments', async (req, res) => {
   try {
-    const document = await createDeliveryAssignment(req.body as Record<string, unknown>, req.params.employeeId);
-    res.status(201).json(toSuccess('Delivery assignment created.', document));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(error) });
+    const document = await workforceApiClient.createDeliveryAssignment({
+      ...(req.body as Record<string, unknown>),
+      deliver_agent_id: req.params.employeeId,
+    });
+    invalidateAdminSummaryCaches();
+    res.status(201).json(toSuccess('Delivery assignment created.', formatDeliveryAssignment(document || {})));
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: error?.message || 'Failed to create delivery assignment.', data: null, error: String(error) });
   }
 });
 
@@ -2173,9 +2328,7 @@ router.get('/service/executors', async (req, res) => {
 
     const andConditions: Record<string, unknown>[] = [];
     if (shop_id) {
-      andConditions.push({
-        $or: [{ shop_id }, { shop_id: '' }, { shop_id: null }, { shop_id: { $exists: false } }],
-      });
+      andConditions.push({ shop_id });
     }
     if (status && status.toLowerCase() !== 'all') {
       andConditions.push({ $or: [{ provider_status: status }, { status }] });
@@ -2272,10 +2425,15 @@ router.post('/service/executors/:employeeId/reset-password', async (req, res) =>
 
 router.post('/service/executors/:employeeId/assignments', async (req, res) => {
   try {
-    const document = await createServiceAssignment(req.body as Record<string, unknown>, req.params.employeeId);
-    res.status(201).json(toSuccess('Service assignment created.', document));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(error) });
+    const document = await workforceApiClient.createServiceAssignment({
+      ...(req.body as Record<string, unknown>),
+      executor_id: req.params.employeeId,
+    });
+    invalidateAdminSummaryCaches();
+    res.status(201).json(toSuccess('Service assignment created.', formatServiceAssignment(document || {})));
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: error?.message || 'Failed to create service assignment.', data: null, error: String(error) });
   }
 });
 
@@ -2308,50 +2466,123 @@ router.delete('/service/executors/:employeeId', async (req, res) => {
   }
 });
 
+function formatDeliveryAssignment(doc: any) {
+  const assignment_id = String(doc.assignment_id || doc.assignmentId || '');
+  const deliver_agent_id = String(doc.deliver_agent_id || doc.employee_id || doc.employeeId || '');
+  const assignment_status = String(doc.assignment_status || doc.delivery_status || doc.status || 'assigned');
+  const assigned_at = String(doc.assigned_at || doc.assignedAt || doc.created_at || doc.createdAt || '');
+  return {
+    ...doc,
+    assignment_id,
+    assignmentId: assignment_id,
+    order_id: String(doc.order_id || ''),
+    order_number: String(doc.order_number || doc.order_id || ''),
+    deliver_agent_id,
+    employeeId: deliver_agent_id,
+    worker_name: String(doc.worker_name || ''),
+    buyer_full_name: String(doc.buyer_full_name || doc.customerName || ''),
+    buyer_phone_number: String(doc.buyer_phone_number || doc.customerPhone || ''),
+    pickup_address: doc.pickup_address || doc.pickupAddress || null,
+    delivery_address: doc.delivery_address || doc.deliveryAddress || null,
+    assignment_status,
+    status: assignment_status,
+    is_cod: Boolean(doc.is_cod ?? doc.isCOD),
+    cod_amount: Number(doc.cod_amount ?? doc.codAmount ?? 0),
+    order_total_amount: Number(doc.order_total_amount ?? 0),
+    assigned_at,
+    assignedAt: assigned_at,
+  };
+}
+
+function formatServiceAssignment(doc: any) {
+  const assignment_id = String(doc.assignment_id || doc.assignmentId || '');
+  const booking_id = String(doc.booking_id || doc.requestId || '');
+  const executor_id = String(doc.executor_id || doc.employee_id || doc.employeeId || doc.provider_id || '');
+  const assignment_status = String(doc.assignment_status || doc.service_status || doc.status || 'assigned');
+  const assigned_at = String(doc.assigned_at || doc.assignedAt || doc.created_at || doc.createdAt || '');
+  return {
+    ...doc,
+    assignment_id,
+    assignmentId: assignment_id,
+    booking_id,
+    requestId: booking_id,
+    executor_id,
+    employeeId: executor_id,
+    worker_name: String(doc.worker_name || ''),
+    service_name: String(doc.service_name || doc.serviceSummary || ''),
+    buyer_full_name: String(doc.buyer_full_name || doc.customerName || ''),
+    buyer_phone_number: String(doc.buyer_phone_number || doc.customerPhone || ''),
+    service_address: doc.service_address || doc.serviceLocation || null,
+    service_fee: Number(doc.service_fee ?? doc.serviceFee ?? 0),
+    is_paid: Boolean(doc.is_paid ?? doc.isPaid),
+    payment_status: String(doc.payment_status || 'pending'),
+    assignment_status,
+    status: assignment_status,
+    assigned_at,
+    assignedAt: assigned_at,
+  };
+}
+
 router.post('/delivery/assignments', async (req, res) => {
   try {
-    const document = await createDeliveryAssignment(req.body as Record<string, unknown>);
-    res.json(toSuccess('Delivery assigned successfully.', document));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(error) });
+    const document = await workforceApiClient.createDeliveryAssignment(req.body as Record<string, unknown>);
+    invalidateAdminSummaryCaches();
+    res.status(201).json(toSuccess('Delivery assigned successfully.', formatDeliveryAssignment(document || {})));
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: error?.message || 'Failed to create delivery assignment.', data: null, error: String(error) });
   }
 });
 
 router.post('/service/assignments', async (req, res) => {
   try {
-    const document = await createServiceAssignment(req.body as Record<string, unknown>);
-    res.json(toSuccess('Service assigned successfully.', document));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(error) });
+    const document = await workforceApiClient.createServiceAssignment(req.body as Record<string, unknown>);
+    invalidateAdminSummaryCaches();
+    res.status(201).json(toSuccess('Service assigned successfully.', formatServiceAssignment(document || {})));
+  } catch (error: any) {
+    const statusCode = Number(error?.statusCode) || 500;
+    res.status(statusCode).json({ success: false, message: error?.message || 'Failed to create service assignment.', data: null, error: String(error) });
   }
 });
 
 router.get('/delivery/assignments', async (req, res) => {
   try {
     const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
-    const employeeId = clean(req.query.employeeId);
+    const employeeId = clean(req.query.employeeId || req.query.employee_id || req.query.deliver_agent_id);
     const status = clean(req.query.status);
     const q = clean(req.query.q || req.query.search);
     const shop_id = clean(req.query.shop_id);
-    const filter: Record<string, unknown> = {};
-    if (employeeId) filter.employeeId = employeeId;
-    if (status) filter.status = status;
-    if (shop_id) filter.shop_id = shop_id;
+    const andConditions: Record<string, unknown>[] = [];
+    if (employeeId) {
+      andConditions.push({ $or: [{ deliver_agent_id: employeeId }, { employee_id: employeeId }, { employeeId }] });
+    }
+    if (status) {
+      andConditions.push({ $or: [{ assignment_status: status }, { delivery_status: status }, { status }] });
+    }
+    if (shop_id) andConditions.push({ shop_id });
     if (q) {
       const rx = new RegExp(escapeRegex(q), 'i');
-      filter.$or = [
-        { assignmentId: rx },
-        { order_id: rx },
-        { employeeId: rx },
-        { customerName: rx },
-        { customerPhone: rx },
-      ];
+      andConditions.push({
+        $or: [
+          { assignment_id: rx },
+          { assignmentId: rx },
+          { order_id: rx },
+          { deliver_agent_id: rx },
+          { employeeId: rx },
+          { buyer_full_name: rx },
+          { customerName: rx },
+          { buyer_phone_number: rx },
+          { customerPhone: rx },
+        ],
+      });
     }
+    const filter = andConditions.length > 0 ? { $and: andConditions } : {};
     const collection = getDb().collection(DELIVERY_ASSIGNMENTS);
-    const [total, assignments] = await Promise.all([
+    const [total, rawAssignments] = await Promise.all([
       collection.countDocuments(filter),
-      collection.find(filter).sort({ assignedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+      collection.find(filter).sort({ assigned_at: -1, assignedAt: -1, created_at: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
     ]);
+    const assignments = rawAssignments.map(formatDeliveryAssignment);
     const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
     res.json(toSuccess('Delivery assignments fetched.', { assignments, ...meta }));
   } catch (error) {
@@ -2518,19 +2749,25 @@ router.get('/delivery/deliveries/active', async (req, res) => {
 router.get('/service/assignments', async (req, res) => {
   try {
     const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
-    const employeeId = clean(req.query.employeeId);
+    const employeeId = clean(req.query.employeeId || req.query.employee_id || req.query.executor_id);
     const status = clean(req.query.status);
     const shop_id = clean(req.query.shop_id);
-    const filter: Record<string, unknown> = {};
-    if (employeeId) filter.employeeId = employeeId;
-    if (status) filter.status = status;
-    if (shop_id) filter.shop_id = shop_id;
+    const andConditions: Record<string, unknown>[] = [];
+    if (employeeId) {
+      andConditions.push({ $or: [{ executor_id: employeeId }, { employee_id: employeeId }, { employeeId }, { provider_id: employeeId }] });
+    }
+    if (status) {
+      andConditions.push({ $or: [{ assignment_status: status }, { service_status: status }, { status }] });
+    }
+    if (shop_id) andConditions.push({ shop_id });
 
+    const filter = andConditions.length > 0 ? { $and: andConditions } : {};
     const collection = getDb().collection(SERVICE_ASSIGNMENTS);
-    const [total, assignments] = await Promise.all([
+    const [total, rawAssignments] = await Promise.all([
       collection.countDocuments(filter),
-      collection.find(filter).sort({ assignedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+      collection.find(filter).sort({ assigned_at: -1, assignedAt: -1, created_at: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
     ]);
+    const assignments = rawAssignments.map(formatServiceAssignment);
     const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
     res.json(toSuccess('Service assignments fetched.', { assignments, ...meta }));
   } catch (error) {
@@ -2687,12 +2924,22 @@ router.get('/delivery/analytics', async (req, res) => {
             totalWorkers: { $sum: 1 },
             activeWorkers: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['active', 'online', 'busy']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', '$delivery_status'] } }, ['active', 'online', 'busy']] }, 1, 0],
               },
             },
             suspendedWorkers: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['suspended', 'blocked']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', '$delivery_status'] } }, ['suspended', 'blocked']] }, 1, 0],
+              },
+            },
+            ratingSum: {
+              $sum: {
+                $cond: [{ $gt: [{ $ifNull: ['$delivery_rating', { $ifNull: ['$customerRating', 0] }] }, 0] }, { $ifNull: ['$delivery_rating', { $ifNull: ['$customerRating', 0] }] }, 0],
+              },
+            },
+            ratedCount: {
+              $sum: {
+                $cond: [{ $gt: [{ $ifNull: ['$delivery_rating', { $ifNull: ['$customerRating', 0] }] }, 0] }, 1, 0],
               },
             },
           },
@@ -2705,12 +2952,17 @@ router.get('/delivery/analytics', async (req, res) => {
             _id: null,
             activeAssignments: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['assigned', 'accepted', 'picked_up', 'in_transit']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$assignment_status', { $ifNull: ['$delivery_status', { $ifNull: ['$status', ''] }] }] } }, ['assigned', 'accepted', 'picked_up', 'in_transit', 'out_for_delivery', 'reached_location']] }, 1, 0],
               },
             },
             completedAssignments: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['delivered', 'completed']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$assignment_status', { $ifNull: ['$delivery_status', { $ifNull: ['$status', ''] }] }] } }, ['delivered', 'completed']] }, 1, 0],
+              },
+            },
+            failedAssignments: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$assignment_status', { $ifNull: ['$delivery_status', { $ifNull: ['$status', ''] }] }] } }, ['failed', 'rejected', 'cancelled']] }, 1, 0],
               },
             },
           },
@@ -2720,12 +2972,39 @@ router.get('/delivery/analytics', async (req, res) => {
 
     const wRow = workerAgg[0] || {};
     const aRow = assignmentAgg[0] || {};
+    const total_workers = Number(wRow.totalWorkers || 0);
+    const active_workers = Number(wRow.activeWorkers || 0);
+    const suspended_workers = Number(wRow.suspendedWorkers || 0);
+    const active_assignments = Number(aRow.activeAssignments || 0);
+    const completed_assignments = Number(aRow.completedAssignments || 0);
+    const failed_assignments = Number(aRow.failedAssignments || 0);
+    const totalAssignments = active_assignments + completed_assignments + failed_assignments;
+    const finishedAssignments = completed_assignments + failed_assignments;
+    const ratedCount = Number(wRow.ratedCount || 0);
+
+    const utilization_rate = total_workers > 0 ? Math.round((active_workers / total_workers) * 100) : null;
+    const completion_rate = totalAssignments > 0 ? Math.round((completed_assignments / totalAssignments) * 100) : null;
+    const reliability_rate = finishedAssignments > 0 ? Math.round((completed_assignments / finishedAssignments) * 100) : null;
+    const csat_score = ratedCount > 0 ? Number((Number(wRow.ratingSum || 0) / ratedCount).toFixed(2)) : null;
+    const status_label = total_workers > 0 || totalAssignments > 0 ? 'operational' : 'no_data';
+
     const stats = {
-      totalWorkers: Number(wRow.totalWorkers || 0),
-      activeWorkers: Number(wRow.activeWorkers || 0),
-      suspendedWorkers: Number(wRow.suspendedWorkers || 0),
-      activeAssignments: Number(aRow.activeAssignments || 0),
-      completedAssignments: Number(aRow.completedAssignments || 0),
+      total_workers,
+      active_workers,
+      suspended_workers,
+      active_assignments,
+      completed_assignments,
+      failed_assignments,
+      utilization_rate,
+      completion_rate,
+      reliability_rate,
+      csat_score,
+      status_label,
+      totalWorkers: total_workers,
+      activeWorkers: active_workers,
+      suspendedWorkers: suspended_workers,
+      activeAssignments: active_assignments,
+      completedAssignments: completed_assignments,
     };
 
     adminSummaryCache.set(cacheKey, stats, 20_000);
@@ -2757,12 +3036,22 @@ router.get('/service/analytics', async (req, res) => {
             totalWorkers: { $sum: 1 },
             activeWorkers: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['active', 'online', 'busy']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', '$provider_status'] } }, ['active', 'online', 'busy']] }, 1, 0],
               },
             },
             suspendedWorkers: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['suspended', 'blocked']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', '$provider_status'] } }, ['suspended', 'blocked']] }, 1, 0],
+              },
+            },
+            ratingSum: {
+              $sum: {
+                $cond: [{ $gt: [{ $ifNull: ['$provider_rating', { $ifNull: ['$customerRating', 0] }] }, 0] }, { $ifNull: ['$provider_rating', { $ifNull: ['$customerRating', 0] }] }, 0],
+              },
+            },
+            ratedCount: {
+              $sum: {
+                $cond: [{ $gt: [{ $ifNull: ['$provider_rating', { $ifNull: ['$customerRating', 0] }] }, 0] }, 1, 0],
               },
             },
           },
@@ -2775,12 +3064,17 @@ router.get('/service/analytics', async (req, res) => {
             _id: null,
             activeAssignments: {
               $sum: {
-                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['assigned', 'accepted', 'in_progress', 'paused']] }, 1, 0],
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$assignment_status', { $ifNull: ['$service_status', { $ifNull: ['$status', ''] }] }] } }, ['assigned', 'accepted', 'on_the_way', 'reached_location', 'service_started', 'in_progress', 'paused']] }, 1, 0],
               },
             },
             completedAssignments: {
               $sum: {
-                $cond: [{ $eq: [{ $toLower: { $ifNull: ['$status', ''] } }, 'completed'] }, 1, 0],
+                $cond: [{ $eq: [{ $toLower: { $ifNull: ['$assignment_status', { $ifNull: ['$service_status', { $ifNull: ['$status', ''] }] }] } }, 'completed'] }, 1, 0],
+              },
+            },
+            failedAssignments: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$assignment_status', { $ifNull: ['$service_status', { $ifNull: ['$status', ''] }] }] } }, ['failed', 'rejected', 'cancelled']] }, 1, 0],
               },
             },
           },
@@ -2790,12 +3084,39 @@ router.get('/service/analytics', async (req, res) => {
 
     const wRow = workerAgg[0] || {};
     const aRow = assignmentAgg[0] || {};
+    const total_workers = Number(wRow.totalWorkers || 0);
+    const active_workers = Number(wRow.activeWorkers || 0);
+    const suspended_workers = Number(wRow.suspendedWorkers || 0);
+    const active_assignments = Number(aRow.activeAssignments || 0);
+    const completed_assignments = Number(aRow.completedAssignments || 0);
+    const failed_assignments = Number(aRow.failedAssignments || 0);
+    const totalAssignments = active_assignments + completed_assignments + failed_assignments;
+    const finishedAssignments = completed_assignments + failed_assignments;
+    const ratedCount = Number(wRow.ratedCount || 0);
+
+    const utilization_rate = total_workers > 0 ? Math.round((active_workers / total_workers) * 100) : null;
+    const completion_rate = totalAssignments > 0 ? Math.round((completed_assignments / totalAssignments) * 100) : null;
+    const reliability_rate = finishedAssignments > 0 ? Math.round((completed_assignments / finishedAssignments) * 100) : null;
+    const csat_score = ratedCount > 0 ? Number((Number(wRow.ratingSum || 0) / ratedCount).toFixed(2)) : null;
+    const status_label = total_workers > 0 || totalAssignments > 0 ? 'operational' : 'no_data';
+
     const stats = {
-      totalWorkers: Number(wRow.totalWorkers || 0),
-      activeWorkers: Number(wRow.activeWorkers || 0),
-      suspendedWorkers: Number(wRow.suspendedWorkers || 0),
-      activeAssignments: Number(aRow.activeAssignments || 0),
-      completedAssignments: Number(aRow.completedAssignments || 0),
+      total_workers,
+      active_workers,
+      suspended_workers,
+      active_assignments,
+      completed_assignments,
+      failed_assignments,
+      utilization_rate,
+      completion_rate,
+      reliability_rate,
+      csat_score,
+      status_label,
+      totalWorkers: total_workers,
+      activeWorkers: active_workers,
+      suspendedWorkers: suspended_workers,
+      activeAssignments: active_assignments,
+      completedAssignments: completed_assignments,
     };
 
     adminSummaryCache.set(cacheKey, stats, 20_000);
@@ -2984,9 +3305,16 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
   }
 });
 
-router.get('/delivery/notifications', async (_req, res) => {
+router.get('/delivery/notifications', async (req, res) => {
   try {
-    const rows = await getDb().collection(DELIVERY_NOTIFICATIONS).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    const shop_id = clean(req.query.shop_id);
+    const employeeId = clean(req.query.employee_id || req.query.employeeId || req.query.deliver_agent_id);
+    const filter: Record<string, unknown> = {};
+    if (shop_id) filter.shop_id = shop_id;
+    if (employeeId) {
+      filter.$or = [{ employeeId }, { employee_id: employeeId }, { deliver_agent_id: employeeId }];
+    }
+    const rows = await getDb().collection(DELIVERY_NOTIFICATIONS).find(filter).sort({ createdAt: -1 }).limit(100).toArray();
     const notifications = rows.map(formatWorkforceNotification);
     res.json(toSuccess('Delivery notifications fetched.', { notifications }));
   } catch (error) {
@@ -2994,9 +3322,16 @@ router.get('/delivery/notifications', async (_req, res) => {
   }
 });
 
-router.get('/service/notifications', async (_req, res) => {
+router.get('/service/notifications', async (req, res) => {
   try {
-    const rows = await getDb().collection(SERVICE_NOTIFICATIONS).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    const shop_id = clean(req.query.shop_id);
+    const employeeId = clean(req.query.employee_id || req.query.employeeId || req.query.executor_id);
+    const filter: Record<string, unknown> = {};
+    if (shop_id) filter.shop_id = shop_id;
+    if (employeeId) {
+      filter.$or = [{ employeeId }, { employee_id: employeeId }, { executor_id: employeeId }];
+    }
+    const rows = await getDb().collection(SERVICE_NOTIFICATIONS).find(filter).sort({ createdAt: -1 }).limit(100).toArray();
     const notifications = rows.map(formatWorkforceNotification);
     res.json(toSuccess('Service notifications fetched.', { notifications }));
   } catch (error) {

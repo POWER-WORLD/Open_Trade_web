@@ -1664,10 +1664,23 @@ export const buyerService = {
       throw new AppError(404, 'Order not found.');
     }
 
+    const extractDeliveryOtp = (events: any[] = []): string | null => {
+      for (let idx = events.length - 1; idx >= 0; idx -= 1) {
+        const evt = events[idx];
+        if (evt?.metadata && typeof evt.metadata === 'object' && (evt.metadata as any).delivery_otp) {
+          return String((evt.metadata as any).delivery_otp);
+        }
+        const match = typeof evt?.message === 'string' ? evt.message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
+        if (match?.[1]) return match[1];
+      }
+      return null;
+    };
+
     return {
       ...order,
       order_number: getPublicOrderNumber(order.order_number, order.order_id),
       order_total_amount: Number(order.order_total_amount),
+      delivery_otp: extractDeliveryOtp(order.order_events),
       order_items: (order.order_items || []).map((item: any) => ({
         ...item,
         order_item_price: Number(item.order_item_price),
@@ -1776,9 +1789,25 @@ export const buyerService = {
       };
     });
 
+    let delivery_otp: string | null = null;
+    for (let idx = (order.order_events || []).length - 1; idx >= 0; idx -= 1) {
+      const evt = order.order_events[idx];
+      if (evt?.metadata && typeof evt.metadata === 'object' && (evt.metadata as any).delivery_otp) {
+        delivery_otp = String((evt.metadata as any).delivery_otp);
+        break;
+      }
+      const match = typeof evt?.message === 'string' ? evt.message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
+      if (match?.[1]) {
+        delivery_otp = match[1];
+        break;
+      }
+    }
+
     return {
       order_id: order.order_id,
       order_number: publicOrderNumber,
+      delivery_id: order.delivery_id,
+      delivery_otp,
       order_status: order.order_status,
       order_shipping_status: order.order_shipping_status,
       order_payment_status: order.order_payment_status,
@@ -2253,6 +2282,12 @@ export const buyerService = {
     const authoritativePrice =
       liveService.service_price || payload.price;
 
+    const paymentMethod = String(payload.payment_method || '').trim().toLowerCase();
+    const initialPaymentStatus =
+      paymentMethod === 'cod' || paymentMethod === 'onsite' || paymentMethod === 'pay_after_service'
+        ? 'cod_pending'
+        : 'pending';
+
     const booking = await prisma.booking.create({
       data: {
         buyer_id,
@@ -2264,7 +2299,7 @@ export const buyerService = {
         price: authoritativePrice,
         notes: payload.notes ?? null,
         status: 'pending',
-        payment_status: 'paid',
+        payment_status: initialPaymentStatus,
       },
     });
 

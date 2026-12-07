@@ -12,15 +12,19 @@ export function formatDateTime(value: string | Date | undefined | null): string 
       });
 }
 
-export function formatCurrency(amount: number, currency = 'USD'): string {
+export function formatCurrency(amount: number, currency = 'INR'): string {
+  const numericAmount = Number(amount);
+  const safeAmount = Number.isFinite(numericAmount) ? numericAmount : 0;
+  const resolvedCurrency = (currency || 'INR').toUpperCase();
+  const locale = resolvedCurrency === 'INR' ? 'en-IN' : 'en-US';
   try {
-    return new Intl.NumberFormat('en-US', {
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency,
+      currency: resolvedCurrency,
       maximumFractionDigits: 2,
-    }).format(amount);
+    }).format(safeAmount);
   } catch {
-    return `${currency} ${amount.toFixed(2)}`;
+    return `${resolvedCurrency} ${safeAmount.toFixed(2)}`;
   }
 }
 

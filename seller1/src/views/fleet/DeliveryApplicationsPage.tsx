@@ -34,8 +34,13 @@ import {
   fetchDeliveryApplications,
   submitDeliveryApplication,
   DeliveryApplication,
+  ApplicationUploadItem,
 } from '@/services/workforceService';
 import { ApplicationVerificationModal } from '@/components/workforce/ApplicationVerificationModal';
+import {
+  resolveAuthoritativeTrustScore,
+  WorkforceDocumentUploadsField,
+} from '@/components/workforce/WorkforceOnboardingUtils';
 
 // ─── Status Styles ────────────────────────────────────────────────────────────
 
@@ -64,15 +69,11 @@ function ApplicationCard({
   const vehicle = application.vehicleType || application.delivery_vehicle_type || 'Vehicle unassigned';
   const vehicleNumber = application.vehicleNumber || application.delivery_vehicle_number || (application.draft as any)?.vehicleNumber || '—';
 
-  // Trust score calculation
-  const trustScore = useMemo(() => {
-    let score = 30;
-    if (phone && phone.length >= 10) score += 20;
-    if (email && email.includes('@')) score += 15;
-    if (application.uploads && application.uploads.length > 0) score += 20;
-    if (application.city && application.address_pin_code) score += 15;
-    return Math.min(score, 100);
-  }, [application, phone, email]);
+  // Authoritative Trust Score (identical across queue card and dossier)
+  const trustScore = useMemo(
+    () => resolveAuthoritativeTrustScore(application, 'delivery-agent'),
+    [application]
+  );
 
   return (
     <div
@@ -146,6 +147,7 @@ interface NewApplicationModalProps {
 function NewApplicationModal({ isOpen, onClose, onSuccess }: NewApplicationModalProps) {
   const { token } = useAuth() as any;
   const [submitting, setSubmitting] = useState(false);
+  const [uploads, setUploads] = useState<ApplicationUploadItem[]>([]);
   const [formData, setFormData] = useState({
     fullName: '',
     phone: '',
@@ -179,8 +181,22 @@ function NewApplicationModal({ isOpen, onClose, onSuccess }: NewApplicationModal
 
     setSubmitting(true);
     try {
-      await submitDeliveryApplication(formData, token);
+      await submitDeliveryApplication(
+        {
+          ...formData,
+          delivery_full_name: formData.fullName,
+          delivery_phone_number: formData.phone,
+          delivery_email: formData.email,
+          address_line_1: formData.address,
+          address_pin_code: formData.pincode,
+          delivery_vehicle_type: formData.vehicleType,
+          delivery_vehicle_number: formData.vehicleNumber,
+          uploads,
+        },
+        token
+      );
       toast.success('Delivery application submitted successfully');
+      setUploads([]);
       onSuccess();
       onClose();
     } catch (error: any) {
@@ -318,6 +334,17 @@ function NewApplicationModal({ isOpen, onClose, onSuccess }: NewApplicationModal
               />
             </div>
           </div>
+
+          <WorkforceDocumentUploadsField
+            slots={[
+              { type: 'profile_photo', label: 'Profile Photo' },
+              { type: 'government_id', label: 'Government ID' },
+              { type: 'driving_license', label: 'Driving License' },
+            ]}
+            uploads={uploads}
+            onChange={setUploads}
+            disabled={submitting}
+          />
       </form>
     </BaseModal>
   );

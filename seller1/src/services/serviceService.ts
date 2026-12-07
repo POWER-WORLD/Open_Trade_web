@@ -17,11 +17,19 @@ export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) =>
     categories,
     subcategories,
     service_price,
+    price,
     location,
     service_images,
     service_status,
+    service_visibility,
     ...attributes
   } = payload;
+
+  const resolvedPrice = Number.isFinite(Number(service_price))
+    ? Number(service_price)
+    : Number.isFinite(Number(price))
+    ? Number(price)
+    : 0;
 
   return {
     ...(String(shop_id || '').trim() ? { shop_id: String(shop_id).trim() } : {}),
@@ -29,10 +37,11 @@ export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) =>
     service_description: String(service_description || '').trim(),
     categories: normalizeRequiredCategories(categories, ['general_service']),
     subcategories: normalizeSubcategories(subcategories),
-    service_price: Number.isFinite(Number(service_price)) ? Number(service_price) : 0,
+    service_price: resolvedPrice,
     service_images: normalizeImages(service_images),
     service_status: service_status === 'inactive' ? 'inactive' : 'active',
-    location: location || '',
+    service_visibility: service_visibility === 'private' ? 'private' : 'public',
+    location: location || String(attributes.serviceCoverage || ''),
     attributes
   };
 };

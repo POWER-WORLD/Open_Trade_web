@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Search,
@@ -12,7 +12,8 @@ import {
   Wrench,
   Layers,
   ArrowRight,
-  Info
+  Info,
+  AlertCircle
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -40,28 +41,52 @@ export default function ShopSelectionStep({
 }: ShopSelectionStepProps) {
   const [shops, setShops] = useState<ShopOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "goods" | "services" | "hybrid_seller">("all");
   const [customShopId, setCustomShopId] = useState("");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadShops() {
+  const loadShops = useCallback(
+    async (forceRefresh = false, signal?: AbortSignal) => {
       setLoading(true);
+      setLoadError(null);
       try {
-        const data = await fetchEligibleShops(role, controller.signal);
-        if (!controller.signal.aborted) {
+        const data = await fetchEligibleShops(role, signal, forceRefresh);
+        if (!signal?.aborted) {
           setShops(data);
         }
-      } catch {
-        // Fallback handled via empty shops state in UI
+      } catch (err: unknown) {
+        if (!signal?.aborted) {
+          const message = err instanceof Error ? err.message : "Failed to load verified merchants.";
+          setLoadError(message);
+        }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!signal?.aborted) {
           setLoading(false);
         }
       }
-    }
-    void loadShops();
+    },
+    [role]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEligibleShops(role, controller.signal, false).then(
+      (data) => {
+        if (!controller.signal.aborted) {
+          setShops(data);
+          setLoadError(null);
+          setLoading(false);
+        }
+      },
+      (err: unknown) => {
+        if (!controller.signal.aborted) {
+          const message = err instanceof Error ? err.message : "Failed to load verified merchants.";
+          setLoadError(message);
+          setLoading(false);
+        }
+      }
+    );
     return () => {
       controller.abort();
     };
@@ -269,6 +294,23 @@ export default function ShopSelectionStep({
           <p className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-500">
             Loading verified merchants...
           </p>
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-8 text-center space-y-4">
+          <AlertCircle className="mx-auto h-8 w-8 text-rose-500" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-rose-900">Unable to load verified merchants</p>
+            <p className="text-xs text-rose-700 max-w-md mx-auto">{loadError}</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void loadShops(true)}
+            className="rounded-xl border-rose-300 bg-white text-rose-800 hover:bg-rose-100 text-xs font-bold"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Retry Loading Merchants
+          </Button>
         </div>
       ) : filteredShops.length > 0 ? (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">

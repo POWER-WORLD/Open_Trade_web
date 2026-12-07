@@ -231,7 +231,30 @@ router.get('/stats', requireAuth, async (req, res, next) => {
         bookingsDataPromise
       ]);
 
-      const availableBalance = Math.max(0, dbSummary.totalEarnings - dbSummary.totalDebits);
+      const availableBalance = Math.max(0, (Number(dbSummary.totalEarnings) || 0) - (Number(dbSummary.totalDebits) || 0));
+      const safePendingClearance = Number.isFinite(Number(pendingClearance)) ? Number(pendingClearance) : 0;
+
+      const normalizedOrders = Array.isArray(ordersData?.orders)
+        ? ordersData.orders.map((o) => ({
+            ...o,
+            order_total_amount: Number(o.order_total_amount ?? 0),
+            order_currency: o.order_currency || 'INR',
+            order_payment_method: o.order_payment_method || 'cod',
+            order_payment_status: o.order_payment_status || 'pending',
+            order_created_at: o.order_created_at || o.created_at || new Date().toISOString()
+          }))
+        : [];
+
+      const normalizedBookings = Array.isArray(bookingsData?.bookings)
+        ? bookingsData.bookings.map((b) => ({
+            ...b,
+            price: Number(b.price ?? b.booking_price ?? 0),
+            booking_price: Number(b.booking_price ?? b.price ?? 0),
+            currency: b.currency || 'INR',
+            payment_status: b.payment_status || 'pending',
+            booking_created_at: b.booking_created_at || b.created_at || new Date().toISOString()
+          }))
+        : [];
 
       return {
         status: 'success',
@@ -245,14 +268,20 @@ router.get('/stats', requireAuth, async (req, res, next) => {
           services: servicesStats,
           reviews: reviewsStats,
           financials: {
-            totalEarnings: dbSummary.totalEarnings,
+            totalEarnings: Number(dbSummary.totalEarnings) || 0,
             availableBalance,
-            pendingClearance,
+            pendingClearance: safePendingClearance,
             chartData,
             recentTransactions
           },
-          orders: ordersData,
-          bookings: bookingsData
+          orders: {
+            stats: ordersData?.stats || null,
+            orders: normalizedOrders
+          },
+          bookings: {
+            stats: bookingsData?.stats || null,
+            bookings: normalizedBookings
+          }
         }
       };
     });

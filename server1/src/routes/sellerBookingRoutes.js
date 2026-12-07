@@ -4,8 +4,65 @@ import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 import { fetchJsonWithTimeout } from '../utils/httpClient.js';
+import { delCached } from '../utils/cacheService.js';
 
 const router = express.Router();
+const ADMIN_BACKEND_URL = (urlsConfig.backend?.admin || process.env.ADMIN_BACKEND_URL || 'http://localhost:5004').replace(/\/+$/, '');
+const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY || 'workforce-control-secret-key-2024';
+
+async function fetchServiceAssignmentsMap(shopId) {
+  const assignmentMap = new Map();
+  if (!shopId) return assignmentMap;
+  try {
+    const qs = new URLSearchParams({ shop_id: String(shopId), limit: '200' }).toString();
+    const res = await fetchJsonWithTimeout(`${ADMIN_BACKEND_URL}/admin/service/assignments?${qs}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-secret': ADMIN_SECRET_KEY
+      },
+      timeoutMs: 4000,
+      retries: 0
+    });
+    const list = res.ok ? (res.data?.data?.assignments || []) : [];
+    for (const asg of list) {
+      const bid = String(asg.booking_id || asg.requestId || '').trim();
+      const status = String(asg.assignment_status || asg.status || '').toLowerCase();
+      if (bid && !['cancelled', 'rejected'].includes(status) && !assignmentMap.has(bid)) {
+        assignmentMap.set(bid, {
+          assignment_id: asg.assignment_id || asg.assignmentId || null,
+          executor_id: asg.executor_id || asg.employeeId || null,
+          executor_name: asg.worker_name || null,
+          executor_phone: asg.worker_phone || null,
+          assignment_status: status || null
+        });
+      }
+    }
+  } catch {
+    // Non-fatal: bookings still return cleanly when assignment service is unreachable
+  }
+  return assignmentMap;
+}
+
+function enrichBooking(booking, assignmentMap) {
+  if (!booking) return booking;
+  const asg = assignmentMap.get(String(booking.booking_id || '')) || null;
+  return {
+    ...booking,
+    buyer_full_name: booking.buyer_full_name || 'Customer',
+    buyer_email: booking.buyer_email || '',
+    buyer_phone_number: booking.buyer_phone_number || '',
+    currency: booking.currency || 'INR',
+    booking_price: Number(booking.booking_price ?? booking.price ?? 0),
+    price: Number(booking.price ?? booking.booking_price ?? 0),
+    booking_status: booking.booking_status || booking.status || 'pending',
+    executor_id: asg?.executor_id || booking.executor_id || null,
+    executor_name: asg?.executor_name || booking.executor_name || null,
+    executor_phone: asg?.executor_phone || booking.executor_phone || null,
+    assignment_id: asg?.assignment_id || booking.assignment_id || null,
+    assignment_status: asg?.assignment_status || booking.assignment_status || null
+  };
+}
 const BOOKING_STATUS_VALUES = [
   'pending',
   'confirmed',
@@ -123,9 +180,19 @@ router.get('/', requireAuth, async (req, res, next) => {
       });
     }
 
+    const shopId = req.auth?.shop_id || sellerIdentifiers[0] || '';
+    const assignmentMap = await fetchServiceAssignmentsMap(shopId);
+    const payloadData = result.data?.data || {};
+    const bookings = Array.isArray(payloadData.bookings)
+      ? payloadData.bookings.map((b) => enrichBooking(b, assignmentMap))
+      : [];
+
     res.json({
       status: 'success',
-      data: result.data?.data
+      data: {
+        ...payloadData,
+        bookings
+      }
     });
   } catch (error) {
     next(error);
@@ -181,14 +248,21 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       });
     }
 
-    const booking_provider_id = result.data?.data?.booking?.provider_id || result.data?.data?.booking?.seller_id;
+    const booking = result.data?.data?.booking;
+    const booking_provider_id = booking?.provider_id || booking?.seller_id;
     if (!sellerIdentifiers.includes(booking_provider_id)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this booking' });
     }
 
+    const shopId = req.auth?.shop_id || booking_provider_id || '';
+    const assignmentMap = await fetchServiceAssignmentsMap(shopId);
+
     res.json({
       status: 'success',
-      data: result.data?.data
+      data: {
+        ...(result.data?.data || {}),
+        booking: enrichBooking(booking, assignmentMap)
+      }
     });
   } catch (error) {
     next(error);
@@ -250,6 +324,11 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
         status: 'error',
         message: `Failed to update booking status on buyer backend: ${result.text}`
       });
+    }
+
+    const seller_id = String(req.auth?.seller_id ?? req.auth?.user_id ?? '');
+    if (seller_id) {
+      await delCached(`seller1:v1:dashboard:seller:${seller_id}`).catch(() => {});
     }
 
     res.json({

@@ -4,6 +4,7 @@ import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 import { fetchJsonWithTimeout } from '../utils/httpClient.js';
+import { delCached } from '../utils/cacheService.js';
 
 const router = express.Router();
 const ORDER_STATUS_VALUES = [
@@ -285,6 +286,10 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
         status: 'error',
         message: updateRes.data?.message || `Failed to update order status: ${updateRes.text}`
       });
+    }
+
+    if (seller_id) {
+      await delCached(`seller1:v1:dashboard:seller:${seller_id}`).catch(() => {});
     }
 
     res.json({

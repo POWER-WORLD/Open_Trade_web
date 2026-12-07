@@ -24,7 +24,7 @@ const getServicesByQueryPath = cache(async function getServicesByQueryPath(
     queryPath,
     "services",
     undefined,
-    { tags: SERVICE_TAGS, revalidate: 60 },
+    { tags: SERVICE_TAGS, revalidate: 0 },
   );
 });
 
@@ -45,7 +45,7 @@ export const getAllServices = cache(async function getAllServices(
   return fetchMarketplaceCollection<ServiceData>(
     path,
     "services",
-    { tags: SERVICE_TAGS, revalidate: 60 },
+    { tags: SERVICE_TAGS, revalidate: 0 },
   );
 });
 
@@ -56,6 +56,6 @@ export const getServiceById = cache(async function getServiceById(service_id: st
   return fetchMarketplaceSingle<ServiceData>(
     `/services/${encodeURIComponent(normalizedId)}`,
     "service",
-    { tags: SERVICE_TAGS, revalidate: 60 },
+    { tags: SERVICE_TAGS, revalidate: 0 },
   );
 });

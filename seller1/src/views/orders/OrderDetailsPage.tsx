@@ -31,6 +31,8 @@ import { orderService } from '../../services/orderService';
 import { buildCloudinaryUrl } from '../../services/cloudinary';
 import { useAuth } from '../../contexts/AuthContext';
 import OrderInvoiceModal from '@/components/orders/OrderInvoiceModal';
+import { AssignDeliveryAgentModal } from '@/components/workforce/WorkforceAssignmentModals';
+import { formatCurrency as formatCurrencyInr } from '@/utils/formatters';
 
 type OrderStatus =
   | 'pending'
@@ -59,20 +61,27 @@ type OrderAddress = {
 type RawOrderItem = {
   order_item_id?: string | number;
   product_id?: string | number;
+  order_item_name?: string;
   title?: string;
   product_name?: string;
+  order_item_sku?: string;
   sku?: string;
   sku_code?: string;
+  order_item_thumbnail?: string;
   thumbnail?: string;
+  order_item_quantity?: number | string;
   quantity?: number | string;
+  order_item_price?: number | string;
   price?: number | string;
   subtotal?: number | string;
   subtotal_price?: number | string;
+  order_item_total_amount?: number | string;
   total_price?: number | string;
   discount_amount?: number | string;
   tax_amount?: number | string;
   variation?: string;
   variant?: string;
+  order_item_currency?: string;
   currency?: string;
   item_type?: string;
 };
@@ -83,24 +92,35 @@ type RawOrder = {
   order_events?: any[];
   events?: any[];
   buyer_id?: string | number;
+  buyer_full_name?: string;
   buyer_name?: string;
   buyer_email?: string;
+  buyer_phone_number?: string;
   buyer_phone?: string;
+  order_total_amount?: number | string;
   total_amount?: number | string;
+  order_currency?: string;
   subtotal_amount?: number | string;
   tax_amount?: number | string;
   shipping_fee?: number | string;
   platform_fee?: number | string;
   cod_charges?: number | string;
+  order_status?: string;
   status?: string;
+  order_payment_method?: string;
   payment_method?: string;
+  order_payment_status?: string;
   payment_status?: string;
+  order_shipping_status?: string;
   delivery_status?: string;
   settlement_status?: string;
+  order_created_at?: string;
+  order_updated_at?: string;
   created_at?: string;
   updated_at?: string;
   invoice_id?: string | number;
   tracking_id?: string | number;
+  delivery_id?: string | number;
   expected_delivery_at?: string;
   shipping_address_id?: string | number | null;
   shipping_provider?: string;
@@ -125,7 +145,9 @@ type RawOrder = {
   billing_address?: Partial<OrderAddress> & Record<string, unknown>;
   seller_notes?: string;
   notes?: string;
+  order_shipping_address?: Partial<OrderAddress> & Record<string, unknown>;
   address?: Partial<OrderAddress> & Record<string, unknown>;
+  order_items?: RawOrderItem[];
   items?: RawOrderItem[];
 };
 
@@ -162,6 +184,7 @@ type Order = {
   deliveryStatus: string;
   settlementStatus: string;
   totalAmount: number;
+  currency: string;
   subtotalAmount: number;
   taxAmount: number;
   shippingFee: number;
@@ -277,12 +300,8 @@ function formatDate(value: string): string {
       });
 }
 
-function formatCurrency(amount: number, currency = 'USD'): string {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
+function formatCurrency(amount: number, currency = 'INR'): string {
+  return formatCurrencyInr(amount, currency || 'INR');
 }
 
 function paymentLabel(value: string): string {
@@ -311,13 +330,13 @@ function normalizeAddress(address: RawOrder['address']): OrderAddress | null {
   if (!address || typeof address !== 'object') return null;
 
   return {
-    fullName: asString(address.full_name ?? address.fullName ?? address.name, '—'),
-    phone: asString(address.phone ?? address.phoneNumber, '—'),
-    line1: asString(address.address_line ?? address.addressLine1 ?? address.line1, '—'),
-    city: asString(address.city, '—'),
-    state: asString(address.state, '—'),
-    pincode: asString(address.pincode, '—'),
-    country: asString(address.country, '—'),
+    fullName: asString(address.full_name ?? address.fullName ?? address.buyer_full_name ?? address.name, '—'),
+    phone: asString(address.phone_number ?? address.phone ?? address.phoneNumber, '—'),
+    line1: asString(address.address_line_1 ?? address.address_line ?? address.addressLine1 ?? address.line1, '—'),
+    city: asString(address.address_city ?? address.city, '—'),
+    state: asString(address.address_state ?? address.state, '—'),
+    pincode: asString(address.address_pin_code ?? address.pincode, '—'),
+    country: asString(address.address_country ?? address.country, '—'),
   };
 }
 
@@ -326,16 +345,17 @@ function normalizeNullableAddress(address: RawOrder['billing_address']): OrderAd
 }
 
 function normalizeOrder(order: RawOrder): Order {
-  const rawItems = Array.isArray(order.items) ? order.items : [];
-  const createdAt = asString(order.created_at, '');
-  const shippingAddress = normalizeAddress(order.address);
+  const rawItems = Array.isArray(order.order_items) ? order.order_items : Array.isArray(order.items) ? order.items : [];
+  const createdAt = asString(order.order_created_at ?? order.created_at, '');
+  const shippingAddress = normalizeAddress(order.order_shipping_address ?? order.address);
   const billingAddress = normalizeNullableAddress(order.billing_address) ?? shippingAddress;
+  const orderCurrency = asString(order.order_currency, 'INR');
   const subtotalAmount = asNumber(order.subtotal_amount, 0);
   const taxAmount = asNumber(order.tax_amount, 0);
   const shippingFee = asNumber(order.shipping_fee, 0);
   const platformFee = asNumber(order.platform_fee, 0);
   const codCharges = asNumber(order.cod_charges, 0);
-  const totalAmount = asNumber(order.total_amount, subtotalAmount + taxAmount + shippingFee + codCharges);
+  const totalAmount = asNumber(order.order_total_amount ?? order.total_amount, subtotalAmount + taxAmount + shippingFee + codCharges);
   const settlementAmount = Math.max(0, totalAmount - platformFee - codCharges);
 
   return {
@@ -343,17 +363,18 @@ function normalizeOrder(order: RawOrder): Order {
     orderNumber: asString(order.order_number, asString(order.order_id, '')),
     events: Array.isArray(order.order_events) ? order.order_events : Array.isArray(order.events) ? order.events : [],
     invoiceId: asString(order.invoice_id, `INV-${asString(order.order_id, '').slice(-8).toUpperCase()}`),
-    trackingId: asString(order.tracking_id ?? order.tracking_number, '—'),
+    trackingId: asString(order.tracking_id ?? order.delivery_id ?? order.tracking_number, '—'),
     buyer_id: asString(order.buyer_id),
-    buyerName: asString(order.buyer_name, 'Anonymous buyer'),
+    buyerName: asString(order.buyer_full_name ?? order.buyer_name ?? shippingAddress?.fullName, 'Anonymous buyer'),
     buyerEmail: asString(order.buyer_email, '—'),
-    buyerPhone: asString(order.buyer_phone, '—'),
-    status: normalizeStatus(order.status),
-    paymentMethod: asString(order.payment_method, 'cod'),
-    paymentStatus: normalizeMaybeStatus(order.payment_status),
-    deliveryStatus: normalizeMaybeStatus(order.delivery_status),
+    buyerPhone: asString(order.buyer_phone_number ?? order.buyer_phone ?? shippingAddress?.phone, '—'),
+    status: normalizeStatus(order.order_status ?? order.status),
+    paymentMethod: asString(order.order_payment_method ?? order.payment_method, 'cod'),
+    paymentStatus: normalizeMaybeStatus(order.order_payment_status ?? order.payment_status),
+    deliveryStatus: normalizeMaybeStatus(order.order_shipping_status ?? order.delivery_status),
     settlementStatus: normalizeMaybeStatus(order.settlement_status),
     totalAmount,
+    currency: orderCurrency,
     subtotalAmount,
     taxAmount,
     shippingFee,
@@ -361,7 +382,7 @@ function normalizeOrder(order: RawOrder): Order {
     codCharges,
     settlementAmount,
     createdAt,
-    updatedAt: asString(order.updated_at, ''),
+    updatedAt: asString(order.order_updated_at ?? order.updated_at, ''),
     expectedDeliveryAt: asString(order.expected_delivery_at, createdAt ? addDays(createdAt, 5) : ''),
     shippingAddressId: asString(order.shipping_address_id),
     shippingProvider: asString(order.shipping_provider, '—'),
@@ -389,18 +410,18 @@ function normalizeOrder(order: RawOrder): Order {
     items: rawItems.map((item) => ({
       id: asString(item.order_item_id ?? item.product_id),
       product_id: asString(item.product_id),
-      title: asString(item.title ?? item.product_name, 'Untitled item'),
-      quantity: asNumber(item.quantity, 1),
-      price: asNumber(item.price),
-      totalPrice: asNumber(item.total_price),
-      subtotal: asNumber(item.subtotal ?? item.subtotal_price ?? item.total_price),
+      title: asString(item.order_item_name ?? item.title ?? item.product_name, 'Untitled item'),
+      quantity: asNumber(item.order_item_quantity ?? item.quantity, 1),
+      price: asNumber(item.order_item_price ?? item.price),
+      totalPrice: asNumber(item.order_item_total_amount ?? item.total_price),
+      subtotal: asNumber(item.subtotal ?? item.subtotal_price ?? item.order_item_total_amount ?? item.total_price),
       discountAmount: asNumber(item.discount_amount),
       taxAmount: asNumber(item.tax_amount),
       variation: asString(item.variation ?? item.variant, '—'),
-      thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
-      currency: asString(item.currency, 'USD'),
+      thumbnail: typeof (item.order_item_thumbnail ?? item.thumbnail) === 'string' ? (item.order_item_thumbnail ?? item.thumbnail) : undefined,
+      currency: asString(item.order_item_currency ?? item.currency, orderCurrency),
       itemType: asString(item.item_type, 'product'),
-      sku: asString(item.sku ?? item.sku_code, asString(item.product_id)),
+      sku: asString(item.order_item_sku ?? item.sku ?? item.sku_code, asString(item.product_id)),
     })),
   };
 }
@@ -517,6 +538,7 @@ export default function OrderDetailsPage(): JSX.Element {
   const [error, setError] = useState('');
   const [statusSaving, setStatusSaving] = useState(false);
   const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
+  const [isAssignDeliveryOpen, setIsAssignDeliveryOpen] = useState(false);
 
   const fetchOrder = useCallback(async (): Promise<void> => {
     if (!token || !id) return;
@@ -577,7 +599,7 @@ export default function OrderDetailsPage(): JSX.Element {
   }, [order]);
   const shippingAddress = order?.address;
   const billingAddress = order?.billingAddress ?? order?.address;
-  const currency = order?.items[0]?.currency ?? 'USD';
+  const currency = order?.items[0]?.currency ?? order?.currency ?? 'INR';
   const subtotal = order?.subtotalAmount ?? order?.items.reduce((sum, item) => sum + item.totalPrice, 0) ?? 0;
   const tax = order?.taxAmount ?? 0;
   const shipping = order?.shippingFee ?? 0;
@@ -599,6 +621,7 @@ export default function OrderDetailsPage(): JSX.Element {
     if (!order) return [];
     return [
       ...allowedStatusActions,
+      { label: 'Assign Delivery Agent', tone: 'violet' as const, onClick: () => setIsAssignDeliveryOpen(true) },
       { label: 'Print invoice', tone: 'neutral' as const, onClick: () => setIsInvoiceOpen(true) },
       { label: 'Print shipping label', tone: 'neutral' as const, onClick: () => toast.info('Shipping label PDF pipeline is ready to connect.') },
       {
@@ -1092,6 +1115,16 @@ export default function OrderDetailsPage(): JSX.Element {
           order={order}
           currentUser={currentUser}
           onClose={() => setIsInvoiceOpen(false)}
+        />
+      )}
+
+      {order && (
+        <AssignDeliveryAgentModal
+          isOpen={isAssignDeliveryOpen}
+          onClose={() => setIsAssignDeliveryOpen(false)}
+          token={token || ''}
+          defaultOrderId={order.id}
+          onSuccess={() => void fetchOrder()}
         />
       )}
     </div>

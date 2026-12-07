@@ -170,6 +170,17 @@ router.get('/delivery/assignments', async (req, res) => {
   }
 });
 
+router.post('/delivery/assignments', async (req, res) => {
+  try {
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
+    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/assignments', 'POST', {}, { ...req.body, shop_id, seller_id });
+    return res.status(s).json(data);
+  } catch (e) {
+    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(e?.message || e) });
+  }
+});
+
 router.get('/delivery/analytics', async (req, res) => {
   try {
     const shop_id = String(req.seller.shop_id || '');
@@ -297,6 +308,17 @@ router.get('/service/assignments', async (req, res) => {
     return res.status(s).json(data);
   } catch (e) {
     return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service assignments.', data: null, error: String(e?.message || e) });
+  }
+});
+
+router.post('/service/assignments', async (req, res) => {
+  try {
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
+    const { status: s, data } = await proxyToAdminBackend('/admin/service/assignments', 'POST', {}, { ...req.body, shop_id, seller_id });
+    return res.status(s).json(data);
+  } catch (e) {
+    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(e?.message || e) });
   }
 });
 

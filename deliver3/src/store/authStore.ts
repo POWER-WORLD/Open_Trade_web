@@ -63,6 +63,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     inFlightHydration = (async () => {
       try {
         const result = await fetchCurrentEmployee(token);
+        if (result.mustChangePassword) {
+          get().logout();
+          if (typeof window !== "undefined") {
+            window.location.assign("/login?password_rotation_required=1");
+          }
+          return;
+        }
         set({
           token,
           hydratedToken: token,
@@ -72,6 +79,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             id: result.employeeId,
             employeeId: result.employeeId,
             name: result.name,
+            email: result.email,
+            shop_id: result.shop_id ?? null,
+            shop_name: result.shop_name ?? null,
             role: result.role,
             status: (result.status as AccountStatus) || "active",
           },

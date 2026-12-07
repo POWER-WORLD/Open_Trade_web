@@ -46,9 +46,24 @@ function mapOrderToDualDto(o: any) {
     changed_by: e.changed_by,
     message: e.message,
     note: e.message,
+    metadata: e.metadata ?? undefined,
     timestamp: e.created_at,
     created_at: e.created_at,
   }));
+
+  let delivery_otp: string | null = null;
+  for (let idx = mappedEvents.length - 1; idx >= 0; idx -= 1) {
+    const evt = mappedEvents[idx];
+    if (evt?.metadata && typeof evt.metadata === 'object' && (evt.metadata as any).delivery_otp) {
+      delivery_otp = String((evt.metadata as any).delivery_otp);
+      break;
+    }
+    const match = typeof evt?.message === 'string' ? evt.message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
+    if (match?.[1]) {
+      delivery_otp = match[1];
+      break;
+    }
+  }
 
   return {
     order_id: o.order_id,
@@ -57,7 +72,9 @@ function mapOrderToDualDto(o: any) {
     seller_id: o.seller_id,
     shop_id: o.shop_id,
     delivery_id: o.delivery_id,
+    delivery_otp,
     order_total_amount: Number(o.order_total_amount),
+    order_currency: mappedItems[0]?.order_item_currency || 'INR',
     order_status: o.order_status,
     status: o.order_status,
     order_payment_method: o.order_payment_method,
@@ -74,10 +91,12 @@ function mapOrderToDualDto(o: any) {
     createdAt: o.order_created_at,
     order_updated_at: o.order_updated_at,
     updatedAt: o.order_updated_at,
+    buyer_full_name: buyerName,
     buyer_name: buyerName,
     buyerName,
     buyer_email: buyerEmail,
     buyerEmail,
+    buyer_phone_number: buyerPhone,
     buyer_phone: buyerPhone,
     buyerPhone,
     items: mappedItems,
@@ -574,17 +593,25 @@ export async function patchInternalOrderStatusController(
         } as any,
       });
 
-      if (target_order_status && target_order_status !== order.order_status) {
+      const shouldLogEvent =
+        (target_order_status && target_order_status !== order.order_status) ||
+        (rawDeliveryId !== undefined && rawDeliveryId !== order.delivery_id) ||
+        (rawShippingStatus && rawShippingStatus !== order.order_shipping_status);
+
+      if (shouldLogEvent) {
         const eventId = generateEventId();
+        const otpMatch = typeof message === 'string' ? message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
+        const deliveryOtp = req.body.delivery_otp || otpMatch?.[1] || undefined;
         await (tx as any).orderEvent.create({
           data: {
             event_id: eventId,
             order_id: order.order_id,
             previous_status: order.order_status,
-            new_status: target_order_status,
+            new_status: target_order_status || order.order_status,
             actor_type: actorType,
             changed_by: String(changedBy),
-            message: message || getDefaultEventMessage(target_order_status, actorType),
+            message: message || getDefaultEventMessage(target_order_status || (order.order_status as any), actorType),
+            ...(deliveryOtp ? { metadata: { delivery_otp: String(deliveryOtp) } } : {}),
           },
         });
       }
@@ -712,22 +739,60 @@ export async function getInternalBookingsController(
       prisma.booking.count({ where: sqlWhere }),
       prisma.booking.findMany({
         where: sqlWhere,
+        include: {
+          buyer: {
+            select: {
+              buyer_full_name: true,
+              buyer_email: true,
+              buyer_phone_number: true,
+            },
+          },
+        } as any,
         orderBy: { booking_created_at: 'desc' },
         skip: offset,
         take: limitNum,
       }),
     ]);
 
-    const paginatedBookings = bookings.map((b) => ({
+    const buyerIds = Array.from(new Set(bookings.map((b: any) => b.buyer_id).filter(Boolean)));
+    const buyerAddressMap = new Map<string, any>();
+    if (buyerIds.length > 0) {
+      const addresses = await prisma.buyerAddress.findMany({
+        where: { buyer_id: { in: buyerIds } },
+        orderBy: [{ address_is_default: 'desc' }, { address_updated_at: 'desc' }],
+      }).catch(() => []);
+      for (const addr of addresses) {
+        if (!buyerAddressMap.has(addr.buyer_id)) {
+          buyerAddressMap.set(addr.buyer_id, {
+            address_line_1: addr.address_line_1,
+            address_line_2: addr.address_line_2 || '',
+            city: addr.address_city,
+            state: addr.address_state,
+            address_pin_code: addr.address_pin_code,
+            country: addr.address_country,
+            address: [addr.address_line_1, addr.address_line_2, addr.address_city, addr.address_state, addr.address_pin_code].filter(Boolean).join(', '),
+          });
+        }
+      }
+    }
+
+    const paginatedBookings = bookings.map((b: any) => ({
       booking_id: b.booking_id,
       buyer_id: b.buyer_id,
+      buyer_full_name: b.buyer?.buyer_full_name || 'Customer',
+      buyer_email: b.buyer?.buyer_email || '',
+      buyer_phone_number: b.buyer?.buyer_phone_number || '',
+      service_address: buyerAddressMap.get(b.buyer_id) || null,
       provider_id: b.provider_id,
       service_id: b.service_id,
       service_name: b.service_name,
       booking_date: b.booking_date,
       time_slot: b.time_slot,
       price: Number(b.price),
+      booking_price: Number(b.price),
+      currency: 'INR',
       status: b.status,
+      booking_status: b.status,
       payment_status: b.payment_status,
       completion_status: b.completion_status,
       notes: b.notes,
@@ -787,22 +852,37 @@ export async function patchInternalBookingStatusController(
       updateData.payment_status = String(targetPayment).trim().toLowerCase();
     }
 
-    const updated = await prisma.booking.update({
+    const updated: any = await prisma.booking.update({
       where: { booking_id },
       data: updateData,
+      include: {
+        buyer: {
+          select: {
+            buyer_full_name: true,
+            buyer_email: true,
+            buyer_phone_number: true,
+          },
+        },
+      } as any,
     });
 
     sendSuccess(res, 200, 'Booking status updated.', {
       booking: {
         booking_id: updated.booking_id,
         buyer_id: updated.buyer_id,
+        buyer_full_name: updated.buyer?.buyer_full_name || 'Customer',
+        buyer_email: updated.buyer?.buyer_email || '',
+        buyer_phone_number: updated.buyer?.buyer_phone_number || '',
         provider_id: updated.provider_id,
         service_id: updated.service_id,
         service_name: updated.service_name,
         booking_date: updated.booking_date,
         time_slot: updated.time_slot,
         price: Number(updated.price),
+        booking_price: Number(updated.price),
+        currency: 'INR',
         status: updated.status,
+        booking_status: updated.status,
         payment_status: updated.payment_status,
         completion_status: updated.completion_status,
         notes: updated.notes,
@@ -823,25 +903,56 @@ export async function getInternalBookingByIdController(
   try {
     const booking_id = String(req.params.booking_id);
 
-    const booking = await prisma.booking.findUnique({
+    const booking: any = await prisma.booking.findUnique({
       where: { booking_id },
+      include: {
+        buyer: {
+          select: {
+            buyer_full_name: true,
+            buyer_email: true,
+            buyer_phone_number: true,
+          },
+        },
+      } as any,
     });
 
     if (!booking) {
       throw new AppError(404, 'Booking not found.');
     }
 
+    const addr = await prisma.buyerAddress.findFirst({
+      where: { buyer_id: booking.buyer_id },
+      orderBy: [{ address_is_default: 'desc' }, { address_updated_at: 'desc' }],
+    }).catch(() => null);
+
     sendSuccess(res, 200, 'Internal booking fetched.', {
       booking: {
         booking_id: booking.booking_id,
         buyer_id: booking.buyer_id,
+        buyer_full_name: booking.buyer?.buyer_full_name || 'Customer',
+        buyer_email: booking.buyer?.buyer_email || '',
+        buyer_phone_number: booking.buyer?.buyer_phone_number || '',
+        service_address: addr
+          ? {
+              address_line_1: addr.address_line_1,
+              address_line_2: addr.address_line_2 || '',
+              city: addr.address_city,
+              state: addr.address_state,
+              address_pin_code: addr.address_pin_code,
+              country: addr.address_country,
+              address: [addr.address_line_1, addr.address_line_2, addr.address_city, addr.address_state, addr.address_pin_code].filter(Boolean).join(', '),
+            }
+          : null,
         provider_id: booking.provider_id,
         service_id: booking.service_id,
         service_name: booking.service_name,
         booking_date: booking.booking_date,
         time_slot: booking.time_slot,
         price: Number(booking.price),
+        booking_price: Number(booking.price),
+        currency: 'INR',
         status: booking.status,
+        booking_status: booking.status,
         payment_status: booking.payment_status,
         completion_status: booking.completion_status,
         notes: booking.notes,

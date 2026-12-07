@@ -79,7 +79,7 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
               <span className="text-xs text-muted-foreground font-medium">Deliveries</span>
-              <p className="text-xl font-bold text-foreground mt-0.5">{agent.completedDeliveries ?? 0}</p>
+              <p className="text-xl font-bold text-foreground mt-0.5">{agent.completed_deliveries ?? 0}</p>
             </div>
             <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
               <span className="text-xs text-muted-foreground font-medium">Rating</span>
@@ -125,7 +125,7 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
               </div>
               <div>
                 <span className="text-xs text-muted-foreground">Completion Rate</span>
-                <p className="font-semibold text-foreground mt-0.5">{agent.deliveryCompletionRate !== undefined ? `${agent.deliveryCompletionRate}%` : '—'}</p>
+                <p className="font-semibold text-foreground mt-0.5">{agent.delivery_completion_rate !== undefined && agent.delivery_completion_rate !== null ? `${agent.delivery_completion_rate}%` : '—'}</p>
               </div>
               <div>
                 <span className="text-xs text-muted-foreground">Availability</span>
@@ -137,11 +137,11 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
             </div>
           </div>
 
-          {agent.assignedRegions && agent.assignedRegions.length > 0 && (
+          {agent.assigned_regions && agent.assigned_regions.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assigned Delivery Zones</h3>
               <div className="flex flex-wrap gap-1.5">
-                {agent.assignedRegions.map((region, i) => (
+                {agent.assigned_regions.map((region, i) => (
                   <span key={i} className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 text-xs font-medium">
                     {region}
                   </span>
@@ -175,9 +175,9 @@ function AgentCard({ agent, onSelect }: { agent: DeliveryAgent; onSelect: (agent
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 text-sm group-hover:text-blue-600 transition-colors">
-                {agent.deliver_agent_full_name || 'Agent'}
+                {agent.deliver_agent_full_name || 'Delivery Agent'}
               </h3>
-              <p className="text-xs text-slate-400 font-mono">{agent.deliver_agent_id}</p>
+              <p className="text-xs text-slate-400 font-mono">{agent.deliver_agent_id || '—'}</p>
             </div>
           </div>
           <AgentStatusBadge status={agent.deliver_agent_status} online={agent.online} />
@@ -197,13 +197,19 @@ function AgentCard({ agent, onSelect }: { agent: DeliveryAgent; onSelect: (agent
             <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
             <span>{[agent.city, agent.state].filter(Boolean).join(', ') || '—'}</span>
           </div>
+          {agent.deliver_agent_vehicle_number && (
+            <div className="flex items-center gap-2">
+              <Truck className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+              <span className="font-mono text-[11px]">{agent.deliver_agent_vehicle_number}</span>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Stats */}
       <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-3 gap-2 relative z-10">
         <div className="text-center">
-          <p className="text-base font-bold text-slate-900">{agent.completedDeliveries ?? 0}</p>
+          <p className="text-base font-bold text-slate-900">{agent.completed_deliveries ?? 0}</p>
           <p className="text-[11px] text-slate-400 font-medium">Deliveries</p>
         </div>
         <div className="text-center border-x border-slate-100">

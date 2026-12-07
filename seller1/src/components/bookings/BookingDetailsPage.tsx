@@ -35,6 +35,8 @@ import StatusBadge from '@/components/common/StatusBadge';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorState from '@/components/common/ErrorState';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { AssignServiceExecutorModal } from '@/components/workforce/WorkforceAssignmentModals';
+import { formatCurrency as formatCurrencyInr } from '@/utils/formatters';
 
 type BookingStatus = 'pending' | 'confirmed' | 'executor_assigned' | 'in_progress' | 'paused' | 'completed' | 'cancelled' | 'failed';
 
@@ -49,8 +51,10 @@ type BookingAddress = {
 type RawBooking = {
   booking_id?: string | number;
   buyer_id?: string | number;
+  buyer_full_name?: string;
   buyer_name?: string;
   buyer_email?: string;
+  buyer_phone_number?: string;
   buyer_phone?: string;
   service_id?: string | number;
   service_name?: string;
@@ -76,6 +80,7 @@ type RawBooking = {
   duration?: string | number;
   price?: string | number;
   booking_amount?: string | number;
+  currency?: string;
   taxes?: string | number;
   tax_amount?: string | number;
   platform_fee?: string | number;
@@ -83,6 +88,8 @@ type RawBooking = {
   executor_payout?: string | number;
   payment_status?: string;
   settlement_status?: string;
+  booking_created_at?: string;
+  booking_updated_at?: string;
   created_at?: string;
   updated_at?: string;
   location?: string;
@@ -233,11 +240,7 @@ function formatDate(value: string): string {
 }
 
 function formatCurrency(amount: number): string {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(amount);
-  } catch {
-    return `$${amount.toFixed(2)}`;
-  }
+  return formatCurrencyInr(amount, 'INR');
 }
 
 function normalizeStatus(value: string | undefined): BookingStatus {
@@ -262,7 +265,7 @@ function normalizeNullableAddress(address: RawBooking['customer_address'] | RawB
 }
 
 function normalizeBooking(rawBooking: RawBooking): Booking {
-  const createdAt = asString(rawBooking.created_at, '');
+  const createdAt = asString(rawBooking.booking_created_at ?? rawBooking.created_at, '');
   const normalizedAddress = normalizeNullableAddress(rawBooking.customer_address ?? rawBooking.address);
   const paymentStatus = normalizeMaybeStatus(rawBooking.payment_status);
   const settlementStatus = normalizeMaybeStatus(rawBooking.settlement_status);
@@ -276,9 +279,9 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     id: asString(rawBooking.booking_id, ''),
     bookingReference: asString(rawBooking.booking_id, '').slice(-8).toUpperCase(),
     buyer_id: asString(rawBooking.buyer_id),
-    buyerName: asString(rawBooking.buyer_name, 'Anonymous client'),
+    buyerName: asString(rawBooking.buyer_full_name ?? rawBooking.buyer_name, 'Anonymous client'),
     buyerEmail: asString(rawBooking.buyer_email, '—'),
-    buyerPhone: asString(rawBooking.buyer_phone, '—'),
+    buyerPhone: asString(rawBooking.buyer_phone_number ?? rawBooking.buyer_phone, '—'),
     service_id: asString(rawBooking.service_id),
     serviceName: asString(rawBooking.service_name, 'Service booking'),
     categories: normalizeTaxonomyValues(rawBooking.categories),
@@ -309,7 +312,7 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     paymentStatus,
     settlementStatus,
     createdAt,
-    updatedAt: asString(rawBooking.updated_at, ''),
+    updatedAt: asString(rawBooking.booking_updated_at ?? rawBooking.updated_at, ''),
     location: asString(rawBooking.location, 'On location'),
     contactPhone: asString(rawBooking.contact_phone, '—'),
     address: normalizedAddress,
@@ -350,6 +353,7 @@ export const BookingDetailsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusSaving, setStatusSaving] = useState(false);
+  const [isAssignExecutorOpen, setIsAssignExecutorOpen] = useState(false);
 
   const fetchBooking = useCallback(async (): Promise<void> => {
     if (!token || !id) return;
@@ -418,16 +422,15 @@ export const BookingDetailsPage: React.FC = () => {
   }, [booking]);
   const quickActions = booking
     ? [
-        { label: 'Assign executor', tone: 'blue' as const, onClick: () => toast.info('Executor assignment is scaffolded for the delivery platform integration.') },
-        { label: 'Reassign executor', tone: 'violet' as const, onClick: () => toast.info('Executor reassignment is scaffolded for the delivery platform integration.') },
-        { label: 'Reschedule booking', tone: 'amber' as const, onClick: () => toast.info('Reschedule workflow is scaffolded for the scheduling service integration.') },
+        { label: 'Assign Service Executor', tone: 'blue' as const, onClick: () => setIsAssignExecutorOpen(true) },
         { label: 'Cancel booking', tone: 'rose' as const, onClick: () => void handleStatusChange('cancelled') },
         {
           label: 'Contact customer',
           tone: 'emerald' as const,
           onClick: () => {
-            if (booking.contactPhone && booking.contactPhone !== '—') {
-              window.open(`tel:${booking.contactPhone}`, '_self');
+            const phone = booking.contactPhone !== '—' ? booking.contactPhone : booking.buyerPhone;
+            if (phone && phone !== '—') {
+              window.open(`tel:${phone}`, '_self');
               return;
             }
 
@@ -517,26 +520,27 @@ export const BookingDetailsPage: React.FC = () => {
             )}
             {booking && (
               <div className="flex flex-wrap gap-2 pt-2">
-                {quickActions.map((action) => (
-                  <button
-                    key={action.label}
-                    type="button"
-                    onClick={action.onClick}
-                    className={`rounded-full px-3 py-2 text-xs font-semibold transition ${
-                      action.tone === 'rose'
-                        ? 'bg-rose-500 text-white hover:bg-rose-600'
-                        : action.tone === 'amber'
-                        ? 'bg-amber-500 text-white hover:bg-amber-600'
-                        : action.tone === 'emerald'
-                        ? 'bg-emerald-500 text-white hover:bg-emerald-600'
-                        : action.tone === 'violet'
-                        ? 'bg-violet-500 text-white hover:bg-violet-600'
-                        : 'bg-blue-500 text-white hover:bg-blue-600'
-                    }`}
-                  >
-                    {action.label}
-                  </button>
-                ))}
+                {quickActions.map((action) => {
+                  const toneClasses: Record<string, string> = {
+                    rose: 'bg-rose-500 text-white hover:bg-rose-600',
+                    amber: 'bg-amber-500 text-white hover:bg-amber-600',
+                    emerald: 'bg-emerald-500 text-white hover:bg-emerald-600',
+                    violet: 'bg-violet-500 text-white hover:bg-violet-600',
+                    blue: 'bg-blue-500 text-white hover:bg-blue-600',
+                  };
+                  return (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={action.onClick}
+                      className={`rounded-full px-3 py-2 text-xs font-semibold transition ${
+                        toneClasses[action.tone] || toneClasses.blue
+                      }`}
+                    >
+                      {action.label}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -761,9 +765,9 @@ export const BookingDetailsPage: React.FC = () => {
               { label: 'Expertise subcategories', value: formatTaxonomyList(booking.subcategories) },
               { label: 'Arrival ETA', value: booking.arrivalEta },
             ]}
-            actionLabel="Manage executor"
+            actionLabel={booking.executor_id && booking.executor_id !== '—' ? 'Reassign Executor' : 'Assign Service Executor'}
             actionTone="violet"
-            onAction={() => toast.info('Executor assignment is scaffolded for the service executor platform.')}
+            onAction={() => setIsAssignExecutorOpen(true)}
             disabledAction={statusSaving}
           />
 
@@ -796,6 +800,16 @@ export const BookingDetailsPage: React.FC = () => {
           </section>
         </aside>
       </div>
+      )}
+
+      {booking && (
+        <AssignServiceExecutorModal
+          isOpen={isAssignExecutorOpen}
+          onClose={() => setIsAssignExecutorOpen(false)}
+          token={token || ''}
+          defaultBookingId={booking.id}
+          onSuccess={() => void fetchBooking()}
+        />
       )}
     </div>
   );

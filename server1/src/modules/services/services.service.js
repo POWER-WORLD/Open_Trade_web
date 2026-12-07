@@ -122,6 +122,7 @@ export class ServicesService {
       }
     }
 
+    const resolvedServicePrice = Number(service.service_price ?? payload.service_price ?? 99);
     await PricePoliciesManagement.create({
       shop_id: provider_id,
       shopId: provider_id,
@@ -129,8 +130,8 @@ export class ServicesService {
       serviceId: service.service_id,
       pricing: {
         currency: 'INR',
-        listPrice: 99,
-        salePrice: 99,
+        listPrice: resolvedServicePrice,
+        salePrice: resolvedServicePrice,
         taxRate: 0,
         advancePaymentPercent: 0,
         billingCycle: 'one_time'
@@ -150,7 +151,7 @@ export class ServicesService {
     });
 
     await invalidateServiceCaches(provider_id, payload.seller_id);
-    dispatchSyncEvent('ServiceCreated', service.service_id);
+    await dispatchSyncEvent('ServiceCreated', service.service_id);
 
     return {
       message: 'Service added successfully',

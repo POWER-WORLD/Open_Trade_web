@@ -33,6 +33,7 @@ import EmptyState from '@/components/common/EmptyState';
 import ErrorState from '@/components/common/ErrorState';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/utils/formatters';
+import { AssignServiceExecutorModal } from '@/components/workforce/WorkforceAssignmentModals';
 
 type BookingStatus = 'pending' | 'confirmed' | 'executor_assigned' | 'in_progress' | 'paused' | 'completed' | 'cancelled' | 'failed';
 type BookingFilterStatus = BookingStatus | 'all';
@@ -40,7 +41,9 @@ type BookingFilterStatus = BookingStatus | 'all';
 interface RawBooking {
   booking_id?: string | number;
   buyer_id?: string | number;
+  buyer_full_name?: string;
   buyer_name?: string;
+  buyer_phone_number?: string;
   buyer_phone?: string;
   service_id?: string | number;
   service_name?: string;
@@ -197,8 +200,8 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     id: asString(rawBooking.booking_id),
     buyer_id: asString(rawBooking.buyer_id),
     service_id: asString(rawBooking.service_id),
-    buyerName: asString(rawBooking.buyer_name, 'Anonymous client'),
-    buyerPhone: asString(rawBooking.buyer_phone, '—'),
+    buyerName: asString(rawBooking.buyer_full_name ?? rawBooking.buyer_name, 'Anonymous client'),
+    buyerPhone: asString(rawBooking.buyer_phone_number ?? rawBooking.buyer_phone, '—'),
     serviceName: asString(rawBooking.service_name, 'Service booking'),
     serviceImage: asString(rawBooking.service_image ?? rawBooking.service_thumbnail),
     categories: normalizeTaxonomyValues(rawBooking.categories),
@@ -259,6 +262,7 @@ export const BookingsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mutatingBookingId, setMutatingBookingId] = useState<string | null>(null);
+  const [assigningBookingId, setAssigningBookingId] = useState<string | null>(null);
 
   const fetchBookings = useCallback(async (): Promise<void> => {
     if (!token) return;
@@ -658,6 +662,17 @@ export const BookingsPage: React.FC = () => {
       <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     </div>
 
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={booking.status === 'completed' || booking.status === 'cancelled' || booking.status === 'failed'}
+      onClick={() => setAssigningBookingId(booking.id)}
+      className="w-full max-w-[170px] rounded-xl text-xs font-semibold border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+    >
+      {booking.executor_id && booking.executor_id !== '—' ? 'Reassign Executor' : 'Assign Service Executor'}
+    </Button>
+
   </div>
 </td>
 
@@ -702,6 +717,14 @@ export const BookingsPage: React.FC = () => {
           ) : null}
         </div>
       </div >
+
+      <AssignServiceExecutorModal
+        isOpen={Boolean(assigningBookingId)}
+        onClose={() => setAssigningBookingId(null)}
+        token={token || ''}
+        defaultBookingId={assigningBookingId || ''}
+        onSuccess={() => void fetchBookings()}
+      />
     </>
   );
 };

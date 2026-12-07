@@ -17,6 +17,7 @@ import {
   Truck,
   X,
   Search,
+  Plus,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +28,7 @@ import BaseModal from '@/components/common/BaseModal';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { fetchDeliveryAssignments, DeliveryAssignment } from '@/services/workforceService';
+import { AssignDeliveryAgentModal } from '@/components/workforce/WorkforceAssignmentModals';
 
 const ASSIGNMENT_STATUS_STYLES: Record<string, string> = {
   assigned: 'bg-blue-50 text-blue-700 border border-blue-200',
@@ -46,7 +48,7 @@ function AssignmentCard({
   assignment: DeliveryAssignment;
   onSelect: (item: DeliveryAssignment) => void;
 }) {
-  const status = (assignment.status || 'assigned').toLowerCase().replace(/ /g, '_');
+  const status = (assignment.assignment_status || 'assigned').toLowerCase().replace(/ /g, '_');
   const statusClass = ASSIGNMENT_STATUS_STYLES[status] || ASSIGNMENT_STATUS_STYLES.assigned;
 
   return (
@@ -63,7 +65,7 @@ function AssignmentCard({
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 text-sm group-hover:text-violet-600 transition-colors">
-                {assignment.assignmentId}
+                {assignment.assignment_id}
               </h3>
               {assignment.order_id && (
                 <p className="text-xs text-slate-400 font-mono">Order: {assignment.order_id}</p>
@@ -77,19 +79,19 @@ function AssignmentCard({
 
         {/* Route Details */}
         <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 my-3 space-y-2 text-xs">
-          {assignment.pickupAddress && (
+          {assignment.pickup_address && (
             <div className="flex items-start gap-2 text-slate-600">
               <span className="w-2 h-2 rounded-full bg-blue-500 mt-1 flex-shrink-0"></span>
               <span className="truncate">
-                <strong className="text-slate-700">Pickup:</strong> {assignment.pickupAddress}
+                <strong className="text-slate-700">Pickup:</strong> {assignment.pickup_address}
               </span>
             </div>
           )}
-          {assignment.deliveryAddress && (
+          {assignment.delivery_address && (
             <div className="flex items-start gap-2 text-slate-600">
               <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1 flex-shrink-0"></span>
               <span className="truncate">
-                <strong className="text-slate-700">Drop:</strong> {assignment.deliveryAddress}
+                <strong className="text-slate-700">Drop:</strong> {assignment.delivery_address}
               </span>
             </div>
           )}
@@ -97,38 +99,38 @@ function AssignmentCard({
 
         {/* Meta Info */}
         <div className="space-y-1.5 text-xs text-slate-600">
-          {assignment.employeeId && (
+          {assignment.deliver_agent_id && (
             <div className="flex items-center gap-2">
               <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
               <span>
-                Agent ID: <strong className="text-slate-700">{assignment.employeeId}</strong>
+                Agent: <strong className="text-slate-700">{assignment.worker_name ? `${assignment.worker_name} (${assignment.deliver_agent_id})` : assignment.deliver_agent_id}</strong>
               </span>
             </div>
           )}
-          {assignment.customerName && (
+          {assignment.buyer_full_name && (
             <div className="flex items-center gap-2">
               <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-              <span>Customer: {assignment.customerName}</span>
-              {assignment.customerPhone && (
-                <span className="text-slate-400">({assignment.customerPhone})</span>
+              <span>Customer: {assignment.buyer_full_name}</span>
+              {assignment.buyer_phone_number && (
+                <span className="text-slate-400">({assignment.buyer_phone_number})</span>
               )}
             </div>
           )}
-          {assignment.assignedAt && (
+          {assignment.assigned_at && (
             <div className="flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-              <span>{new Date(assignment.assignedAt).toLocaleDateString()}</span>
+              <span>{new Date(assignment.assigned_at).toLocaleDateString()}</span>
             </div>
           )}
         </div>
       </div>
 
       {/* COD or Priority footer */}
-      {(assignment.isCOD || assignment.priority) && (
+      {(assignment.is_cod || assignment.priority) && (
         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-          {assignment.isCOD ? (
+          {assignment.is_cod ? (
             <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-              COD: ₹{assignment.codAmount ?? 0}
+              COD: ₹{assignment.cod_amount ?? 0}
             </span>
           ) : (
             <span className="text-slate-400 text-[11px]">Prepaid Delivery</span>
@@ -153,13 +155,13 @@ function AssignmentDetailModal({
   assignment: DeliveryAssignment | null;
   onClose: () => void;
 }) {
-  const status = (assignment?.status || 'assigned').toLowerCase().replace(/ /g, '_');
+  const status = (assignment?.assignment_status || 'assigned').toLowerCase().replace(/ /g, '_');
 
   return (
     <BaseModal
       isOpen={Boolean(assignment)}
       onClose={onClose}
-      title={assignment?.assignmentId || 'Delivery Assignment'}
+      title={assignment?.assignment_id || 'Delivery Assignment'}
       description={assignment?.order_id ? `Order Ref: ${assignment.order_id}` : undefined}
       icon={Package}
       iconColorClass="bg-violet-50 text-violet-600"
@@ -180,22 +182,24 @@ function AssignmentDetailModal({
           <div className="bg-muted/30 border border-border rounded-xl p-4 grid grid-cols-2 gap-3">
             <div>
               <span className="text-muted-foreground font-medium">Assigned Agent</span>
-              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.employeeId || 'Unassigned'}</p>
+              <p className="font-semibold text-foreground text-sm mt-0.5">
+                {assignment.worker_name ? `${assignment.worker_name} (${assignment.deliver_agent_id})` : assignment.deliver_agent_id || 'Unassigned'}
+              </p>
             </div>
             <div>
               <span className="text-muted-foreground font-medium">Customer</span>
-              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.customerName || '—'}</p>
+              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.buyer_full_name || '—'}</p>
             </div>
-            {assignment.customerPhone && (
+            {assignment.buyer_phone_number && (
               <div>
                 <span className="text-muted-foreground font-medium">Customer Phone</span>
-                <p className="font-semibold text-foreground mt-0.5">{assignment.customerPhone}</p>
+                <p className="font-semibold text-foreground mt-0.5">{assignment.buyer_phone_number}</p>
               </div>
             )}
             <div>
               <span className="text-muted-foreground font-medium">Payment Mode</span>
               <p className="font-semibold text-foreground mt-0.5">
-                {assignment.isCOD ? `Cash on Delivery (₹${assignment.codAmount ?? 0})` : 'Prepaid Online'}
+                {assignment.is_cod ? `Cash on Delivery (₹${assignment.cod_amount ?? 0})` : 'Prepaid Online'}
               </p>
             </div>
           </div>
@@ -207,7 +211,7 @@ function AssignmentDetailModal({
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-500 mt-1 flex-shrink-0"></span>
                 <div>
                   <span className="text-muted-foreground font-medium">Pickup Location</span>
-                  <p className="font-semibold text-foreground mt-0.5">{assignment.pickupAddress || 'Shop Warehouse'}</p>
+                  <p className="font-semibold text-foreground mt-0.5">{assignment.pickup_address || 'Shop Warehouse'}</p>
                 </div>
               </div>
               <div className="border-l-2 border-dashed border-border ml-1.5 h-3"></div>
@@ -215,15 +219,15 @@ function AssignmentDetailModal({
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 flex-shrink-0"></span>
                 <div>
                   <span className="text-muted-foreground font-medium">Delivery Destination</span>
-                  <p className="font-semibold text-foreground mt-0.5">{assignment.deliveryAddress || 'Customer Address'}</p>
+                  <p className="font-semibold text-foreground mt-0.5">{assignment.delivery_address || 'Customer Address'}</p>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="pt-2 border-t border-border text-muted-foreground flex items-center justify-between text-xs">
-            <span>Assigned: {assignment.assignedAt ? new Date(assignment.assignedAt).toLocaleString() : 'Recent'}</span>
-            <span className="font-mono">{assignment.deliveryZone || 'Standard Dispatch'}</span>
+            <span>Assigned: {assignment.assigned_at ? new Date(assignment.assigned_at).toLocaleString() : 'Recent'}</span>
+            <span className="font-mono">{assignment.delivery_zone || 'Standard Dispatch'}</span>
           </div>
         </div>
       )}
@@ -243,6 +247,7 @@ const DeliveryAssignmentsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAssignment, setSelectedAssignment] = useState<DeliveryAssignment | null>(null);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
 
   const loadAssignments = useCallback(
     async (page: number, status: string) => {
@@ -277,11 +282,12 @@ const DeliveryAssignmentsPage: React.FC = () => {
     const q = searchQuery.toLowerCase();
     return assignments.filter(
       (a) =>
-        a.assignmentId?.toLowerCase().includes(q) ||
+        a.assignment_id?.toLowerCase().includes(q) ||
         a.order_id?.toLowerCase().includes(q) ||
-        a.employeeId?.toLowerCase().includes(q) ||
-        a.customerName?.toLowerCase().includes(q) ||
-        a.deliveryAddress?.toLowerCase().includes(q)
+        a.deliver_agent_id?.toLowerCase().includes(q) ||
+        a.worker_name?.toLowerCase().includes(q) ||
+        a.buyer_full_name?.toLowerCase().includes(q) ||
+        a.delivery_address?.toLowerCase().includes(q)
     );
   }, [assignments, searchQuery]);
 
@@ -293,12 +299,23 @@ const DeliveryAssignmentsPage: React.FC = () => {
         onRefresh={() => loadAssignments(currentPage, statusFilter)}
         isRefreshing={loading}
         actions={
-          <Button asChild size="sm" className="rounded-xl">
-            <Link to="/seller/fleet/agents" className="inline-flex items-center gap-1.5">
-              <Truck className="w-4 h-4" aria-hidden="true" />
-              Manage Fleet
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsAssignModalOpen(true)}
+              className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white"
+            >
+              <Plus className="w-4 h-4 mr-1.5" aria-hidden="true" />
+              Assign Delivery Agent
+            </Button>
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/fleet/agents" className="inline-flex items-center gap-1.5">
+                <Truck className="w-4 h-4" aria-hidden="true" />
+                Manage Fleet
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -370,18 +387,29 @@ const DeliveryAssignmentsPage: React.FC = () => {
                 ? 'No assignments match your search criteria.'
                 : 'There are currently no active delivery assignments dispatched for your shop.'}
             </p>
-            <Link
-              to="/seller/orders"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-xl text-xs font-semibold hover:bg-violet-700 transition-colors"
-            >
-              View Shop Orders
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsAssignModalOpen(true)}
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1.5" />
+                Assign Delivery Agent
+              </Button>
+              <Link
+                to="/seller/orders"
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 bg-white text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors"
+              >
+                View Shop Orders
+              </Link>
+            </div>
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredAssignments.map((a) => (
-            <AssignmentCard key={a.assignmentId} assignment={a} onSelect={setSelectedAssignment} />
+            <AssignmentCard key={a.assignment_id} assignment={a} onSelect={setSelectedAssignment} />
           ))}
         </div>
       )}
@@ -413,6 +441,14 @@ const DeliveryAssignmentsPage: React.FC = () => {
       <AssignmentDetailModal
         assignment={selectedAssignment}
         onClose={() => setSelectedAssignment(null)}
+      />
+
+      {/* Assign Delivery Agent Modal */}
+      <AssignDeliveryAgentModal
+        isOpen={isAssignModalOpen}
+        onClose={() => setIsAssignModalOpen(false)}
+        token={token}
+        onSuccess={() => loadAssignments(1, statusFilter)}
       />
     </div>
   );

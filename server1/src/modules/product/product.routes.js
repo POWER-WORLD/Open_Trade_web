@@ -36,10 +36,12 @@ const normalizeTaxonomyInput = (value) => {
 
 const createProductSchema = z
   .object({
+    shop_id: z.string().trim().optional(),
     product_name: z.string().trim().min(1, 'product_name is required'),
     product_description: z.string().optional().default(''),
     product_images: z.array(z.string().trim()).optional().default([]),
     product_price: z.coerce.number().min(0, 'product_price cannot be negative').optional().default(0),
+    product_discount_price: z.coerce.number().min(0, 'product_discount_price cannot be negative').optional().default(0),
     product_stock_quantity: z.coerce.number().int().min(0, 'product_stock_quantity cannot be negative').optional().default(0),
     categories: z
       .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()).min(1, 'At least one entry in categories is required'))
@@ -59,10 +61,12 @@ const createProductSchema = z
 
 const updateProductSchema = z
   .object({
+    shop_id: z.string().trim().optional(),
     product_name: z.string().trim().min(1).optional(),
     product_description: z.string().optional(),
     product_images: z.array(z.string().trim()).optional(),
     product_price: z.coerce.number().min(0).optional(),
+    product_discount_price: z.coerce.number().min(0).optional(),
     product_stock_quantity: z.coerce.number().int().min(0).optional(),
     categories: z
       .preprocess(normalizeTaxonomyInput, z.array(z.string().trim()).min(1, 'At least one entry in categories is required'))

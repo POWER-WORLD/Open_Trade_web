@@ -120,6 +120,8 @@ export interface ApplicationLoginResult {
   token: string;
   role: ApplicationRole;
   employeeId: string;
+  shop_id?: string | null;
+  shop_name?: string | null;
   status: string;
   name: string;
   email: string;

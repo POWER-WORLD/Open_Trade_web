@@ -42,6 +42,7 @@ api-tests/
 graphify-out/
 docs/
 scripts/
+user_queries/
 
 # other files
 other_information.txt

@@ -546,7 +546,8 @@ export const MainSiteShell = memo(function MainSiteShell({
         return false;
       }
 
-      if (servicesAvailableOnly && service.status !== "active") {
+      const serviceStatus = (service.service_status ?? service.status ?? "").toLowerCase();
+      if (servicesAvailableOnly && serviceStatus !== "active" && serviceStatus !== "published") {
         return false;
       }
 
@@ -637,7 +638,8 @@ export const MainSiteShell = memo(function MainSiteShell({
               const providerAvatar = serviceProvider?.provider_logo_url || serviceProvider?.media?.logoImage || serviceProvider?.provider?.avatar;
               const serviceCats = normalizeTaxonomyValues(service.categories, ["general"]);
               const serviceSubcats = normalizeTaxonomyValues(service.subcategories);
-              const isAvailable = (service.status === "active" || service.status === "published");
+              const serviceStatus = (service.service_status ?? service.status ?? "").toLowerCase();
+              const isAvailable = serviceStatus === "active" || serviceStatus === "published";
               const resolvedProviderName = serviceProvider?.provider_name ?? serviceProvider?.name ?? fallbackShop?.shop_name ?? (service.provider_id ? `Provider ${service.provider_id.replace("provider_", "#")}` : "Service Partner");
 
               return (

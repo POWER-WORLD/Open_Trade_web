@@ -44,6 +44,8 @@ export type AuthUser = {
   delivery_full_name?: string;
   delivery_email?: string;
   delivery_status?: string;
+  shop_id?: string;
+  shop_name?: string;
   dbId: string | number;
   name: string;
   email: string;
@@ -110,14 +112,18 @@ function ensureActiveStatus(status: string) {
   }
 }
 
-async function checkMustChangePassword(role: AuthRole, identifier: string): Promise<boolean> {
+async function getWorkerContext(
+  role: AuthRole,
+  identifier: string,
+  email?: string,
+): Promise<{ mustChangePassword: boolean; shop_id: string; shop_name: string }> {
   try {
     const mongo = getMongoDb();
     const isDelivery = role === 'delivery_person';
     const workerCol = isDelivery ? 'delivery_agents' : 'service_executors';
     const appCol = isDelivery ? 'delivery_agent_applications' : 'service_executor_applications';
     const idKey = isDelivery ? 'delivery_id' : 'operator_id';
-    const emailRegex = buildCaseInsensitiveExactRegex(identifier);
+    const emailRegex = buildCaseInsensitiveExactRegex(email || identifier);
 
     const [worker, app] = await Promise.all([
       mongo.collection(workerCol).findOne(
@@ -125,13 +131,26 @@ async function checkMustChangePassword(role: AuthRole, identifier: string): Prom
           $or: [
             { employeeId: identifier },
             { [idKey]: identifier },
+            { deliver_agent_id: identifier },
             { agentId: identifier },
             { provider_id: identifier },
+            { executor_id: identifier },
             { email: emailRegex },
             { delivery_email: emailRegex },
+            { deliver_agent_email: emailRegex },
+            { provider_email: emailRegex },
           ],
         },
-        { projection: { mustChangePassword: 1 } },
+        {
+          projection: {
+            mustChangePassword: 1,
+            must_change_password: 1,
+            isTemporaryPassword: 1,
+            tempPasswordUsedCount: 1,
+            shop_id: 1,
+            shop_name: 1,
+          },
+        },
       ),
       mongo.collection(appCol).findOne(
         {
@@ -141,24 +160,56 @@ async function checkMustChangePassword(role: AuthRole, identifier: string): Prom
             { email: emailRegex },
           ],
         },
-        { projection: { mustChangePassword: 1, temporaryPassword: 1 } },
+        {
+          projection: {
+            mustChangePassword: 1,
+            must_change_password: 1,
+            isTemporaryPassword: 1,
+            temporaryPassword: 1,
+            shop_id: 1,
+            shop_name: 1,
+          },
+        },
       ),
     ]);
 
+    const shop_id = String(worker?.shop_id || app?.shop_id || '');
+    const shop_name = String(worker?.shop_name || app?.shop_name || '');
+
     if (worker) {
-      if (worker.mustChangePassword === false) return false;
-      if (worker.mustChangePassword === true) return true;
+      if (
+        worker.must_change_password === true ||
+        worker.mustChangePassword === true ||
+        worker.isTemporaryPassword === true
+      ) {
+        return { mustChangePassword: true, shop_id, shop_name };
+      }
+      if (worker.must_change_password === false || worker.mustChangePassword === false) {
+        return { mustChangePassword: false, shop_id, shop_name };
+      }
+      if (worker.tempPasswordUsedCount === 0) {
+        return { mustChangePassword: true, shop_id, shop_name };
+      }
     }
 
     if (app) {
-      if (app.mustChangePassword === false) return false;
-      if (app.mustChangePassword === true || app.temporaryPassword) return true;
+      if (
+        app.must_change_password === true ||
+        app.mustChangePassword === true ||
+        app.isTemporaryPassword === true ||
+        Boolean(app.temporaryPassword)
+      ) {
+        return { mustChangePassword: true, shop_id, shop_name };
+      }
+      if (app.must_change_password === false || app.mustChangePassword === false) {
+        return { mustChangePassword: false, shop_id, shop_name };
+      }
     }
 
-    return false;
+    return { mustChangePassword: false, shop_id, shop_name };
   } catch (err: any) {
-    logger.warn({ err: err?.message }, '[authService] Error checking mustChangePassword');
-    return false;
+    logger.warn({ err: err?.message }, '[authService] Error checking worker context');
+    return { mustChangePassword: false, shop_id: '', shop_name: '' };
   }
 }
 
@@ -167,7 +218,11 @@ async function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperator
   const employeeId = isDelivery
     ? String((record as DeliveryAgentRow).agent_id)
     : String((record as ServiceOperatorRow).operator_id);
-  const mustChange = await checkMustChangePassword(role, employeeId);
+  const { mustChangePassword: mustChange, shop_id, shop_name } = await getWorkerContext(
+    role,
+    employeeId,
+    record.email,
+  );
 
   if (isDelivery) {
     const agent = record as DeliveryAgentRow;
@@ -177,6 +232,8 @@ async function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperator
       delivery_full_name: agent.name,
       delivery_email: agent.email,
       delivery_status: agent.status,
+      shop_id,
+      shop_name,
       employeeId: agent.agent_id,
       dbId: agent.id,
       name: agent.name,
@@ -190,6 +247,8 @@ async function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperator
   const operator = record as ServiceOperatorRow;
   return {
     role,
+    shop_id,
+    shop_name,
     employeeId: operator.operator_id,
     dbId: operator.id,
     name: operator.name,
@@ -330,30 +389,21 @@ export const authService = {
   },
 
   async authenticateAny(identifier: string, password: string): Promise<AuthUser> {
-    const [delivery, operator] = await Promise.all([
-      findDeliveryAgent(identifier),
-      findServiceOperator(identifier),
-    ]);
-
-    if (delivery) {
-      ensureActiveStatus(delivery.status);
-      const ok = await verifyPassword(password, delivery.password_hash);
-      if (!ok) {
+    try {
+      return await this.authenticate('delivery_person', identifier, password);
+    } catch (deliveryErr: any) {
+      if (deliveryErr instanceof AppError && deliveryErr.statusCode === 403) {
+        throw deliveryErr;
+      }
+      try {
+        return await this.authenticate('service_operator', identifier, password);
+      } catch (operatorErr: any) {
+        if (operatorErr instanceof AppError && operatorErr.statusCode === 403) {
+          throw operatorErr;
+        }
         throw new AppError(401, 'Invalid credentials.');
       }
-      return await toUser('delivery_person', delivery);
     }
-
-    if (operator) {
-      ensureActiveStatus(operator.status);
-      const ok = await verifyPassword(password, operator.password_hash);
-      if (!ok) {
-        throw new AppError(401, 'Invalid credentials.');
-      }
-      return await toUser('service_operator', operator);
-    }
-
-    throw new AppError(401, 'Invalid credentials.');
   },
 
   async updateInitialPassword(input: {
@@ -397,9 +447,10 @@ export const authService = {
     await Promise.all([
       pgUpdate,
       mongo.collection(workerCol).updateOne(
-        { $or: [{ employeeId: user.employeeId }, { delivery_id: user.employeeId }, { operator_id: user.employeeId }, { provider_id: user.employeeId }] },
+        { $or: [{ employeeId: user.employeeId }, { deliver_agent_id: user.employeeId }, { delivery_id: user.employeeId }, { operator_id: user.employeeId }, { provider_id: user.employeeId }, { email: buildCaseInsensitiveExactRegex(user.email) }] },
         {
           $set: {
+            must_change_password: false,
             mustChangePassword: false,
             isTemporaryPassword: false,
             tempPasswordUsedCount: 1,
@@ -410,9 +461,10 @@ export const authService = {
         },
       ),
       mongo.collection(appCol).updateOne(
-        { $or: [{ employeeId: user.employeeId }, { email: user.email }] },
+        { $or: [{ employeeId: user.employeeId }, { email: buildCaseInsensitiveExactRegex(user.email) }] },
         {
           $set: {
+            must_change_password: false,
             mustChangePassword: false,
             isTemporaryPassword: false,
             temporaryPassword: null,
@@ -437,18 +489,24 @@ export const authService = {
     const payload: AuthPayload = {
       role: user.role,
       employeeId: user.employeeId,
+      employee_id: user.employeeId,
       name: user.name,
       email: user.email,
+      shop_id: user.shop_id || '',
+      shop_name: user.shop_name || '',
+      must_change_password: Boolean(user.mustChangePassword),
       mustChangePassword: Boolean(user.mustChangePassword),
       isTemporaryPassword: Boolean(user.isTemporaryPassword),
       ...(user.role === 'delivery_person'
         ? {
-            delivery_id: user.dbId,
+            deliver_agent_id: user.employeeId,
+            delivery_id: user.employeeId,
             delivery_full_name: user.name,
             delivery_email: user.email,
           }
         : {
-            provider_id: user.dbId,
+            executor_id: user.employeeId,
+            provider_id: user.employeeId,
             provider_name: user.name,
             provider_email: user.email,
           }),
