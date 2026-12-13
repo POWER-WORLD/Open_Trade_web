@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
@@ -114,7 +116,7 @@ const ServiceCompletionPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/bookings">View Bookings</Link>
+            <Link href="/seller/bookings">View Bookings</Link>
           </Button>
         }
       />

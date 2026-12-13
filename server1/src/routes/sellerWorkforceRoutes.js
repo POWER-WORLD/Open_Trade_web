@@ -1,38 +1,52 @@
 /**
  * Seller Workforce Routes
  * Routes: /api/seller/workforce/*
- * Validates seller JWT via canonical requireAuth, then proxies to server4 (admin backend).
+ * Validates seller JWT via canonical requireAuth, enforces shop isolation,
+ * and proxies directly to server3 (/api/internal/workforce/*).
  */
 
 import express from 'express';
 import { requireAuth } from '../modules/identity/index.js';
+import { EmailService } from '../modules/identity/services/emailService.js';
 import { urlsConfig } from '../config/urls.config.js';
+import { authConfig } from '../config/auth.config.js';
 import { fetchJsonWithTimeout } from '../utils/httpClient.js';
 
 const router = express.Router();
+const emailService = new EmailService();
 
-const ADMIN_BACKEND_URL = (urlsConfig.backend?.admin || process.env.ADMIN_BACKEND_URL || 'http://localhost:5004').replace(/\/+$/, '');
-const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY || 'workforce-control-secret-key-2024';
+const DELIVERY_BACKEND_URL = (urlsConfig.backend?.delivery || process.env.DELIVERY_BACKEND_URL || 'http://localhost:5003').replace(/\/+$/, '');
+
+function getDeliveryInternalKey() {
+  const rawKey =
+    authConfig.internalServiceKeys?.delivery ||
+    process.env.DELIVERY_INTERNAL_API_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    'openedtrade-internal-service-key-2026';
+  return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
+}
 
 router.use(requireAuth, (req, res, next) => {
   req.seller = req.auth;
   next();
 });
 
-async function proxyToAdminBackend(adminPath, method, queryOverrides, body) {
+async function proxyToWorkforceBackend(workforcePath, method, queryOverrides, body) {
   const query = new URLSearchParams(
-    Object.fromEntries(Object.entries(queryOverrides || {}).filter(([, v]) => v !== undefined && v !== null && v !== ''))
+    Object.fromEntries(
+      Object.entries(queryOverrides || {}).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ),
   );
   const qs = query.toString() ? `?${query.toString()}` : '';
-  const url = `${ADMIN_BACKEND_URL}${adminPath}${qs}`;
+  const url = `${DELIVERY_BACKEND_URL}/api/internal/workforce${workforcePath}${qs}`;
   const init = {
     method,
     headers: {
       'Content-Type': 'application/json',
-      'x-admin-secret': ADMIN_SECRET_KEY
+      'x-internal-service-key': getDeliveryInternalKey(),
     },
-    timeoutMs: 8000,
-    retries: method === 'GET' ? 1 : 0
+    timeoutMs: 10000,
+    retries: method === 'GET' ? 1 : 0,
   };
   if (body && method !== 'GET') {
     init.body = JSON.stringify(body);
@@ -41,295 +55,274 @@ async function proxyToAdminBackend(adminPath, method, queryOverrides, body) {
   return { status, data };
 }
 
-function hasShopMismatch(payload, sellerShopId) {
-  if (!sellerShopId || !payload || typeof payload !== 'object') {
-    return false;
-  }
-  const record = payload.data?.agent || payload.data?.executor || payload.data?.application || payload.data || payload;
-  const recordShopId = record?.shop_id ? String(record.shop_id).trim() : '';
-  return Boolean(recordShopId && recordShopId !== sellerShopId);
+function getSellerContext(req) {
+  return {
+    shop_id: String(req.seller?.shop_id ?? '').trim(),
+    seller_id: String(req.seller?.seller_id ?? req.seller?.user_id ?? '').trim(),
+  };
 }
 
-// --- Delivery Fleet ---
+function handleProxyError(res, err, fallbackMessage) {
+  return res.status(err?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({
+    success: false,
+    message: fallbackMessage,
+    data: null,
+    error: String(err?.message || err),
+  });
+}
 
-router.get('/delivery/agents', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, q, status, region } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/agents', 'GET', { page, limit, q, status, region, shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch delivery agents.', data: null, error: String(e?.message || e) });
+async function dispatchOnboardingEmailIfCredentials(data, role, isReissue = false) {
+  const payload = data?.data;
+  if (!payload || !payload.temporaryPassword || !payload.email) {
+    return false;
   }
-});
+  const result = await emailService.sendWorkforceOnboardingEmail({
+    to: payload.email,
+    fullName: payload.fullName,
+    employeeId: payload.employeeId,
+    temporaryPassword: payload.temporaryPassword,
+    role,
+    shopName: payload.shop_name,
+    isReissue,
+  });
+  return Boolean(result?.dispatched);
+}
 
-router.get('/delivery/agents/:employee_id', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { status: s, data } = await proxyToAdminBackend(`/admin/delivery/agents/${encodeURIComponent(req.params.employee_id)}`, 'GET', { shop_id });
-    if (s < 400 && hasShopMismatch(data, shop_id)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: delivery agent belongs to another shop.', data: null, error: null });
+const DOMAIN_CONFIGS = [
+  {
+    role: 'delivery-agent',
+    segment: 'delivery',
+    workerSegment: 'agents',
+    label: 'delivery',
+  },
+  {
+    role: 'service-executor',
+    segment: 'service',
+    workerSegment: 'executors',
+    label: 'service',
+  },
+];
+
+for (const { role, segment, workerSegment, label } of DOMAIN_CONFIGS) {
+  // List applications (with explicit pending enforcement on /pending route)
+  router.get([`/${segment}/applications`, `/${segment}/applications/pending`], async (req, res) => {
+    try {
+      const { shop_id } = getSellerContext(req);
+      const isPendingRoute = req.path.endsWith('/pending');
+      const { page, limit, city, delivery_vehicle_type, categories, status, q } = req.query;
+      const effectiveStatus = isPendingRoute && !status ? 'pending' : status;
+
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/applications`,
+        'GET',
+        { page, limit, city, delivery_vehicle_type, categories, status: effectiveStatus, q, shop_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to fetch ${label} applications.`);
     }
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch delivery agent.', data: null, error: String(e?.message || e) });
-  }
-});
+  });
 
-router.get(['/delivery/applications', '/delivery/applications/pending'], async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, city, delivery_vehicle_type, status, q } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/applications', 'GET', { page, limit, city, delivery_vehicle_type, status, q, shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch delivery applications.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.get('/delivery/applications/:application_id', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { status: s, data } = await proxyToAdminBackend(`/admin/delivery/applications/${encodeURIComponent(req.params.application_id)}`, 'GET', { shop_id });
-    if (s < 400 && hasShopMismatch(data, shop_id)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: application belongs to another shop.', data: null, error: null });
+  // Get single application
+  router.get(`/${segment}/applications/:application_id`, async (req, res) => {
+    try {
+      const { shop_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/applications/${encodeURIComponent(req.params.application_id)}`,
+        'GET',
+        { shop_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to fetch ${label} application.`);
     }
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch application.', data: null, error: String(e?.message || e) });
-  }
-});
+  });
 
-router.patch('/delivery/applications/:application_id/approve', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend(
-      `/admin/delivery/applications/${encodeURIComponent(req.params.application_id)}/approve`,
-      'PATCH',
-      {},
-      { ...req.body, shop_id, seller_id }
-    );
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to approve delivery application.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.patch('/delivery/applications/:application_id/reject', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend(
-      `/admin/delivery/applications/${encodeURIComponent(req.params.application_id)}/reject`,
-      'PATCH',
-      {},
-      { ...req.body, shop_id, seller_id }
-    );
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to reject delivery application.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.patch('/delivery/applications/:application_id/resubmission', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend(
-      `/admin/delivery/applications/${encodeURIComponent(req.params.application_id)}/resubmission`,
-      'PATCH',
-      {},
-      { ...req.body, shop_id, seller_id }
-    );
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to request resubmission for delivery application.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.post('/delivery/applications', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend('/admin/applications/delivery-agent', 'POST', {}, { ...req.body, shop_id, seller_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to submit delivery application.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.get('/delivery/assignments', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, status, employee_id } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/assignments', 'GET', { page, limit, status, employee_id, shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch delivery assignments.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.post('/delivery/assignments', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/assignments', 'POST', {}, { ...req.body, shop_id, seller_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.get('/delivery/analytics', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/analytics', 'GET', { shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch delivery analytics.', data: null, error: String(e?.message || e) });
-  }
-});
-
-// --- Service Workforce ---
-
-router.get('/service/executors', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, q, status, categories } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/service/executors', 'GET', { page, limit, q, status, categories, shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service executors.', data: null, error: String(e?.message || e) });
-  }
-});
-
-router.get('/service/executors/:employee_id', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { status: s, data } = await proxyToAdminBackend(`/admin/service/executors/${encodeURIComponent(req.params.employee_id)}`, 'GET', { shop_id });
-    if (s < 400 && hasShopMismatch(data, shop_id)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: service executor belongs to another shop.', data: null, error: null });
+  // Submit manual application
+  router.post(`/${segment}/applications`, async (req, res) => {
+    try {
+      const { shop_id, seller_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/applications`,
+        'POST',
+        {},
+        { ...req.body, shop_id, seller_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to submit ${label} application.`);
     }
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service executor.', data: null, error: String(e?.message || e) });
-  }
-});
+  });
 
-router.get(['/service/applications', '/service/applications/pending'], async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, q, status } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/service-applications', 'GET', { page, limit, q, status, shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service applications.', data: null, error: String(e?.message || e) });
-  }
-});
+  // Approve application (returns one-time temp password + dispatches email if SMTP configured)
+  router.patch(`/${segment}/applications/:application_id/approve`, async (req, res) => {
+    try {
+      const { shop_id, seller_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/applications/${encodeURIComponent(req.params.application_id)}/approve`,
+        'PATCH',
+        {},
+        { ...req.body, shop_id, seller_id },
+      );
 
-router.get('/service/applications/:application_id', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { status: s, data } = await proxyToAdminBackend(`/admin/service-applications/${encodeURIComponent(req.params.application_id)}`, 'GET', { shop_id });
-    if (s < 400 && hasShopMismatch(data, shop_id)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: service application belongs to another shop.', data: null, error: null });
+      if (s < 400 && data?.success && data?.data) {
+        const emailDispatched = await dispatchOnboardingEmailIfCredentials(data, role, false);
+        data.data.email_dispatched = emailDispatched;
+      }
+
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to approve ${label} application.`);
     }
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service application.', data: null, error: String(e?.message || e) });
-  }
-});
+  });
 
-router.patch('/service/applications/:application_id/approve', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend(
-      `/admin/service-applications/${encodeURIComponent(req.params.application_id)}/approve`,
-      'PATCH',
-      {},
-      { ...req.body, shop_id, seller_id }
-    );
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to approve service application.', data: null, error: String(e?.message || e) });
+  // Reject / Resubmission / Under Review
+  for (const decision of ['reject', 'resubmission', 'under-review']) {
+    router.patch(`/${segment}/applications/:application_id/${decision}`, async (req, res) => {
+      try {
+        const { shop_id, seller_id } = getSellerContext(req);
+        const { status: s, data } = await proxyToWorkforceBackend(
+          `/${segment}/applications/${encodeURIComponent(req.params.application_id)}/${decision}`,
+          'PATCH',
+          {},
+          { ...req.body, shop_id, seller_id },
+        );
+        return res.status(s).json(data);
+      } catch (e) {
+        return handleProxyError(res, e, `Failed to update ${label} application (${decision}).`);
+      }
+    });
   }
-});
 
-router.patch('/service/applications/:application_id/reject', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend(
-      `/admin/service-applications/${encodeURIComponent(req.params.application_id)}/reject`,
-      'PATCH',
-      {},
-      { ...req.body, shop_id, seller_id }
-    );
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to reject service application.', data: null, error: String(e?.message || e) });
-  }
-});
+  // Active Workforce Directory
+  router.get(`/${segment}/${workerSegment}`, async (req, res) => {
+    try {
+      const { shop_id } = getSellerContext(req);
+      const { page, limit, q, status, region, categories } = req.query;
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/${workerSegment}`,
+        'GET',
+        { page, limit, q, status, region, categories, shop_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to fetch ${label} workers.`);
+    }
+  });
 
-router.patch('/service/applications/:application_id/resubmission', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend(
-      `/admin/service-applications/${encodeURIComponent(req.params.application_id)}/resubmission`,
-      'PATCH',
-      {},
-      { ...req.body, shop_id, seller_id }
-    );
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to request resubmission for service application.', data: null, error: String(e?.message || e) });
-  }
-});
+  router.get(`/${segment}/${workerSegment}/:employee_id`, async (req, res) => {
+    try {
+      const { shop_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/${workerSegment}/${encodeURIComponent(req.params.employee_id)}`,
+        'GET',
+        { shop_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to fetch ${label} worker.`);
+    }
+  });
 
-router.post('/service/applications', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend('/admin/applications/service-executor', 'POST', {}, { ...req.body, shop_id, seller_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to submit service application.', data: null, error: String(e?.message || e) });
-  }
-});
+  router.patch(`/${segment}/${workerSegment}/:employee_id`, async (req, res) => {
+    try {
+      const { shop_id, seller_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/${workerSegment}/${encodeURIComponent(req.params.employee_id)}`,
+        'PATCH',
+        {},
+        { ...req.body, shop_id, seller_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to update ${label} worker.`);
+    }
+  });
 
-router.get('/service/assignments', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { page, limit, status, employee_id } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/service/assignments', 'GET', { page, limit, status, employee_id, shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service assignments.', data: null, error: String(e?.message || e) });
-  }
-});
+  router.patch(`/${segment}/${workerSegment}/:employee_id/status`, async (req, res) => {
+    try {
+      const { shop_id, seller_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/${workerSegment}/${encodeURIComponent(req.params.employee_id)}/status`,
+        'PATCH',
+        {},
+        { ...req.body, shop_id, seller_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to update ${label} worker status.`);
+    }
+  });
 
-router.post('/service/assignments', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id ?? '');
-    const seller_id = String(req.seller.seller_id ?? '');
-    const { status: s, data } = await proxyToAdminBackend('/admin/service/assignments', 'POST', {}, { ...req.body, shop_id, seller_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(e?.message || e) });
-  }
-});
+  const handleReissueTempPassword = async (req, res) => {
+    try {
+      const { shop_id, seller_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/${workerSegment}/${encodeURIComponent(req.params.employee_id)}/reissue-temp-password`,
+        'POST',
+        {},
+        { ...req.body, shop_id, seller_id },
+      );
 
-router.get('/service/analytics', async (req, res) => {
-  try {
-    const shop_id = String(req.seller.shop_id || '');
-    const { status: s, data } = await proxyToAdminBackend('/admin/service/analytics', 'GET', { shop_id });
-    return res.status(s).json(data);
-  } catch (e) {
-    return res.status(e?.code === 'CIRCUIT_OPEN' ? 503 : 500).json({ success: false, message: 'Failed to fetch service analytics.', data: null, error: String(e?.message || e) });
-  }
-});
+      if (s < 400 && data?.success && data?.data) {
+        const emailDispatched = await dispatchOnboardingEmailIfCredentials(data, role, true);
+        data.data.email_dispatched = emailDispatched;
+      }
+
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to re-issue temporary password for ${label} worker.`);
+    }
+  };
+
+  router.post(`/${segment}/${workerSegment}/:employee_id/reissue-temp-password`, handleReissueTempPassword);
+  router.post(`/${segment}/${workerSegment}/:employee_id/reset-password`, handleReissueTempPassword);
+
+  // Assignments
+  router.get(`/${segment}/assignments`, async (req, res) => {
+    try {
+      const { shop_id } = getSellerContext(req);
+      const { page, limit, status, employee_id, q } = req.query;
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/assignments`,
+        'GET',
+        { page, limit, status, employee_id, q, shop_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to fetch ${label} assignments.`);
+    }
+  });
+
+  router.post(`/${segment}/assignments`, async (req, res) => {
+    try {
+      const { shop_id, seller_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/assignments`,
+        'POST',
+        {},
+        { ...req.body, shop_id, seller_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to create ${label} assignment.`);
+    }
+  });
+
+  // Analytics
+  router.get(`/${segment}/analytics`, async (req, res) => {
+    try {
+      const { shop_id } = getSellerContext(req);
+      const { status: s, data } = await proxyToWorkforceBackend(
+        `/${segment}/analytics`,
+        'GET',
+        { shop_id },
+      );
+      return res.status(s).json(data);
+    } catch (e) {
+      return handleProxyError(res, e, `Failed to fetch ${label} analytics.`);
+    }
+  });
+}
 
 export default router;

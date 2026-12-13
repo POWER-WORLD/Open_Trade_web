@@ -1,5 +1,8 @@
+'use client';
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Bell, ChevronDown, LogOut, Menu, Search, Settings, User, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSidebarModules } from '@/hooks/useSidebarModules';
@@ -21,7 +24,7 @@ interface QuickNavTarget {
 
 const Navbar: React.FC<NavbarProps> = ({ onMenuClick, isSidebarOpen = false }) => {
   const { currentUser, token, logout } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const sections = useSidebarModules(currentUser);
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -171,16 +174,16 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick, isSidebarOpen = false }) =
   const handleLogout = useCallback(() => {
     setIsProfileOpen(false);
     logout();
-    navigate('/seller/login');
-  }, [logout, navigate]);
+    router.push('/seller/login');
+  }, [logout, router]);
 
   const handleSelectSearchTarget = useCallback(
     (route: string) => {
       setSearchQuery('');
       setIsSearchOpen(false);
-      navigate(route);
+      router.push(route);
     },
-    [navigate]
+    [router]
   );
 
   const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -328,7 +331,7 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick, isSidebarOpen = false }) =
         {/* Right: Notifications & Account Menu */}
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
-            to="/seller/notifications"
+            href="/seller/notifications"
             aria-label={
               unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'
             }
@@ -387,7 +390,7 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick, isSidebarOpen = false }) =
                 </div>
 
                 <Link
-                  to="/seller/settings/Profileinfo"
+                  href="/seller/settings/Profileinfo"
                   role="menuitem"
                   onClick={() => setIsProfileOpen(false)}
                   className="flex items-center rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-700"
@@ -397,7 +400,7 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick, isSidebarOpen = false }) =
                 </Link>
 
                 <Link
-                  to="/seller/account-review"
+                  href="/seller/account-review"
                   role="menuitem"
                   onClick={() => setIsProfileOpen(false)}
                   className="flex items-center rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-700"

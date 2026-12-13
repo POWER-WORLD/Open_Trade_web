@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
 import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import {
@@ -446,7 +446,6 @@ function StatusBadge({ status }: { status: OrderStatus }): JSX.Element {
 
 export default function OrdersPage(): JSX.Element {
   const { token, currentUser } = useAuth();
-  const navigate = useNavigate();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -674,7 +673,7 @@ export default function OrdersPage(): JSX.Element {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/shipping" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/shipping" className="inline-flex items-center gap-1.5">
               <Truck className="h-4 w-4" aria-hidden="true" />
               Shipping Settings
             </Link>
@@ -1028,7 +1027,7 @@ export default function OrdersPage(): JSX.Element {
             <p className="max-w-md text-sm text-slate-500">
               Try a different search or status filter. New buyer orders will appear here automatically once they are created.
             </p>
-            <Link to="/seller/bookings" className="mt-2 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
+            <Link href="/seller/bookings" className="mt-2 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
               Review bookings instead
             </Link>
           </div>
@@ -1155,7 +1154,7 @@ export default function OrdersPage(): JSX.Element {
 
                           {/* View Details Link Action Button */}
                           <Link
-                            to={`/seller/orders/${order.id}`}
+                            href={`/seller/orders/${order.id}`}
                             className="inline-flex w-full max-w-[160px] items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap"
                           >
                             <Eye className="h-4 w-4 shrink-0" />

@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
@@ -23,7 +25,6 @@ import {
 const COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
 
 const ProductPerformancePage: React.FC = () => {
-  const navigate = useNavigate();
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +152,7 @@ const ProductPerformancePage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild size="sm" className="rounded-xl">
-            <Link to="/seller/products/add" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/products/add" className="inline-flex items-center gap-1.5">
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Product
             </Link>
@@ -198,7 +199,7 @@ const ProductPerformancePage: React.FC = () => {
       {/* Sub-feature Routing Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Link
-          to="/seller/analytics/products/bestsellers"
+          href="/seller/analytics/products/bestsellers"
           className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
@@ -212,7 +213,7 @@ const ProductPerformancePage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/analytics/products/movement"
+          href="/seller/analytics/products/movement"
           className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
@@ -226,7 +227,7 @@ const ProductPerformancePage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/analytics/products/cart"
+          href="/seller/analytics/products/cart"
           className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">

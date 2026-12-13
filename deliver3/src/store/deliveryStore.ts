@@ -9,16 +9,19 @@ import type {
   DeliveryPerformanceStats
 } from "@/types/delivery";
 import {
+  completeDeliveryWithOtp,
   fetchDeliveryDashboard,
   fetchDeliveryEarnings,
   fetchDeliveryNotifications,
   fetchDeliveryOrder,
   fetchDeliveryOrders,
   fetchDeliveryPerformance,
+  requestDeliveryCompletionOtp,
   updateDeliveryLocation,
   updateDeliveryStatus,
   uploadDeliveryProof
 } from "@/services/delivery";
+import type { OtpRequestResult } from "@/types/workforce";
 import { registerSessionResetter } from "@/store/authStore";
 
 interface DeliveryFilters {
@@ -66,7 +69,10 @@ interface DeliveryState {
   lastOrdersQueryKey: string | null;
   lastFetched: Partial<Record<SliceKey, number>>;
   status: "idle" | "loading" | "ready" | "error";
+  actionBusy: boolean;
+  otpBusy: boolean;
   error: string | null;
+  otpError: string | null;
   setFilters: (filters: Partial<DeliveryFilters>) => void;
   setPage: (page: number) => void;
   setLimit: (limit: number) => void;
@@ -75,6 +81,12 @@ interface DeliveryState {
   fetchHistoryOrders: (token: string, options?: FetchOptions) => Promise<void>;
   fetchOrder: (token: string, order_id: string, options?: FetchOptions) => Promise<void>;
   updateStatus: (token: string, order_id: string, payload: { status: string; otp?: string; notes?: string; codCollectedAmount?: number }) => Promise<void>;
+  requestCompletionOtp: (token: string, order_id: string) => Promise<OtpRequestResult>;
+  completeWithOtp: (
+    token: string,
+    order_id: string,
+    payload: { otp: string; notes?: string; codCollectedAmount?: number; photoUrl?: string; signatureName?: string }
+  ) => Promise<void>;
   uploadProof: (token: string, order_id: string, payload: { delivery_proof_image_url?: string; photoUrl?: string; otp?: string; signature_name?: string; signatureName?: string; note?: string }) => Promise<void>;
   updateLocation: (token: string, payload: { order_id?: string; latitude: number; longitude: number; accuracy?: number }) => Promise<void>;
   fetchNotifications: (token: string, options?: FetchOptions) => Promise<void>;
@@ -99,7 +111,10 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
   lastOrdersQueryKey: null,
   lastFetched: {},
   status: "idle",
+  actionBusy: false,
+  otpBusy: false,
   error: null,
+  otpError: null,
   setFilters: (filters) =>
     set((state) => ({
       filters: { ...state.filters, ...filters },
@@ -273,7 +288,7 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
     return request;
   },
   updateStatus: async (token, order_id, payload) => {
-    set({ status: "loading", error: null });
+    set({ actionBusy: true, error: null, otpError: null });
     try {
       const response = await updateDeliveryStatus(token, order_id, payload);
       set((state) => ({
@@ -285,6 +300,7 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
           order.order_id === response.data.order.order_id ? response.data.order : order
         ),
         status: "ready",
+        actionBusy: false,
         error: null,
         lastFetched: {
           ...state.lastFetched,
@@ -296,7 +312,75 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
         }
       }));
     } catch (error) {
-      set({ status: "error", error: error instanceof Error ? error.message : "Unable to update status" });
+      set({
+        actionBusy: false,
+        error: error instanceof Error ? error.message : "Unable to update status"
+      });
+    }
+  },
+  requestCompletionOtp: async (token, order_id) => {
+    set({ otpBusy: true, otpError: null, error: null });
+    try {
+      const response = await requestDeliveryCompletionOtp(token, order_id);
+      const otpMeta = response.data;
+      set((state) => {
+        const nextOtpStatus = {
+          required: true,
+          dispatched: otpMeta.otpDispatched,
+          sentAt: otpMeta.sentAt,
+          expiresAt: otpMeta.expiresAt,
+          verified: false,
+          verifiedAt: null,
+        };
+        return {
+          otpBusy: false,
+          otpError: null,
+          activeOrder:
+            state.activeOrder && state.activeOrder.order_id === order_id
+              ? { ...state.activeOrder, otpStatus: nextOtpStatus }
+              : state.activeOrder,
+          orders: state.orders.map((order) =>
+            order.order_id === order_id ? { ...order, otpStatus: nextOtpStatus } : order
+          ),
+        };
+      });
+      return otpMeta;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to send completion OTP";
+      set({ otpBusy: false, otpError: message });
+      throw error;
+    }
+  },
+  completeWithOtp: async (token, order_id, payload) => {
+    set({ otpBusy: true, actionBusy: true, otpError: null, error: null });
+    try {
+      const response = await completeDeliveryWithOtp(token, order_id, payload);
+      set((state) => ({
+        activeOrder: response.data.order,
+        orders: state.orders.map((order) =>
+          order.order_id === response.data.order.order_id ? response.data.order : order
+        ),
+        historyOrders: state.historyOrders.map((order) =>
+          order.order_id === response.data.order.order_id ? response.data.order : order
+        ),
+        status: "ready",
+        actionBusy: false,
+        otpBusy: false,
+        error: null,
+        otpError: null,
+        lastFetched: {
+          ...state.lastFetched,
+          dashboard: undefined,
+          orders: undefined,
+          history: undefined,
+          earnings: undefined,
+          performance: undefined,
+        }
+      }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to verify OTP and complete delivery";
+      set({ actionBusy: false, otpBusy: false, otpError: message });
+      throw error;
     }
   },
   uploadProof: async (token, order_id, payload) => {
@@ -435,7 +519,10 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
       lastOrdersQueryKey: null,
       lastFetched: {},
       status: "idle",
+      actionBusy: false,
+      otpBusy: false,
       error: null,
+      otpError: null,
     });
   },
 }));

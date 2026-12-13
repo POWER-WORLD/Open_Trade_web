@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
@@ -97,7 +97,7 @@ export const PaymentsPage: React.FC = () => {
           isRefreshing={loading}
           actions={
             <Button asChild size="sm" className="rounded-xl">
-              <Link to="/seller/payments/payouts">Request Payout</Link>
+              <Link href="/seller/payments/payouts">Request Payout</Link>
             </Button>
           }
         />
@@ -115,7 +115,7 @@ export const PaymentsPage: React.FC = () => {
               </p>
               <div className="pt-1.5">
                 <Link 
-                  to="/seller/payments/settings" 
+                  href="/seller/payments/settings" 
                   className="inline-flex items-center gap-1 text-xs font-bold text-amber-900 hover:text-amber-950 underline transition-colors"
                 >
                   Configure payment settings
@@ -219,7 +219,7 @@ export const PaymentsPage: React.FC = () => {
                   disabled={loading || !data?.availableBalance || data.availableBalance < 50} 
                   className="w-full gap-2 rounded-2xl bg-slate-900 text-white hover:bg-slate-800 h-11 shadow-lg shadow-slate-900/10 font-semibold"
                 >
-                  <Link to="/seller/payments/payouts">
+                  <Link href="/seller/payments/payouts">
                     Request Payout
                     <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -231,7 +231,7 @@ export const PaymentsPage: React.FC = () => {
             <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
               <CardHeader className="border-b border-slate-100 p-4 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-bold text-slate-800">Recent Transactions</CardTitle>
-                <Link to="/seller/payments/transactions" className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline">
+                <Link href="/seller/payments/transactions" className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline">
                   View All
                 </Link>
               </CardHeader>

@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+'use client';
+
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   Bell,
@@ -211,8 +214,9 @@ const TypingDots: React.FC<{ className?: string }> = ({ className = '' }) => (
   </div>
 );
 
-const MessagesPage: React.FC = () => {
-  const location = useLocation();
+const MessagesPageContent: React.FC = () => {
+  const search_params_hook = useSearchParams();
+  const search_query_string = search_params_hook.toString();
   const { currentUser, token, loading: auth_loading } = useAuth();
   const message_user_id = useMemo(() => String(currentUser?.user_id || ''), [currentUser]);
   const actor_id = useMemo(() => String(currentUser?.seller_id || currentUser?.user_id || ''), [currentUser]);
@@ -266,7 +270,7 @@ const MessagesPage: React.FC = () => {
   actorIdentitySetRef.current = actor_identity_set;
 
   useEffect(() => {
-    const search_params = new URLSearchParams(location.search);
+    const search_params = new URLSearchParams(search_query_string);
     const query_receiver_id = (search_params.get('receiver_id') || search_params.get('receiverId')) || '';
     const query_subject = (search_params.get('subject') as string) || '';
     const query_inquiry_id = (search_params.get('inquiry_id') || search_params.get('inquiryId') || search_params.get('id')) || '';
@@ -291,7 +295,7 @@ const MessagesPage: React.FC = () => {
         setDraftMessage((prev) => (prev ? prev : initial_text));
       }
     }
-  }, [location.search, conversations]);
+  }, [search_query_string, conversations]);
 
   const active_conversation = useMemo(
     () => conversations.find((conversation) => conversation.conversation_id === active_conversation_id) || null,
@@ -1300,7 +1304,7 @@ const MessagesPage: React.FC = () => {
                   {context.entity_type === 'inquiry' ? 'Ticket' : 'Item'} ID: {String(context.entity_id).slice(-8)}
                 </span>
                 <Link
-                  to={context.url || (context.entity_type === 'inquiry' ? `/seller/inquiries?id=${context.entity_id}` : '#')}
+                  href={context.url || (context.entity_type === 'inquiry' ? `/seller/inquiries?id=${context.entity_id}` : '#')}
                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium transition ${
                     is_mine
                       ? 'bg-white/20 text-white hover:bg-white/30'
@@ -1374,7 +1378,7 @@ const MessagesPage: React.FC = () => {
       {/* Tri-Pillar Communication Hub Navigation Switcher */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
         <Link
-          to="/seller/messages"
+          href="/seller/messages"
           className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition"
         >
           <MessageSquare size={14} />
@@ -1382,7 +1386,7 @@ const MessagesPage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/notifications"
+          href="/seller/notifications"
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
         >
           <Bell size={14} className="text-amber-500" />
@@ -1390,7 +1394,7 @@ const MessagesPage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/inquiries"
+          href="/seller/inquiries"
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
         >
           <HelpCircle size={14} className="text-purple-600" />
@@ -1732,5 +1736,11 @@ const MessagesPage: React.FC = () => {
     </div>
   );
 };
+
+const MessagesPage: React.FC = () => (
+  <Suspense fallback={<div className="mx-auto w-full max-w-7xl py-12 text-center text-sm text-slate-500">Loading messages...</div>}>
+    <MessagesPageContent />
+  </Suspense>
+);
 
 export default MessagesPage;

@@ -1,7 +1,14 @@
 import { getServiceBookingById, getServiceBookingSummaries, serviceNotifications, servicePerformanceStats } from "@/features/service-execution/data";
 import { ApiError, apiRequest } from "@/services/http";
 import { normalizeCategories, normalizeSubcategories, normalizeTaxonomyValues } from "@/lib/taxonomy";
+import { normalizeOtpRequestResult, normalizeOtpStatus } from "@/lib/workforceNormalizers";
 import { readSessionCookies } from "@/lib/session";
+import type { OtpRequestResult } from "@/types/workforce";
+
+function normalizeBooking<T extends Partial<ServiceBookingDetail>>(booking: T): T {
+  const otpStatus = normalizeOtpStatus(booking);
+  return otpStatus ? { ...booking, otpStatus } : booking;
+}
 import type {
   ServiceBookingDetail,
   ServiceBookingStatus,
@@ -175,7 +182,7 @@ export async function fetchServiceBookings(
   query.set("limit", String(limit));
 
   try {
-    return await apiRequest<ApiSlice<{ bookings: ServiceBookingDetail[]; pagination: ServicePagination }>>(
+    const response = await apiRequest<ApiSlice<{ bookings: ServiceBookingDetail[]; pagination: ServicePagination }>>(
       `/executor/bookings?${query.toString()}`,
       {
         headers: { Authorization: `Bearer ${token}` },
@@ -183,6 +190,14 @@ export async function fetchServiceBookings(
         signal,
       }
     );
+    return {
+      data: {
+        ...response.data,
+        bookings: Array.isArray(response.data.bookings)
+          ? response.data.bookings.map((booking) => normalizeBooking(booking))
+          : [],
+      },
+    };
   } catch (error) {
     if (shouldUseMockFallback(error)) {
       const filtered = filterBookings(params);
@@ -219,7 +234,7 @@ export async function fetchServiceBooking(bookingId: string, signal?: AbortSigna
   }
 
   try {
-    return await apiRequest<ApiSlice<{ booking: ServiceBookingDetail | null }>>(
+    const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail | null }>>(
       `/executor/bookings/${encodeURIComponent(bookingId)}`,
       {
         headers: { Authorization: `Bearer ${token}` },
@@ -227,6 +242,11 @@ export async function fetchServiceBooking(bookingId: string, signal?: AbortSigna
         signal,
       }
     );
+    return {
+      data: {
+        booking: response.data.booking ? normalizeBooking(response.data.booking) : null,
+      },
+    };
   } catch (error) {
     if (shouldUseMockFallback(error)) {
       const booking = getServiceBookingById(bookingId);
@@ -288,7 +308,7 @@ export async function updateServiceBookingStatus(bookingId: string, payload: Boo
     throw new ApiError("Authentication required", 401);
   }
 
-  return apiRequest<ApiSlice<{ booking: Partial<ServiceBookingDetail> & { bookingId: string }; timeline?: ServiceBookingDetail["timeline"] }>>(
+  const response = await apiRequest<ApiSlice<{ booking: Partial<ServiceBookingDetail> & { bookingId: string }; timeline?: ServiceBookingDetail["timeline"] }>>(
     `/executor/bookings/${encodeURIComponent(bookingId)}/status`,
     {
       method: "PATCH",
@@ -296,6 +316,73 @@ export async function updateServiceBookingStatus(bookingId: string, payload: Boo
       body: JSON.stringify(payload)
     }
   );
+  return {
+    data: {
+      ...response.data,
+      booking: normalizeBooking(response.data.booking),
+    },
+  };
+}
+
+export async function requestServiceCompletionOtp(
+  bookingId: string
+): Promise<{ success?: boolean; message?: string; data: OtpRequestResult }> {
+  const token = getSessionToken();
+  if (!token) {
+    throw new ApiError("Authentication required", 401);
+  }
+
+  const response = await apiRequest<{ success?: boolean; message?: string; data: Record<string, unknown> }>(
+    `/executor/bookings/${encodeURIComponent(bookingId)}/otp/request`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({}),
+    }
+  );
+
+  return {
+    ...response,
+    data: normalizeOtpRequestResult(response.data),
+  };
+}
+
+export async function completeServiceWithOtp(
+  bookingId: string,
+  payload: {
+    otp: string;
+    notes?: string;
+    beforeImages?: string[];
+    afterImages?: string[];
+    signatureName?: string;
+  }
+) {
+  const token = getSessionToken();
+  if (!token) {
+    throw new ApiError("Authentication required", 401);
+  }
+
+  const response = await apiRequest<ApiSlice<{ booking: Partial<ServiceBookingDetail> & { bookingId: string }; timeline?: ServiceBookingDetail["timeline"] }>>(
+    `/executor/bookings/${encodeURIComponent(bookingId)}/complete`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        otp: payload.otp.trim(),
+        notes: payload.notes,
+        beforeImages: payload.beforeImages,
+        afterImages: payload.afterImages,
+        signatureName: payload.signatureName,
+      }),
+    }
+  );
+
+  return {
+    data: {
+      ...response.data,
+      booking: normalizeBooking(response.data.booking),
+    },
+  };
 }
 
 export async function uploadServiceCompletionProof(bookingId: string, payload: ServiceCompletionPayload) {

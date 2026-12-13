@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
@@ -167,7 +169,7 @@ const AnalyticsDashboard: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/reports">Generate Report</Link>
+            <Link href="/seller/reports">Generate Report</Link>
           </Button>
         }
       />

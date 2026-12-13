@@ -74,6 +74,7 @@ export const buyerInternalClient = {
       actor_type?: string;
       changed_by?: string;
       message?: string;
+      agent_name?: string;
     },
   ) {
     const res = await requestInternal<any>(
@@ -109,6 +110,8 @@ export const buyerInternalClient = {
       completion_status?: string;
       payment_status?: string;
       executor_id?: string;
+      executor_name?: string;
+      message?: string;
     },
   ) {
     const res = await requestInternal<any>(
@@ -123,6 +126,37 @@ export const buyerInternalClient = {
       ...res,
       booking: res.data?.data?.booking ?? null,
     };
+  },
+
+  async sendNotification(payload: {
+    buyer_id?: string;
+    notification_type: 'delivery_otp' | 'service_otp' | 'order_status' | 'booking_status';
+    actor_id?: string;
+    notification_title?: string;
+    notification_content?: string;
+    entity_type?: 'order' | 'booking';
+    entity_id?: string;
+    otp_code?: string;
+    order_id?: string;
+    order_number?: string;
+    booking_id?: string;
+    agent_id?: string;
+    executor_id?: string;
+    agent_name?: string;
+    agent_phone?: string;
+    service_name?: string;
+    expires_at?: string;
+    notification_metadata?: Record<string, unknown>;
+  }) {
+    const res = await requestInternal<any>(
+      `${BUYER_BASE}/api/internal/notifications`,
+      BUYER_KEY,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+    return res;
   },
 };
 
@@ -140,5 +174,29 @@ export const sellerInternalClient = {
       shop: res.data?.data?.shop ?? null,
     };
   },
-};
 
+  async syncWorkforceEvent(payload: {
+    event: 'delivery_status_updated' | 'service_status_updated' | 'assignment_created';
+    entity_type: 'order' | 'booking';
+    entity_id: string;
+    assignment_id?: string;
+    seller_id?: string;
+    shop_id?: string;
+    worker_id?: string;
+    worker_name?: string;
+    status: string;
+    note?: string;
+    otp_verified?: boolean;
+  }) {
+    const res = await requestInternal<any>(
+      `${SELLER_BASE}/api/internal/workforce/sync`,
+      SELLER_KEY,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      5000,
+    );
+    return res;
+  },
+};

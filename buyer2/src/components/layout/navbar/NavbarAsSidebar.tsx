@@ -41,6 +41,8 @@ const accountLinks: NavLinkItem[] = [
 const quickAccessLinks: NavLinkItem[] = [
   { href: "/deals", icon: "fa-solid fa-tag", label: "Today's Deals", badge: "Hot" },
   { href: "/orders", icon: "fa-solid fa-clock-rotate-left", label: "Order History" },
+  { href: "/bookings", icon: "fa-solid fa-calendar-check", label: "Service Bookings" },
+  { href: "/notifications", icon: "fa-regular fa-bell", label: "Notifications" },
   { href: "/wishlist", icon: "fa-regular fa-heart", label: "Wishlist" },
   { href: "/cart", icon: "fa-solid fa-cart-shopping", label: "Shopping Cart" },
 ];

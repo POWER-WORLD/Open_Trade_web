@@ -132,15 +132,89 @@ export const conversationPreferencesBodySchema = z
     message: 'At least one preference flag is required.',
   });
 
-export const notificationsQuerySchema = paginationSchema.extend({
-  notification_type: z.string().trim().max(120).optional(),
-  notification_is_read: optionalBooleanQuery,
-  search: z.string().trim().max(120).optional(),
-});
+export const notificationsQuerySchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== 'object' || raw === null) return raw;
+    const data = raw as Record<string, unknown>;
+    return {
+      ...data,
+      notification_type: data.notification_type ?? data.type,
+      notification_is_read: data.notification_is_read ?? data.isRead ?? data.is_read,
+    };
+  },
+  paginationSchema.extend({
+    notification_type: z.string().trim().max(120).optional(),
+    notification_is_read: optionalBooleanQuery,
+    search: z.string().trim().max(120).optional(),
+  }),
+);
 
 export const notificationParamsSchema = z.object({
   notification_id: z.string().trim().min(1),
 });
+
+export const createInternalNotificationBodySchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== 'object' || raw === null) return raw;
+    const data = raw as Record<string, unknown>;
+    const meta = (data.notification_metadata && typeof data.notification_metadata === 'object'
+      ? data.notification_metadata
+      : data.metadata && typeof data.metadata === 'object'
+      ? data.metadata
+      : {}) as Record<string, unknown>;
+
+    return {
+      ...data,
+      notification_type: data.notification_type ?? data.type,
+      notification_title: data.notification_title ?? data.title,
+      notification_content: data.notification_content ?? data.content ?? data.message ?? data.body,
+      otp_code: data.otp_code ?? data.otp ?? meta.otp_code ?? meta.otp,
+      agent_id: data.agent_id ?? data.executor_id ?? meta.agent_id ?? meta.executor_id,
+      agent_name: data.agent_name ?? data.executor_name ?? meta.agent_name ?? meta.executor_name,
+      agent_phone: data.agent_phone ?? data.executor_phone ?? meta.agent_phone ?? meta.executor_phone,
+      expires_at: data.expires_at ?? data.expiresAt ?? meta.expires_at ?? meta.expiresAt,
+      notification_metadata: meta,
+    };
+  },
+  z
+    .object({
+      buyer_id: z.string().trim().min(1).max(120).optional(),
+      notification_type: z.string().trim().min(1).max(120),
+      actor_id: z.string().trim().min(1).max(120).optional(),
+      notification_title: z.string().trim().min(1).max(220).optional(),
+      notification_content: z.string().trim().min(1).max(2000).optional(),
+      entity_type: z.string().trim().min(1).max(120).optional(),
+      entity_id: z.string().trim().min(1).max(220).optional(),
+      otp_code: z.string().trim().min(4).max(16).optional(),
+      order_id: z.string().trim().min(1).max(220).optional(),
+      order_number: z.string().trim().min(1).max(120).optional(),
+      booking_id: z.string().trim().min(1).max(220).optional(),
+      agent_id: z.string().trim().min(1).max(120).optional(),
+      agent_name: z.string().trim().min(1).max(180).optional(),
+      agent_phone: z.string().trim().min(1).max(40).optional(),
+      service_name: z.string().trim().min(1).max(220).optional(),
+      expires_at: z.string().trim().min(1).max(80).optional(),
+      notification_metadata: z.record(z.string(), z.unknown()).optional(),
+    })
+    .superRefine((value, ctx) => {
+      if (!value.buyer_id && !value.order_id && !value.order_number && !value.booking_id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['buyer_id'],
+          message: 'Provide buyer_id, order_id, order_number, or booking_id.',
+        });
+      }
+
+      const normType = value.notification_type.trim().toLowerCase();
+      if ((normType === 'delivery_otp' || normType === 'service_otp') && !value.otp_code) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['otp_code'],
+          message: 'otp_code is required for delivery_otp and service_otp notifications.',
+        });
+      }
+    }),
+);
 
 export const inquiriesQuerySchema = paginationSchema.extend({
   scope: z.enum(['customer', 'seller', 'all']).default('all'),
@@ -179,6 +253,7 @@ export const inquiryStatusBodySchema = z.object({
 export type SendMessageBody = z.infer<typeof sendMessageBodySchema>;
 export type ConversationPreferencesBody = z.infer<typeof conversationPreferencesBodySchema>;
 export type NotificationsQuery = z.infer<typeof notificationsQuerySchema>;
+export type CreateInternalNotificationBody = z.infer<typeof createInternalNotificationBodySchema>;
 export type InquiriesQuery = z.infer<typeof inquiriesQuerySchema>;
 export type CreateInquiryBody = z.infer<typeof createInquiryBodySchema>;
 export type InquiryReplyBody = z.infer<typeof inquiryReplyBodySchema>;

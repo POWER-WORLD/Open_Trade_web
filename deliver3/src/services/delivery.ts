@@ -10,6 +10,13 @@ import type {
 import { ApiError, apiRequest } from "@/services/http";
 import { deliveryTasks } from "@/features/delivery/data";
 import { DELIVERY_ACTIVE_STATUSES } from "@/constants/delivery";
+import { normalizeOtpRequestResult, normalizeOtpStatus } from "@/lib/workforceNormalizers";
+import type { OtpRequestResult } from "@/types/workforce";
+
+function normalizeDeliveryOrder<T extends DeliveryOrderSummary>(order: T): T {
+  const otpStatus = normalizeOtpStatus(order);
+  return otpStatus ? { ...order, otpStatus } : order;
+}
 
 type ApiResponse<T> = {
   success: boolean;
@@ -243,7 +250,7 @@ export async function fetchDeliveryOrders(
   }
 
   try {
-    return await apiRequest<ApiResponse<{ orders: DeliveryOrderSummary[]; pagination: DeliveryPagination }>>(
+    const response = await apiRequest<ApiResponse<{ orders: DeliveryOrderSummary[]; pagination: DeliveryPagination }>>(
       `/delivery/orders${suffix}`,
       {
         headers: { Authorization: `Bearer ${token}` },
@@ -251,6 +258,15 @@ export async function fetchDeliveryOrders(
         signal,
       }
     );
+    return {
+      ...response,
+      data: {
+        ...response.data,
+        orders: Array.isArray(response.data.orders)
+          ? response.data.orders.map((order) => normalizeDeliveryOrder(order))
+          : [],
+      },
+    };
   } catch (error) {
     if (shouldUseMockFallback(error)) {
       const orders = getDeliveryOrderSummaries();
@@ -286,11 +302,20 @@ export async function fetchDeliveryOrder(token: string, order_id: string, signal
   }
 
   try {
-    return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${encodeURIComponent(order_id)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal,
-    });
+    const response = await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(
+      `/delivery/orders/${encodeURIComponent(order_id)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal,
+      }
+    );
+    return {
+      ...response,
+      data: {
+        order: normalizeDeliveryOrder(response.data.order),
+      },
+    };
   } catch (error) {
     if (shouldUseMockFallback(error)) {
       const order = getDeliveryOrderById(order_id);
@@ -330,14 +355,84 @@ export async function updateDeliveryStatus(
     throw new ApiError("Authentication required", 401);
   }
 
-  return apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(
+  const response = await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(
     `/delivery/orders/${encodeURIComponent(order_id)}/status`,
     {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({
+        ...payload,
+        delivery_status: payload.status,
+      }),
     }
   );
+  return {
+    ...response,
+    data: {
+      order: normalizeDeliveryOrder(response.data.order),
+    },
+  };
+}
+
+export async function requestDeliveryCompletionOtp(
+  token: string,
+  order_id: string
+): Promise<ApiResponse<OtpRequestResult>> {
+  if (!token) {
+    throw new ApiError("Authentication required", 401);
+  }
+
+  const response = await apiRequest<ApiResponse<Record<string, unknown>>>(
+    `/delivery/orders/${encodeURIComponent(order_id)}/otp/request`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({}),
+    }
+  );
+
+  return {
+    ...response,
+    data: normalizeOtpRequestResult(response.data),
+  };
+}
+
+export async function completeDeliveryWithOtp(
+  token: string,
+  order_id: string,
+  payload: {
+    otp: string;
+    notes?: string;
+    codCollectedAmount?: number;
+    photoUrl?: string;
+    signatureName?: string;
+  }
+) {
+  if (!token) {
+    throw new ApiError("Authentication required", 401);
+  }
+
+  const response = await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(
+    `/delivery/orders/${encodeURIComponent(order_id)}/complete`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        otp: payload.otp.trim(),
+        notes: payload.notes,
+        codCollectedAmount: payload.codCollectedAmount,
+        photoUrl: payload.photoUrl,
+        signatureName: payload.signatureName,
+      }),
+    }
+  );
+
+  return {
+    ...response,
+    data: {
+      order: normalizeDeliveryOrder(response.data.order),
+    },
+  };
 }
 
 export async function uploadDeliveryProof(

@@ -1,9 +1,21 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '../sellerloginragistration/Sellertypes';
-import { createServiceFromDynamicPayload, mapDynamicPayloadToService, updateService } from '@/services/serviceService';
+import {
+	createServiceFromDynamicPayload,
+	getServices,
+	getSingleService,
+	mapDynamicPayloadToService,
+	updateService
+} from '@/services/serviceService';
+import {
+	NAV_STATE_KEYS,
+	clearNavigationState,
+	getNavigationState,
+	type EditServiceNavigationState
+} from '@/lib/navigation-state';
 
 import { getServiceFormConfig } from '@/config/modules/servicesmanagement/subcategoriesFields';
 import DynamicServiceCategoriesForm from '@/components/forms/DynamicServiceCategoriesForm';
@@ -212,12 +224,94 @@ const UnavailableSubcategoriesPage: React.FC<UnavailableSubcategoriesPageProps> 
 );
 
 const AddServicePage: React.FC = () => {
-	const { id: routeServiceId } = useParams<{ id: string }>();
-	const location = useLocation();
-	const { currentUser, token } = useAuth() as any;
-	const editService = (location.state as any)?.service;
+	const params = useParams();
+	const rawRouteServiceId = params?.id;
+	const routeServiceId = Array.isArray(rawRouteServiceId) ? rawRouteServiceId[0] : rawRouteServiceId;
+	const { currentUser, token, loading: authLoading } = useAuth() as any;
+	const [editService, setEditService] = useState<any>(null);
+	const [loadingEditService, setLoadingEditService] = useState<boolean>(Boolean(routeServiceId));
 	const isEditMode = Boolean(routeServiceId && editService);
 	const editPayload = useMemo(() => (isEditMode ? buildEditPayload(editService) : null), [isEditMode, editService]);
+
+	useEffect(() => {
+		let active = true;
+
+		if (!routeServiceId) {
+			setEditService(null);
+			setLoadingEditService(false);
+			return () => {
+				active = false;
+			};
+		}
+
+		if (editService && String(editService.service_id || editService._id || '') === String(routeServiceId)) {
+			setLoadingEditService(false);
+			return () => {
+				active = false;
+			};
+		}
+
+		const navState = getNavigationState<EditServiceNavigationState<any>>(NAV_STATE_KEYS.EDIT_SERVICE);
+		const navService = navState?.service;
+		if (navService && String(navService.service_id || navService._id || '') === String(routeServiceId)) {
+			setEditService(navService);
+			clearNavigationState(NAV_STATE_KEYS.EDIT_SERVICE);
+			setLoadingEditService(false);
+			return () => {
+				active = false;
+			};
+		}
+
+		if (!token) {
+			if (!authLoading) {
+				setLoadingEditService(false);
+			}
+			return () => {
+				active = false;
+			};
+		}
+
+		const loadServiceForEdit = async () => {
+			setLoadingEditService(true);
+			try {
+				const singleRes = await getSingleService({ token, service_id: routeServiceId });
+				const singleService =
+					(singleRes as any)?.service ||
+					(singleRes as any)?.data?.service ||
+					((singleRes as any)?.service_id || (singleRes as any)?._id ? singleRes : null);
+				if (singleService) {
+					if (active) setEditService(singleService);
+					return;
+				}
+			} catch {
+				// Fall back to listing query below.
+			}
+
+			try {
+				const shop_id = currentUser?.shop_id;
+				const listRes = await getServices({
+					token,
+					searchParams: shop_id ? { shop_id } : {}
+				});
+				if (!active) return;
+				const list = Array.isArray((listRes as any)?.services) ? (listRes as any).services : [];
+				const matched = list.find(
+					(item: any) => String(item?.service_id || item?._id || '') === String(routeServiceId)
+				);
+				setEditService(matched || null);
+			} catch {
+				if (active) setEditService(null);
+			} finally {
+				if (active) setLoadingEditService(false);
+			}
+		};
+
+		void loadServiceForEdit();
+
+		return () => {
+			active = false;
+		};
+	}, [routeServiceId, token, authLoading, currentUser?.shop_id, editService]);
 
 	const sellerCategories = useMemo(() => normalizeRequiredCategories(currentUser?.categories, ['general_service']), [currentUser]);
 	const sellerSubcategories = useMemo(() => getSellerSubcategories(currentUser), [currentUser]);
@@ -382,6 +476,15 @@ const AddServicePage: React.FC = () => {
 				<p className="mt-3 text-sm text-gray-600">
 					No seller subcategories found. Please complete your seller profile first.
 				</p>
+			</div>
+		);
+	}
+
+	if (Boolean(routeServiceId) && loadingEditService) {
+		return (
+			<div className="p-8 bg-white rounded-lg border">
+				<h1 className="text-2xl font-semibold text-gray-900">Edit Service</h1>
+				<p className="mt-3 text-sm text-gray-600">Loading service details...</p>
 			</div>
 		);
 	}

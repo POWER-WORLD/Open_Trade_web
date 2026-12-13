@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useId } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
 import { Button } from '@/components/ui/button';

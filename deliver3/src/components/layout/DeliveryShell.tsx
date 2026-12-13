@@ -1,32 +1,27 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
-import AppShell from "@/components/layout/AppShell";
 import type { NotificationRailItem } from "@/components/layout/NotificationRail";
 import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
+import WorkforcePortalShell from "@/components/layout/WorkforcePortalShell";
 import { isDeliveryActiveStatus } from "@/constants/delivery";
 import { deliveryNavigation } from "@/constants/navigation";
-import { useDeliverySession } from "@/hooks/useDeliverySession";
 import { normalizeCategories, normalizeSubcategories } from "@/lib/taxonomy";
-import { useAuthStore } from "@/store/authStore";
 import { useDeliveryStore } from "@/store/deliveryStore";
 
 export default function DeliveryShell({ children }: { children: ReactNode }) {
-  const { token, ready } = useDeliverySession();
-  const hydrateSession = useAuthStore((state) => state.hydrateSession);
   const orders = useDeliveryStore((state) => state.orders);
   const notifications = useDeliveryStore((state) => state.notifications);
   const fetchNotifications = useDeliveryStore((state) => state.fetchNotifications);
 
-  useEffect(() => {
-    if (!ready || !token) {
-      return;
-    }
-    void hydrateSession(token);
-    void fetchNotifications(token);
-  }, [fetchNotifications, hydrateSession, ready, token]);
+  const handleAuthenticated = useCallback(
+    (token: string) => {
+      void fetchNotifications(token);
+    },
+    [fetchNotifications]
+  );
 
   const { summary, activeCount } = useMemo(() => {
     let active = 0;
@@ -63,7 +58,7 @@ export default function DeliveryShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AppShell
+    <WorkforcePortalShell
       role="delivery-agent"
       navItems={deliveryNavigation}
       summary={summary}
@@ -71,9 +66,10 @@ export default function DeliveryShell({ children }: { children: ReactNode }) {
       activeLabel="active deliveries"
       notificationTitle="Delivery Alerts"
       notificationItems={notificationItems}
+      onAuthenticated={handleAuthenticated}
     >
       {children}
-    </AppShell>
+    </WorkforcePortalShell>
   );
 }
 

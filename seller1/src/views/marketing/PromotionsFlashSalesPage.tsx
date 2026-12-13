@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { Percent, Plus, Pencil, Trash2, Power, X, Calendar, Layers, CheckSquare, Square } from 'lucide-react';

@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
@@ -586,7 +587,7 @@ function activityIcon(activityType: CustomerActivity['type']): JSX.Element {
 
 const CustomersPage: React.FC = () => {
   const { token } = useAuth() as any;
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [state, setState] = useState<LoadState>({ orders: [], bookings: [], inquiries: [] });
   const [loading, setLoading] = useState(true);
@@ -763,7 +764,7 @@ const CustomersPage: React.FC = () => {
           isRefreshing={loading}
           actions={
             <Button asChild variant="outline" size="sm" className="rounded-xl">
-              <Link to="/seller/orders" className="inline-flex items-center gap-1.5">
+              <Link href="/seller/orders" className="inline-flex items-center gap-1.5">
                 Open orders
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
@@ -967,7 +968,7 @@ const CustomersPage: React.FC = () => {
                           <div className="mt-3 flex flex-wrap gap-2">
                             <button
                               type="button"
-                              onClick={() => navigate('/seller/messages')}
+                              onClick={() => router.push('/seller/messages')}
                               className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600"
                               title="Open messages"
                             >
@@ -977,9 +978,9 @@ const CustomersPage: React.FC = () => {
                               type="button"
                               onClick={() => {
                                 if (customer.latestOrder?.id) {
-                                  navigate(`/seller/orders/${customer.latestOrder.id}`);
+                                  router.push(`/seller/orders/${customer.latestOrder.id}`);
                                 } else if (customer.latestBooking?.id) {
-                                  navigate(`/seller/bookings/${customer.latestBooking.id}`);
+                                  router.push(`/seller/bookings/${customer.latestBooking.id}`);
                                 }
                               }}
                               className="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -1084,7 +1085,7 @@ const CustomersPage: React.FC = () => {
                                     type="button"
                                     onClick={(event) => {
                                       event.stopPropagation();
-                                      navigate('/seller/messages');
+                                      router.push('/seller/messages');
                                     }}
                                     className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
                                     title="Open messages"
@@ -1096,9 +1097,9 @@ const CustomersPage: React.FC = () => {
                                     onClick={(event) => {
                                       event.stopPropagation();
                                       if (customer.latestOrder?.id) {
-                                        navigate(`/seller/orders/${customer.latestOrder.id}`);
+                                        router.push(`/seller/orders/${customer.latestOrder.id}`);
                                       } else if (customer.latestBooking?.id) {
-                                        navigate(`/seller/bookings/${customer.latestBooking.id}`);
+                                        router.push(`/seller/bookings/${customer.latestBooking.id}`);
                                       }
                                     }}
                                     className="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-700 shadow-sm transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
@@ -1200,7 +1201,7 @@ const CustomersPage: React.FC = () => {
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => navigate('/seller/messages')}
+                    onClick={() => router.push('/seller/messages')}
                     className="inline-flex items-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
                   >
                     <MessageSquare className="h-4 w-4" />
@@ -1208,7 +1209,7 @@ const CustomersPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => selectedCustomer.latestBooking?.id && navigate(`/seller/bookings/${selectedCustomer.latestBooking.id}`)}
+                    onClick={() => selectedCustomer.latestBooking?.id && router.push(`/seller/bookings/${selectedCustomer.latestBooking.id}`)}
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={!selectedCustomer.latestBooking?.id}
                   >
@@ -1217,7 +1218,7 @@ const CustomersPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => selectedCustomer.latestOrder?.id && navigate(`/seller/orders/${selectedCustomer.latestOrder.id}`)}
+                    onClick={() => selectedCustomer.latestOrder?.id && router.push(`/seller/orders/${selectedCustomer.latestOrder.id}`)}
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={!selectedCustomer.latestOrder?.id}
                   >
@@ -1248,7 +1249,7 @@ const CustomersPage: React.FC = () => {
                       <button
                         key={`${activity.type}-${activity.id}`}
                         type="button"
-                        onClick={() => activity.route && navigate(activity.route)}
+                        onClick={() => activity.route && router.push(activity.route)}
                         className="flex w-full items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-left transition hover:border-slate-200 hover:bg-white"
                       >
                         <div className={`mt-0.5 rounded-xl p-2 ${activity.type === 'order' ? 'bg-violet-100 text-violet-700' : activity.type === 'booking' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}`}>

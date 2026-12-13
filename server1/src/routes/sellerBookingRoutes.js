@@ -7,19 +7,27 @@ import { fetchJsonWithTimeout } from '../utils/httpClient.js';
 import { delCached } from '../utils/cacheService.js';
 
 const router = express.Router();
-const ADMIN_BACKEND_URL = (urlsConfig.backend?.admin || process.env.ADMIN_BACKEND_URL || 'http://localhost:5004').replace(/\/+$/, '');
-const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY || 'workforce-control-secret-key-2024';
+const DELIVERY_BACKEND_URL = (urlsConfig.backend?.delivery || process.env.DELIVERY_BACKEND_URL || 'http://localhost:5003').replace(/\/+$/, '');
+
+function getDeliveryInternalKey() {
+  const rawKey =
+    authConfig.internalServiceKeys?.delivery ||
+    process.env.DELIVERY_INTERNAL_API_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    'openedtrade-internal-service-key-2026';
+  return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
+}
 
 async function fetchServiceAssignmentsMap(shopId) {
   const assignmentMap = new Map();
   if (!shopId) return assignmentMap;
   try {
     const qs = new URLSearchParams({ shop_id: String(shopId), limit: '200' }).toString();
-    const res = await fetchJsonWithTimeout(`${ADMIN_BACKEND_URL}/admin/service/assignments?${qs}`, {
+    const res = await fetchJsonWithTimeout(`${DELIVERY_BACKEND_URL}/api/internal/workforce/service/assignments?${qs}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'x-admin-secret': ADMIN_SECRET_KEY
+        'x-internal-service-key': getDeliveryInternalKey()
       },
       timeoutMs: 4000,
       retries: 0

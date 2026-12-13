@@ -1,5 +1,7 @@
+'use client';
+
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ArrowLeft, Construction } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -29,7 +31,7 @@ const UnderConstructionPage: React.FC<UnderConstructionPageProps> = ({ title }) 
         </p>
         <div className="mt-6 flex justify-center">
           <Button asChild variant="outline" className="gap-2 rounded-xl">
-            <Link to="/seller/dashboard">
+            <Link href="/seller/dashboard">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back to Dashboard
             </Link>

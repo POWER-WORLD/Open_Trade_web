@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft as FiArrowLeft,
@@ -346,9 +347,11 @@ function DetailItem({ label, value }: { label: string; value: string }): JSX.Ele
 }
 
 export const BookingDetailsPage: React.FC = () => {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { token } = useAuth();
+  const params = useParams<{ id?: string | string[] }>();
+  const rawId = params?.id;
+  const id = Array.isArray(rawId) ? rawId[0] ?? '' : rawId ?? '';
+  const router = useRouter();
+  const { token, loading: authLoading } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -356,7 +359,14 @@ export const BookingDetailsPage: React.FC = () => {
   const [isAssignExecutorOpen, setIsAssignExecutorOpen] = useState(false);
 
   const fetchBooking = useCallback(async (): Promise<void> => {
-    if (!token || !id) return;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    if (!token) {
+      if (!authLoading) setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
@@ -371,7 +381,7 @@ export const BookingDetailsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [id, token]);
+  }, [authLoading, id, token]);
 
   useEffect(() => {
     void fetchBooking();
@@ -471,7 +481,7 @@ export const BookingDetailsPage: React.FC = () => {
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                  <Link to="/seller/bookings" className="hover:text-blue-700 transition-colors">Bookings</Link>
+                  <Link href="/seller/bookings" className="hover:text-blue-700 transition-colors">Bookings</Link>
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -486,7 +496,7 @@ export const BookingDetailsPage: React.FC = () => {
                 <button
                   type="button"
                   aria-label="Back to bookings"
-                  onClick={() => navigate('/seller/bookings')}
+                  onClick={() => router.push('/seller/bookings')}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
                 >
                   <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -594,7 +604,7 @@ export const BookingDetailsPage: React.FC = () => {
           title="Booking not found"
           description={`The booking with ID "${id}" could not be found.`}
           actionLabel="Back to bookings"
-          onAction={() => navigate('/seller/bookings')}
+          onAction={() => router.push('/seller/bookings')}
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">

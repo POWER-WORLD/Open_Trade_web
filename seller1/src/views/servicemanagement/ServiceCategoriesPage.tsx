@@ -1,6 +1,8 @@
+'use client';
+
 import React, { useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -91,13 +93,13 @@ const ServiceCategoriesPage: React.FC = () => {
           actions={
             <>
               <Button asChild variant="outline" size="sm" className="rounded-xl">
-                <Link to="/seller/settings/SpaceShopinfo" className="flex items-center gap-1.5">
+                <Link href="/seller/settings/SpaceShopinfo" className="flex items-center gap-1.5">
                   <Settings className="w-4 h-4" aria-hidden="true" />
                   Edit Shop Taxonomy
                 </Link>
               </Button>
               <Button asChild size="sm" className="rounded-xl">
-                <Link to="/seller/services/add" className="flex items-center gap-1.5">
+                <Link href="/seller/services/add" className="flex items-center gap-1.5">
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   Add New Service
                 </Link>
@@ -170,7 +172,7 @@ const ServiceCategoriesPage: React.FC = () => {
                   Configure your primary business categories in Shop Information settings.
                 </p>
                 <Button asChild size="sm" className="mt-4 bg-blue-600 hover:bg-blue-700 text-white">
-                  <Link to="/seller/settings/SpaceShopinfo">Configure Categories</Link>
+                  <Link href="/seller/settings/SpaceShopinfo">Configure Categories</Link>
                 </Button>
               </div>
             ) : (

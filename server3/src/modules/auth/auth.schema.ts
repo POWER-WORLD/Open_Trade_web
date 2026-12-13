@@ -38,12 +38,9 @@ export const updateInitialPasswordSchema = z
     newPassword: z.string().min(6).optional(),
     role: z.enum(['delivery_person', 'service_operator', 'delivery-agent', 'service-executor']).optional(),
   })
-  .refine(
-    (data) => Boolean((data.employee_id || data.employeeId || data.email) && (data.current_password || data.currentPassword) && (data.new_password || data.newPassword)),
-    {
-      message: 'employee_id, current_password, and new_password (min 6 characters) are required',
-      path: ['new_password'],
-    }
-  );
+  .refine((data) => Boolean(data.new_password || data.newPassword), {
+    message: 'new_password (min 6 characters) is required',
+    path: ['new_password'],
+  });
 
 export type UpdateInitialPasswordInput = z.infer<typeof updateInitialPasswordSchema>;

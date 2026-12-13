@@ -1,3 +1,5 @@
+import type { OtpStatus } from "@/types/workforce";
+
 export type DeliveryStatus =
   | "placed"
   | "confirmed"
@@ -102,6 +104,7 @@ export interface DeliveryOrderSummary {
   distanceKm?: number | null;
   etaMinutes?: number | null;
   priority: DeliveryPriority;
+  otpStatus?: OtpStatus;
   createdAt: string;
   updatedAt: string;
 }

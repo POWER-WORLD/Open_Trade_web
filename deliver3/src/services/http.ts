@@ -8,14 +8,22 @@ export const API_BASE_URL = baseUrl.replace(/\/$/, "");
 
 const DEFAULT_TIMEOUT_MS = 15000;
 
+let passwordRotationHandler: (() => void) | null = null;
+
+export function registerPasswordRotationHandler(handler: () => void): void {
+  passwordRotationHandler = handler;
+}
+
 export class ApiError extends Error {
   status: number;
+  code?: string;
   details?: unknown;
 
-  constructor(message: string, status: number, details?: unknown) {
+  constructor(message: string, status: number, details?: unknown, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
     this.details = details;
   }
 }
@@ -66,9 +74,15 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (!response.ok) {
       const contentType = response.headers.get("content-type") || "";
       if (contentType.includes("application/json")) {
-        const payload = (await response.json()) as { message?: string; error?: unknown };
+        const payload = (await response.json()) as { message?: string; code?: string; error?: unknown };
 
         const rawError = payload?.error;
+        const errorCode =
+          (rawError && typeof rawError === "object" && "code" in rawError
+            ? String((rawError as { code?: unknown }).code || "")
+            : "") ||
+          (payload?.code ? String(payload.code) : "") ||
+          undefined;
         const details =
           rawError && typeof rawError === "object" && "details" in rawError
             ? (rawError as { details?: unknown }).details
@@ -84,7 +98,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         const message = payload?.message
           ? `${payload.message}${detailMessage ? " - " + detailMessage : ""}`
           : detailMessage || fallbackMessage || "Request failed";
-        throw new ApiError(message, response.status, details);
+        if (response.status === 403 && errorCode === "PASSWORD_CHANGE_REQUIRED" && passwordRotationHandler) {
+          passwordRotationHandler();
+        }
+        throw new ApiError(message, response.status, details, errorCode);
       }
 
       const message = await response.text();

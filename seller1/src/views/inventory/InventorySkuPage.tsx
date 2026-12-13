@@ -1,7 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+'use client';
+
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Search, PencilLine, Save } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import {
+	NAV_STATE_KEYS,
+	clearNavigationState,
+	getNavigationState,
+	type InventoryHighlightNavigationState
+} from '@/lib/navigation-state';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -45,8 +54,8 @@ const DEFAULT_FORM_STATE: InventorySkuFormState = {
 	status: 'active'
 };
 
-const InventorySkuPage = () => {
-	const location = useLocation();
+const InventorySkuPageContent = () => {
+	const searchParams = useSearchParams();
 	const { token } = useAuth();
 
 	const [loading, setLoading] = useState(false);
@@ -58,37 +67,46 @@ const InventorySkuPage = () => {
 	const [formState, setFormState] = useState<InventorySkuFormState>(DEFAULT_FORM_STATE);
 	const [saving, setSaving] = useState(false);
 	const [preselectHandled, setPreselectHandled] = useState(false);
+	const [navHighlightState, setNavHighlightState] = useState<InventoryHighlightNavigationState | null>(null);
+	const [navStateResolved, setNavStateResolved] = useState(false);
+
+	useEffect(() => {
+		const stored = getNavigationState<InventoryHighlightNavigationState>(NAV_STATE_KEYS.INVENTORY_HIGHLIGHT);
+		if (stored) {
+			setNavHighlightState(stored);
+			clearNavigationState(NAV_STATE_KEYS.INVENTORY_HIGHLIGHT);
+		}
+		setNavStateResolved(true);
+	}, []);
 
 	const routeProductIds = useMemo(() => {
-		const query = new URLSearchParams(location.search);
-		return [query.get('product_id'), query.get('alt_product_id')]
+		return [searchParams.get('product_id'), searchParams.get('alt_product_id')]
 			.map((item) => String(item || '').trim())
 			.filter(Boolean);
-	}, [location.search]);
+	}, [searchParams]);
 
-	const preselectedProductName =
-		(location.state && typeof location.state === 'object' && (location.state as any).highlight_product_name) || '';
+	const preselectedProductName = navHighlightState?.highlight_product_name || '';
 
 	const preselectedProductIds = useMemo(() => {
-		if (!location.state || typeof location.state !== 'object') {
+		if (!navHighlightState) {
 			return [...new Set(routeProductIds)];
 		}
 
-		const stateIds = Array.isArray((location.state as any).highlight_product_ids)
-			? (location.state as any).highlight_product_ids
+		const stateIds = Array.isArray(navHighlightState.highlight_product_ids)
+			? navHighlightState.highlight_product_ids
 			: [];
 
 		const mergedIds = [
 			...stateIds,
-			(location.state as any).highlight_product_id,
-			(location.state as any).highlight_product_alt_id,
+			navHighlightState.highlight_product_id,
+			navHighlightState.highlight_product_alt_id,
 			...routeProductIds
 		]
 			.map((item) => String(item || '').trim())
 			.filter(Boolean);
 
 		return [...new Set(mergedIds)];
-	}, [location.state, routeProductIds]);
+	}, [navHighlightState, routeProductIds]);
 
 	const preselectedProductId = preselectedProductIds[0] || '';
 
@@ -120,6 +138,7 @@ const InventorySkuPage = () => {
 	};
 
 	useEffect(() => {
+		if (!navStateResolved) return;
 		const preselectSearch = preselectedProductId || preselectedProductName;
 		if (preselectSearch) {
 			setSearchText(preselectSearch);
@@ -129,7 +148,7 @@ const InventorySkuPage = () => {
 
 		loadRows();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [token, statusFilter, preselectedProductId, preselectedProductName]);
+	}, [token, statusFilter, preselectedProductId, preselectedProductName, navStateResolved]);
 
 	const onSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -217,7 +236,7 @@ const InventorySkuPage = () => {
 				isRefreshing={loading}
 				actions={
 					<Button asChild variant="outline" size="sm" className="rounded-xl">
-						<Link to="/seller/inventory">Price &amp; Stock</Link>
+						<Link href="/seller/inventory">Price &amp; Stock</Link>
 					</Button>
 				}
 			/>
@@ -403,6 +422,18 @@ const InventorySkuPage = () => {
 		</div>
 	);
 };
+
+const InventorySkuPage = () => (
+	<Suspense
+		fallback={
+			<div className="py-16 flex items-center justify-center">
+				<LoadingSpinner size="lg" />
+			</div>
+		}
+	>
+		<InventorySkuPageContent />
+	</Suspense>
+);
 
 export default InventorySkuPage;
 

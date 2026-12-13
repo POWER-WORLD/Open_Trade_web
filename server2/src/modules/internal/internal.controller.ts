@@ -9,8 +9,20 @@ import {
   CustomerInquiryModel,
   NotificationModel,
 } from '../messages/messages.model';
-import { emitMessagesNew, emitMessagesRead, emitOrderStatusUpdated } from '../messages/messages.socket';
-import { buildParticipantsKey, getSellerIdentityAliases } from '../messages/messages.service';
+import {
+  emitBookingStatusUpdated,
+  emitMessagesNew,
+  emitMessagesRead,
+  emitNotificationNew,
+  emitOrderStatusUpdated,
+} from '../messages/messages.socket';
+import { createInternalNotificationBodySchema } from '../messages/messages.schema';
+import {
+  buildParticipantsKey,
+  getSellerIdentityAliases,
+  messagesService,
+  toNotificationRecord,
+} from '../messages/messages.service';
 import { validateStatusTransition, getDefaultEventMessage, CanonicalOrderStatus } from '../orders/orderStateMachine';
 import { generateEventId, getPublicOrderNumber } from '../orders/orderUtils';
 
@@ -601,7 +613,14 @@ export async function patchInternalOrderStatusController(
       if (shouldLogEvent) {
         const eventId = generateEventId();
         const otpMatch = typeof message === 'string' ? message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
-        const deliveryOtp = req.body.delivery_otp || otpMatch?.[1] || undefined;
+        const deliveryOtp = req.body.delivery_otp || req.body.otp_code || otpMatch?.[1] || undefined;
+        const agentName = req.body.agent_name ? String(req.body.agent_name).trim() : undefined;
+        const expiresAt = req.body.expires_at ? String(req.body.expires_at).trim() : undefined;
+        const eventMetadata: Record<string, unknown> = {};
+        if (deliveryOtp) eventMetadata.delivery_otp = String(deliveryOtp);
+        if (agentName) eventMetadata.agent_name = agentName;
+        if (expiresAt) eventMetadata.expires_at = expiresAt;
+
         await (tx as any).orderEvent.create({
           data: {
             event_id: eventId,
@@ -611,13 +630,23 @@ export async function patchInternalOrderStatusController(
             actor_type: actorType,
             changed_by: String(changedBy),
             message: message || getDefaultEventMessage(target_order_status || (order.order_status as any), actorType),
-            ...(deliveryOtp ? { metadata: { delivery_otp: String(deliveryOtp) } } : {}),
+            ...(Object.keys(eventMetadata).length > 0 ? { metadata: eventMetadata } : {}),
           },
         });
       }
 
       return updatedRecord;
     });
+
+    const finalStatus = (target_order_status || updateData.order_status || order.order_status || '').toLowerCase();
+    if (finalStatus === 'delivered' || finalStatus === 'cancelled') {
+      await messagesService.markEntityOtpNotificationsCompleted({
+        buyerId: order.buyer_id,
+        entityId: order.order_id,
+        notificationType: 'delivery_otp',
+        otpUsed: finalStatus === 'delivered',
+      });
+    }
 
     // Re-fetch with all events included in transaction
     const finalOrder = await prisma.order.findUnique({
@@ -642,6 +671,10 @@ export async function patchInternalOrderStatusController(
         status: mappedOrder.order_status,
         shipping_status: mappedOrder.order_shipping_status,
         payment_status: mappedOrder.order_payment_status,
+        delivery_id: mappedOrder.delivery_id ?? null,
+        agent_name: req.body.agent_name ? String(req.body.agent_name).trim() : null,
+        delivery_otp: mappedOrder.delivery_otp ?? null,
+        message: message ? String(message) : null,
       });
     } catch {
       // Non-blocking real-time event
@@ -815,6 +848,20 @@ export async function getInternalBookingsController(
   }
 }
 
+function normalizeCanonicalBookingStatus(rawStatus: unknown): string {
+  const clean = String(rawStatus || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (['assigned', 'executor_assigned', 'accepted'].includes(clean)) {
+    return 'executor_assigned';
+  }
+  if (['on_the_way', 'en_route', 'reached_location', 'arrived', 'service_started', 'in_progress', 'ready_for_completion'].includes(clean)) {
+    return 'in_progress';
+  }
+  if (clean === 'rejected') {
+    return 'cancelled';
+  }
+  return clean;
+}
+
 export async function patchInternalBookingStatusController(
   req: Request,
   res: Response,
@@ -826,6 +873,10 @@ export async function patchInternalBookingStatusController(
       status,
       completion_status,
       payment_status,
+      executor_id,
+      executor_name,
+      message,
+      service_otp,
     } = req.body;
 
     const booking = await prisma.booking.findUnique({
@@ -840,8 +891,9 @@ export async function patchInternalBookingStatusController(
       booking_updated_at: new Date(),
     };
 
-    if (status) {
-      updateData.status = String(status).trim().toLowerCase();
+    const normalizedStatus = status ? normalizeCanonicalBookingStatus(status) : undefined;
+    if (normalizedStatus) {
+      updateData.status = normalizedStatus;
     }
     const targetCompletion = completion_status;
     if (targetCompletion) {
@@ -865,6 +917,33 @@ export async function patchInternalBookingStatusController(
         },
       } as any,
     });
+
+    const finalBookingStatus = String(updated.status || '').toLowerCase();
+    if (finalBookingStatus === 'completed' || finalBookingStatus === 'cancelled') {
+      await messagesService.markEntityOtpNotificationsCompleted({
+        buyerId: updated.buyer_id,
+        entityId: updated.booking_id,
+        notificationType: 'service_otp',
+        otpUsed: finalBookingStatus === 'completed',
+      });
+    }
+
+    try {
+      emitBookingStatusUpdated({
+        buyer_id: updated.buyer_id,
+        booking_id: updated.booking_id,
+        status: updated.status,
+        completion_status: updated.completion_status,
+        payment_status: updated.payment_status,
+        executor_id: executor_id ? String(executor_id) : null,
+        executor_name: executor_name ? String(executor_name) : null,
+        workflow_step: status ? String(status).trim().toLowerCase() : null,
+        service_otp: service_otp ? String(service_otp) : null,
+        message: message ? String(message) : null,
+      });
+    } catch {
+      // Non-blocking real-time event
+    }
 
     sendSuccess(res, 200, 'Booking status updated.', {
       booking: {
@@ -1485,7 +1564,7 @@ export async function postInternalMessageSyncController(
         await inq.save();
 
         if (role === 'seller') {
-          await NotificationModel.create({
+          const createdNotif = await NotificationModel.create({
             notification_recipient_id: inq.buyer_id,
             actor_id: senderId,
             notification_type: 'inquiry_reply',
@@ -1495,6 +1574,11 @@ export async function postInternalMessageSyncController(
             entity_id: inq._id.toString(),
             notification_metadata: { inquiry_id: inq._id.toString() },
           });
+          try {
+            emitNotificationNew(toNotificationRecord(createdNotif));
+          } catch {
+            // Non-blocking
+          }
         }
       }
       sendSuccess(res, 200, 'Inquiry reply synced to buyer backend.', { ok: true });
@@ -1511,7 +1595,7 @@ export async function postInternalMessageSyncController(
         inq.message_created_at = new Date();
         await inq.save();
 
-        await NotificationModel.create({
+        const createdNotif = await NotificationModel.create({
           notification_recipient_id: inq.buyer_id,
           actor_id: inq.seller_id,
           notification_type: 'inquiry_status',
@@ -1521,12 +1605,31 @@ export async function postInternalMessageSyncController(
           entity_id: inq._id.toString(),
           notification_metadata: { inquiry_id: inq._id.toString(), status },
         });
+        try {
+          emitNotificationNew(toNotificationRecord(createdNotif));
+        } catch {
+          // Non-blocking
+        }
       }
       sendSuccess(res, 200, 'Inquiry status synced to buyer backend.', { ok: true });
       return;
     }
 
     sendSuccess(res, 200, 'Ignored sync event.', { event });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function postInternalNotificationController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const payload = createInternalNotificationBodySchema.parse(req.body);
+    const result = await messagesService.createInternalNotification(payload);
+    sendSuccess(res, 201, 'Buyer notification created successfully.', result);
   } catch (error) {
     next(error);
   }

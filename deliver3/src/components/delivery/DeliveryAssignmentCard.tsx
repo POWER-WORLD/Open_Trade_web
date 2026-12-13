@@ -47,7 +47,14 @@ export function DeliveryAssignmentCard({ order }: DeliveryAssignmentCardProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-slate-700 pt-2 border-t border-slate-200">
         <span>Payment: {order.paymentType.toUpperCase()}</span>
         <span>COD: {order.codAmount.toFixed(2)}</span>
-        <Badge tone={DELIVERY_PRIORITY_TONES[order.priority]}>Priority {order.priority}</Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {order.otpStatus?.verified ? (
+            <Badge tone="success">OTP Verified</Badge>
+          ) : order.otpStatus?.dispatched ? (
+            <Badge tone="warning">OTP Sent</Badge>
+          ) : null}
+          <Badge tone={DELIVERY_PRIORITY_TONES[order.priority]}>Priority {order.priority}</Badge>
+        </div>
       </div>
 
       <Link

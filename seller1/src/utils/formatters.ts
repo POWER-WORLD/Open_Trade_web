@@ -38,3 +38,30 @@ export function truncateText(text: string | undefined | null, length = 60): stri
   if (text.length <= length) return text;
   return text.slice(0, length) + '...';
 }
+
+export function formatAddressText(value: unknown): string {
+  if (!value) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value !== 'object') return String(value);
+
+  const record = value as Record<string, unknown>;
+  const parts = [
+    record.address,
+    record.street,
+    record.line1,
+    record.line2,
+    record.city,
+    record.state,
+    record.postal_code ?? record.pincode,
+  ]
+    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+    .map((part) => part.trim());
+
+  const label = typeof record.label === 'string' ? record.label.trim() : '';
+  if (parts.length > 0) {
+    const joined = parts.join(', ');
+    return label && !joined.toLowerCase().startsWith(label.toLowerCase()) ? `${label}: ${joined}` : joined;
+  }
+
+  return label;
+}

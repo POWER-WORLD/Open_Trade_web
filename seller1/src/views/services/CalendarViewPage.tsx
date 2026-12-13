@@ -1,9 +1,12 @@
+'use client';
+
 import React, { useEffect, useState, useMemo } from 'react';
 import { Calendar, dateFnsLocalizer, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { toast } from 'react-hot-toast';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Calendar as CalendarIcon, Clock, Filter, Phone, MapPin, Eye } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
@@ -48,7 +51,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 const CalendarViewPage: React.FC = () => {
   const { token } = useAuth() as any;
-  const navigate = useNavigate();
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [bookings, setBookings] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -166,7 +169,7 @@ const CalendarViewPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/bookings">All Bookings</Link>
+            <Link href="/seller/bookings">All Bookings</Link>
           </Button>
         }
       />
@@ -298,7 +301,7 @@ const CalendarViewPage: React.FC = () => {
                 <div className="pt-2">
                   <button
                     type="button"
-                    onClick={() => navigate(`/seller/bookings/${selectedEvent.id}`)}
+                    onClick={() => router.push(`/seller/bookings/${selectedEvent.id}`)}
                     className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-xl text-sm transition-all"
                   >
                     <Eye className="h-4 w-4" /> View Full Booking

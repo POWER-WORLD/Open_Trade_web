@@ -1,10 +1,15 @@
 import { z } from 'zod';
 
-export const executorLoginSchema = z.object({
-  role: z.string().trim().min(1),
-  employee_id: z.string().trim().min(1),
-  password: z.string().min(6),
-});
+export const executorLoginSchema = z
+  .object({
+    role: z.string().trim().min(1).optional(),
+    employee_id: z.string().trim().min(1).optional(),
+    email: z.string().trim().email().optional(),
+    password: z.string().min(6),
+  })
+  .refine((data) => Boolean(data.employee_id || data.email), {
+    message: 'employee_id or email is required',
+  });
 
 export const bookingParamsSchema = z.object({
   id: z.string().trim().min(1),
@@ -26,18 +31,30 @@ export const executorStatusSchema = z.object({
     'assigned',
     'accepted',
     'on_the_way',
+    'en_route',
     'reached_location',
+    'arrived',
     'service_started',
     'in_progress',
+    'ready_for_completion',
     'paused',
     'completed',
     'cancelled',
     'rejected',
     'failed',
-    'rescheduled'
+    'rescheduled',
   ]),
-  otp: z.string().optional(),
+  otp: z.string().trim().optional(),
   notes: z.string().optional(),
+});
+
+export const executorCompleteSchema = z.object({
+  otp: z.string().trim().min(4, 'Completion OTP is required'),
+  notes: z.string().optional(),
+  beforeImages: z.array(z.string()).optional(),
+  afterImages: z.array(z.string()).optional(),
+  signatureName: z.string().trim().optional(),
+  signature_name: z.string().trim().optional(),
 });
 
 export const executorProofSchema = z.object({

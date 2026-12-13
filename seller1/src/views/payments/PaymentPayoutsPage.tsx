@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
@@ -175,7 +175,7 @@ export const PaymentPayoutsPage: React.FC = () => {
           isRefreshing={loading}
           actions={
             <Button asChild variant="outline" size="sm" className="rounded-xl">
-              <Link to="/seller/payments/settings">Payment Settings</Link>
+              <Link href="/seller/payments/settings">Payment Settings</Link>
             </Button>
           }
         />
@@ -212,7 +212,7 @@ export const PaymentPayoutsPage: React.FC = () => {
                       </p>
                     </div>
                     <Button asChild size="sm" className="w-full gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium">
-                      <Link to="/seller/payments/settings">
+                      <Link href="/seller/payments/settings">
                         Configure Settings
                         <ArrowRight className="w-4 h-4" />
                       </Link>

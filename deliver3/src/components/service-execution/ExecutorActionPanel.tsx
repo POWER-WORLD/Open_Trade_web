@@ -1,75 +1,74 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
-
-import { SERVICE_ACTIONS, SERVICE_PRESET_MESSAGES } from "@/constants/serviceExecution";
+import {
+  SERVICE_ACTIONS,
+  SERVICE_OTP_READY_STATUSES,
+  SERVICE_PRESET_MESSAGES,
+} from "@/constants/serviceExecution";
 import type { ServiceBookingDetail, ServiceBookingStatus } from "@/types/serviceExecution";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { BuyerOtpCompletionPanel } from "@/components/workforce/BuyerOtpCompletionPanel";
+import { TaskLifecycleActionPanel } from "@/components/workforce/TaskLifecycleActionPanel";
 
 interface ExecutorActionPanelProps {
   booking: ServiceBookingDetail;
-  onAction: (status: ServiceBookingStatus, payload: { otp?: string; note?: string; internalNote?: string }) => void;
-  busy?: boolean;
+  onAction: (status: ServiceBookingStatus, payload: { note?: string; internalNote?: string }) => void;
+  onRequestOtp: () => Promise<unknown>;
+  onCompleteWithOtp: (payload: {
+    otp: string;
+    notes?: string;
+    signatureName?: string;
+  }) => Promise<void>;
+  actionBusy?: boolean;
+  otpBusy?: boolean;
+  otpError?: string | null;
   sticky?: boolean;
 }
 
-export function ExecutorActionPanel({ booking, onAction, busy, sticky }: ExecutorActionPanelProps) {
-  const [otp, setOtp] = useState("");
-  const [note, setNote] = useState("");
-  const [internalNote, setInternalNote] = useState(booking.internalNotes ?? "");
-
+export function ExecutorActionPanel({
+  booking,
+  onAction,
+  onRequestOtp,
+  onCompleteWithOtp,
+  actionBusy = false,
+  otpBusy = false,
+  otpError = null,
+  sticky = false,
+}: ExecutorActionPanelProps) {
   const actions = SERVICE_ACTIONS[booking.status] ?? [];
+  const otpEligible = SERVICE_OTP_READY_STATUSES.includes(booking.status);
+  const isCompleted = booking.status === "completed";
 
-  const panel = (
-    <Card className="space-y-4">
-      <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-        <AlertTriangle className="h-4 w-4 text-slate-900" />
-        Service actions
-      </div>
+  const content = (
+    <div className="space-y-4">
+      <TaskLifecycleActionPanel
+        title="Service Stage Actions"
+        actions={actions}
+        notesLabel="Operational Message"
+        notesPlaceholder={SERVICE_PRESET_MESSAGES[0]}
+        internalNoteValue={booking.internalNotes ?? ""}
+        showInternalNote
+        busy={actionBusy}
+        onAction={(nextStatus, payload) =>
+          onAction(nextStatus, { note: payload.note, internalNote: payload.internalNote })
+        }
+      />
 
-      <div>
-        <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Operational message</label>
-        <Input value={note} onChange={(event) => setNote(event.target.value)} className="mt-2" placeholder={SERVICE_PRESET_MESSAGES[0]} />
-      </div>
-
-      <div>
-        <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Internal executor notes</label>
-        <Input value={internalNote} onChange={(event) => setInternalNote(event.target.value)} className="mt-2" placeholder="Work note" />
-      </div>
-
-      {booking.completionProof?.otpRequired ? (
-        <div>
-          <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Customer OTP</label>
-          <Input value={otp} onChange={(event) => setOtp(event.target.value)} className="mt-2" placeholder="Enter OTP" />
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap gap-2">
-        {actions.length === 0 ? (
-          <p className="text-xs text-slate-600">No actions available for this status.</p>
-        ) : (
-          actions.map((action) => (
-            <Button
-              key={action.status}
-              size="sm"
-              variant={action.tone === "outline" ? "outline" : action.tone === "secondary" ? "secondary" : "primary"}
-              onClick={() => onAction(action.status, { otp: otp || undefined, note: note || undefined, internalNote: internalNote || undefined })}
-              disabled={busy}
-            >
-              {action.label}
-            </Button>
-          ))
-        )}
-      </div>
-    </Card>
+      <BuyerOtpCompletionPanel
+        role="service-executor"
+        otpEligible={otpEligible}
+        isCompleted={isCompleted}
+        otpStatus={booking.otpStatus}
+        busy={otpBusy}
+        error={otpError}
+        onRequestOtp={onRequestOtp}
+        onCompleteWithOtp={onCompleteWithOtp}
+      />
+    </div>
   );
 
   if (!sticky) {
-    return panel;
+    return content;
   }
 
-  return <div className="sticky bottom-4 z-20">{panel}</div>;
+  return <div className="sticky top-24 z-20">{content}</div>;
 }

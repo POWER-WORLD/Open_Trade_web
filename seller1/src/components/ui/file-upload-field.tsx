@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useId, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';

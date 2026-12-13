@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,14 +13,13 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SkeletonCard, SkeletonLoader } from '@/components/ui/skeleton-loader';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/common/PageHeader';
 import RatingStars from '@/components/common/RatingStars';
 
 const DashboardStatsPage: React.FC = () => {
   const { token, currentUser } = useAuth() as any;
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +104,7 @@ const DashboardStatsPage: React.FC = () => {
           isRefreshing={loading}
           actions={
             <Button asChild variant="outline" size="sm" className="rounded-xl">
-              <Link to="/seller/reports">View Reports</Link>
+              <Link href="/seller/reports">View Reports</Link>
             </Button>
           }
         />
@@ -151,7 +152,7 @@ const DashboardStatsPage: React.FC = () => {
               <p className="text-xs text-muted-foreground mt-1 flex justify-between items-center">
                 <span>Ready for withdrawal</span>
                 {!loading && (
-                  <Link to="/seller/payments" className="text-emerald-700 font-bold hover:underline">
+                  <Link href="/seller/payments" className="text-emerald-700 font-bold hover:underline">
                     Payout
                   </Link>
                 )}
@@ -300,7 +301,7 @@ const DashboardStatsPage: React.FC = () => {
                   <div className="pt-4 border-t border-border flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-muted-foreground">Payout Configuration</span>
                     <Button asChild variant="outline" size="sm" className="rounded-xl text-xs">
-                      <Link to="/seller/payments/settings">Manage Payout Methods</Link>
+                      <Link href="/seller/payments/settings">Manage Payout Methods</Link>
                     </Button>
                   </div>
                 </div>

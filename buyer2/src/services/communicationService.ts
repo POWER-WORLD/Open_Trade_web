@@ -38,6 +38,15 @@ export interface InquiriesPayload {
   [key: string]: unknown;
 }
 
+export const NOTIFICATIONS_UPDATED_EVENT_NAME = 'buyer:notifications-updated';
+
+function notifyNotificationsUpdated(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UPDATED_EVENT_NAME));
+}
+
 export const communicationService = {
   getConversations<T = ConversationListPayload>(
     buyer_id: string,
@@ -108,21 +117,25 @@ export const communicationService = {
     return apiClient<ApiResponse<T>>(`/notifications${query}`, requestOptions);
   },
 
-  markNotificationRead<T = unknown>(
+  async markNotificationRead<T = unknown>(
     notification_id: string,
     requestOptions?: Partial<ApiRequestOptions>,
   ): Promise<ApiResponse<T>> {
-    return apiClient<ApiResponse<T>>(`/notifications/${encodeURIComponent(notification_id)}/read`, {
+    const res = await apiClient<ApiResponse<T>>(`/notifications/${encodeURIComponent(notification_id)}/read`, {
       method: 'PATCH',
       ...requestOptions,
     });
+    notifyNotificationsUpdated();
+    return res;
   },
 
-  markAllNotificationsRead<T = unknown>(requestOptions?: Partial<ApiRequestOptions>): Promise<ApiResponse<T>> {
-    return apiClient<ApiResponse<T>>('/notifications/read-all', {
+  async markAllNotificationsRead<T = unknown>(requestOptions?: Partial<ApiRequestOptions>): Promise<ApiResponse<T>> {
+    const res = await apiClient<ApiResponse<T>>('/notifications/read-all', {
       method: 'PATCH',
       ...requestOptions,
     });
+    notifyNotificationsUpdated();
+    return res;
   },
 
   getInquiries<T = InquiriesPayload>(
@@ -211,5 +224,13 @@ export const communicationService = {
 
   onNotification(handler: (data: unknown) => void): () => void {
     return onSocketEvent('notifications:new', handler);
+  },
+
+  onOrderStatusUpdated(handler: (data: unknown) => void): () => void {
+    return onSocketEvent('order:status_updated', handler);
+  },
+
+  onBookingStatusUpdated(handler: (data: unknown) => void): () => void {
+    return onSocketEvent('booking:status_updated', handler);
   },
 };

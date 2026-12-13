@@ -11,9 +11,13 @@ import {
   type CustomerInquiryDocument,
   type NotificationDocument,
 } from './messages.model';
+import { prisma } from '../../config/db';
+import { getPublicOrderNumber } from '../orders/orderUtils';
+import { emitNotificationNew } from './messages.socket';
 import type {
   ConversationPreferencesBody,
   CreateInquiryBody,
+  CreateInternalNotificationBody,
   InquiryReplyBody,
   InquiriesQuery,
   NotificationsQuery,
@@ -398,7 +402,7 @@ function toMessageRecord(message: BuyerMessageDocument): {
   };
 }
 
-function toNotificationRecord(notification: NotificationDocument): {
+export function toNotificationRecord(notification: NotificationDocument): {
   notification_id: string;
   notification_recipient_id: string;
   actor_id: string;
@@ -589,6 +593,11 @@ function ensureParticipantSettings(conversation: ConversationDocument, participa
       last_read_at: null,
     });
   }
+}
+
+function expandRecipientAliases(actorAliases: string[]): string[] {
+  const normalized = ensureActorAliases(actorAliases);
+  return Array.from(new Set(normalized.flatMap((alias) => [alias, alias.toLowerCase()])));
 }
 
 export const messagesService = {
@@ -1459,6 +1468,188 @@ export const messagesService = {
     };
   },
 
+  async createInternalNotification(
+    payload: CreateInternalNotificationBody,
+  ): Promise<{ notification: ReturnType<typeof toNotificationRecord> }> {
+    ensureMongoReady();
+
+    const normalizedType = payload.notification_type.trim().toLowerCase();
+    let resolvedBuyerId = payload.buyer_id ? payload.buyer_id.trim() : '';
+    let resolvedOrderId = payload.order_id ? payload.order_id.trim() : undefined;
+    let resolvedOrderNumber = payload.order_number ? payload.order_number.trim() : undefined;
+    let resolvedBookingId = payload.booking_id ? payload.booking_id.trim() : undefined;
+    let resolvedServiceName = payload.service_name ? payload.service_name.trim() : undefined;
+
+    if (resolvedOrderId || resolvedOrderNumber) {
+      const lookupKeys = [resolvedOrderId, resolvedOrderNumber].filter((v): v is string => Boolean(v));
+      const orderRecord = await prisma.order.findFirst({
+        where: {
+          OR: [
+            { order_id: { in: lookupKeys } },
+            { order_number: { in: lookupKeys } },
+          ],
+        },
+        select: {
+          order_id: true,
+          order_number: true,
+          buyer_id: true,
+          order_created_at: true,
+        },
+      });
+
+      if (orderRecord) {
+        if (!resolvedBuyerId) {
+          resolvedBuyerId = orderRecord.buyer_id;
+        }
+        resolvedOrderId = orderRecord.order_id;
+        resolvedOrderNumber =
+          resolvedOrderNumber || getPublicOrderNumber(orderRecord.order_number, orderRecord.order_id, orderRecord.order_created_at);
+      } else if (!resolvedBuyerId) {
+        throw new AppError(404, 'Order not found for notification recipient resolution.');
+      }
+    }
+
+    if (resolvedBookingId) {
+      const bookingRecord = await prisma.booking.findUnique({
+        where: { booking_id: resolvedBookingId },
+        select: {
+          booking_id: true,
+          buyer_id: true,
+          service_name: true,
+        },
+      });
+
+      if (bookingRecord) {
+        if (!resolvedBuyerId) {
+          resolvedBuyerId = bookingRecord.buyer_id;
+        }
+        resolvedBookingId = bookingRecord.booking_id;
+        resolvedServiceName = resolvedServiceName || bookingRecord.service_name || undefined;
+      } else if (!resolvedBuyerId) {
+        throw new AppError(404, 'Booking not found for notification recipient resolution.');
+      }
+    }
+
+    if (!resolvedBuyerId) {
+      throw new AppError(400, 'Unable to resolve buyer_id for notification.');
+    }
+
+    const recipientId = formatIdentity(resolvedBuyerId);
+    const inferredEntityType =
+      payload.entity_type?.trim().toLowerCase() ||
+      (normalizedType === 'delivery_otp' || resolvedOrderId || resolvedOrderNumber
+        ? 'order'
+        : normalizedType === 'service_otp' || resolvedBookingId
+        ? 'booking'
+        : 'system');
+    const inferredEntityId =
+      payload.entity_id?.trim() || resolvedOrderId || resolvedBookingId || resolvedOrderNumber || undefined;
+    const actorId = formatIdentity(payload.actor_id || payload.agent_id || 'SYSTEM');
+
+    const isOtpNotification = normalizedType === 'delivery_otp' || normalizedType === 'service_otp';
+    if (isOtpNotification && inferredEntityId) {
+      await NotificationModel.updateMany(
+        {
+          notification_recipient_id: recipientId,
+          notification_type: normalizedType,
+          entity_id: inferredEntityId,
+          'notification_metadata.superseded': { $ne: true },
+        },
+        {
+          $set: {
+            notification_is_read: true,
+            'notification_metadata.superseded': true,
+            'notification_metadata.superseded_at': new Date().toISOString(),
+          },
+        },
+      );
+    }
+
+    const defaultTitle =
+      normalizedType === 'delivery_otp'
+        ? `Delivery Completion OTP${resolvedOrderNumber ? ` • ${resolvedOrderNumber}` : ''}`
+        : normalizedType === 'service_otp'
+        ? `Service Completion OTP${resolvedServiceName ? ` • ${resolvedServiceName}` : ''}`
+        : 'Account Update';
+
+    const agentLabel =
+      payload.agent_name ||
+      (normalizedType === 'delivery_otp' ? 'your delivery partner' : 'your service executive');
+
+    const defaultContent =
+      normalizedType === 'delivery_otp'
+        ? `Your delivery completion OTP is ${payload.otp_code}. Share this code with ${agentLabel} only after receiving your order.`
+        : normalizedType === 'service_otp'
+        ? `Your service completion OTP is ${payload.otp_code}. Share this code with ${agentLabel} only after service completion.`
+        : 'You have a new update on your account.';
+
+    const mergedMetadata: Record<string, unknown> = {
+      ...(payload.notification_metadata || {}),
+      type: normalizedType,
+      ...(payload.otp_code ? { otp_code: payload.otp_code } : {}),
+      ...(resolvedOrderId ? { order_id: resolvedOrderId } : {}),
+      ...(resolvedOrderNumber ? { order_number: resolvedOrderNumber } : {}),
+      ...(resolvedBookingId ? { booking_id: resolvedBookingId } : {}),
+      ...(payload.agent_id ? { agent_id: payload.agent_id } : {}),
+      ...(payload.agent_name ? { agent_name: payload.agent_name } : {}),
+      ...(payload.agent_phone ? { agent_phone: payload.agent_phone } : {}),
+      ...(resolvedServiceName ? { service_name: resolvedServiceName } : {}),
+      ...(payload.expires_at ? { expires_at: payload.expires_at } : {}),
+      superseded: false,
+      completed: false,
+    };
+
+    const created = await NotificationModel.create({
+      notification_recipient_id: recipientId,
+      actor_id: actorId,
+      notification_type: normalizedType,
+      notification_title: payload.notification_title || defaultTitle,
+      notification_content: payload.notification_content || defaultContent,
+      entity_type: inferredEntityType,
+      ...(inferredEntityId ? { entity_id: inferredEntityId } : {}),
+      notification_is_read: false,
+      notification_metadata: mergedMetadata,
+    });
+
+    const record = toNotificationRecord(created);
+    try {
+      emitNotificationNew(record);
+    } catch {
+      // Non-blocking socket notification
+    }
+
+    return { notification: record };
+  },
+
+  async markEntityOtpNotificationsCompleted(params: {
+    buyerId: string;
+    entityId: string;
+    notificationType: 'delivery_otp' | 'service_otp';
+    otpUsed: boolean;
+  }): Promise<void> {
+    if (!MONGO_READY_STATES.has(mongoose.connection.readyState)) {
+      return;
+    }
+
+    const recipientId = formatIdentity(params.buyerId);
+    await NotificationModel.updateMany(
+      {
+        notification_recipient_id: recipientId,
+        notification_type: params.notificationType,
+        entity_id: params.entityId,
+        'notification_metadata.completed': { $ne: true },
+      },
+      {
+        $set: {
+          notification_is_read: true,
+          'notification_metadata.completed': true,
+          'notification_metadata.otp_used': params.otpUsed,
+          'notification_metadata.completed_at': new Date().toISOString(),
+        },
+      },
+    ).catch(() => {});
+  },
+
   async getNotifications(params: {
     actorAliases: string[];
     query: NotificationsQuery;
@@ -1471,32 +1662,81 @@ export const messagesService = {
   }> {
     ensureMongoReady();
 
-    const actorAliases = ensureActorAliases(params.actorAliases);
+    const recipientAliases = expandRecipientAliases(params.actorAliases);
 
-    const query: any = {
-      notification_recipient_id: {
-        $in: actorAliases,
+    const andConditions: Record<string, unknown>[] = [
+      {
+        notification_recipient_id: {
+          $in: recipientAliases,
+        },
       },
-    };
+    ];
 
     if (params.query.notification_type) {
-      query.notification_type = params.query.notification_type;
+      const requestedType = params.query.notification_type.trim().toLowerCase();
+      if (requestedType === 'otp') {
+        andConditions.push({ notification_type: { $in: ['delivery_otp', 'service_otp'] } });
+      } else if (requestedType === 'order') {
+        andConditions.push({
+          $or: [
+            { notification_type: { $regex: /^(order|delivery_otp)/i } },
+            { entity_type: 'order' },
+          ],
+        });
+      } else if (requestedType === 'booking' || requestedType === 'service') {
+        andConditions.push({
+          $or: [
+            { notification_type: { $regex: /^(booking|service)/i } },
+            { entity_type: 'booking' },
+          ],
+        });
+      } else if (requestedType === 'message') {
+        andConditions.push({
+          $or: [
+            { notification_type: { $regex: /^message/i } },
+            { entity_type: 'conversation' },
+          ],
+        });
+      } else if (requestedType === 'inquiry') {
+        andConditions.push({
+          $or: [
+            { notification_type: { $regex: /^inquiry/i } },
+            { entity_type: 'inquiry' },
+          ],
+        });
+      } else if (requestedType === 'system') {
+        andConditions.push({
+          notification_type: { $not: /^(order|delivery_otp|booking|service|message|inquiry)/i },
+          entity_type: { $nin: ['order', 'booking', 'conversation', 'inquiry'] },
+        });
+      } else {
+        andConditions.push({ notification_type: requestedType });
+      }
     }
 
     if (params.query.notification_is_read !== undefined) {
-      query.notification_is_read = params.query.notification_is_read;
+      andConditions.push({ notification_is_read: params.query.notification_is_read });
     }
 
     if (params.query.search) {
       const searchRegex = buildRegex(params.query.search);
-      query.$or = [{ notification_title: searchRegex }, { notification_content: searchRegex }];
+      andConditions.push({
+        $or: [
+          { notification_title: searchRegex },
+          { notification_content: searchRegex },
+          { 'notification_metadata.order_number': searchRegex },
+          { 'notification_metadata.booking_id': searchRegex },
+          { 'notification_metadata.agent_name': searchRegex },
+        ],
+      });
     }
 
+    const query = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
     const skip = (params.query.page - 1) * params.query.limit;
 
     const [totalItems, unreadCount, rows] = await Promise.all([
       NotificationModel.countDocuments(query),
-      NotificationModel.countDocuments({ notification_recipient_id: { $in: actorAliases }, notification_is_read: false }),
+      NotificationModel.countDocuments({ notification_recipient_id: { $in: recipientAliases }, notification_is_read: false }),
       NotificationModel.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -1518,12 +1758,12 @@ export const messagesService = {
   }): Promise<{ id: string; isRead: boolean }> {
     ensureMongoReady();
 
-    const actorAliases = ensureActorAliases(params.actorAliases);
+    const recipientAliases = expandRecipientAliases(params.actorAliases);
 
     const notification = await NotificationModel.findOneAndUpdate(
       {
         _id: params.notificationId,
-        notification_recipient_id: { $in: actorAliases },
+        notification_recipient_id: { $in: recipientAliases },
       },
       {
         $set: {
@@ -1550,11 +1790,11 @@ export const messagesService = {
   }): Promise<{ updatedCount: number }> {
     ensureMongoReady();
 
-    const actorAliases = ensureActorAliases(params.actorAliases);
+    const recipientAliases = expandRecipientAliases(params.actorAliases);
 
     const result = await NotificationModel.updateMany(
       {
-        notification_recipient_id: { $in: actorAliases },
+        notification_recipient_id: { $in: recipientAliases },
         notification_is_read: false,
       },
       {

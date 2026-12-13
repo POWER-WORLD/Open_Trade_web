@@ -1,35 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Camera } from "lucide-react";
 
 import type { DeliveryProof } from "@/types/delivery";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { uploadFileToCloudinary } from "@/services/cloudinary";
+import { useCloudinaryBatchUpload } from "@/hooks/useCloudinaryBatchUpload";
 
 interface DeliveryProofUploaderProps {
   proof: DeliveryProof;
-  onSubmit: (payload: { delivery_proof_image_url?: string; photoUrl?: string; otp?: string; signature_name?: string; signatureName?: string; note?: string }) => void;
+  onSubmit: (payload: {
+    delivery_proof_image_url?: string;
+    photoUrl?: string;
+    signature_name?: string;
+    signatureName?: string;
+    note?: string;
+  }) => void;
   busy?: boolean;
 }
 
 export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUploaderProps) {
   const [photoUrl, setPhotoUrl] = useState(proof.delivery_proof_image_url ?? proof.photoUrl ?? "");
   const [fileName, setFileName] = useState("");
-  const [otp, setOtp] = useState("");
   const [signatureName, setSignatureName] = useState(proof.signatureName ?? "");
   const [note, setNote] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const uploadControllerRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    return () => {
-      uploadControllerRef.current?.abort();
-    };
-  }, []);
+  const { uploading, uploadError, uploadFiles } = useCloudinaryBatchUpload();
 
   return (
     <Card className="space-y-4">
@@ -59,26 +56,9 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
               const file = event.target.files?.[0];
               if (!file) return;
               setFileName(file.name);
-              setUploadError(null);
-              const controller = new AbortController();
-              uploadControllerRef.current = controller;
-              try {
-                setUploading(true);
-                const uploaded = await uploadFileToCloudinary({
-                  file,
-                  resourceType: "image",
-                  signal: controller.signal,
-                });
-                if (!controller.signal.aborted) {
-                  setPhotoUrl(uploaded.secure_url);
-                }
-              } catch (err) {
-                if (err instanceof DOMException && err.name === "AbortError") return;
-                setUploadError(err instanceof Error ? err.message : "Failed to upload proof image.");
-              } finally {
-                if (!controller.signal.aborted) {
-                  setUploading(false);
-                }
+              const urls = await uploadFiles([file]);
+              if (urls[0]) {
+                setPhotoUrl(urls[0]);
               }
             }}
             className="mt-2 w-full text-xs text-slate-700"
@@ -95,12 +75,6 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
             className="mt-2"
           />
         </div>
-        {proof.otpRequired ? (
-          <div>
-            <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">OTP</label>
-            <Input value={otp} onChange={(event) => setOtp(event.target.value)} className="mt-2" />
-          </div>
-        ) : null}
         <div>
           <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Signature name</label>
           <Input
@@ -118,7 +92,15 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
 
       <Button
         size="sm"
-        onClick={() => onSubmit({ delivery_proof_image_url: photoUrl, photoUrl, otp: otp || undefined, signature_name: signatureName, signatureName, note })}
+        onClick={() =>
+          onSubmit({
+            delivery_proof_image_url: photoUrl || undefined,
+            photoUrl: photoUrl || undefined,
+            signature_name: signatureName || undefined,
+            signatureName: signatureName || undefined,
+            note: note || undefined,
+          })
+        }
         disabled={busy || uploading}
       >
         {busy || uploading ? "Uploading..." : "Submit proof"}

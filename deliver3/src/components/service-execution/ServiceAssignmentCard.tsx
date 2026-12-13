@@ -53,7 +53,14 @@ export function ServiceAssignmentCard({ booking }: ServiceAssignmentCardProps) {
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-slate-700 pt-2 border-t border-slate-200">
         <span>Payment: {(booking.paymentType ?? "prepaid").toUpperCase()}</span>
-        <Badge tone={SERVICE_PRIORITY_TONES[booking.priority] ?? "default"}>Priority {booking.priority}</Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {booking.otpStatus?.verified ? (
+            <Badge tone="success">OTP Verified</Badge>
+          ) : booking.otpStatus?.dispatched ? (
+            <Badge tone="warning">OTP Sent</Badge>
+          ) : null}
+          <Badge tone={SERVICE_PRIORITY_TONES[booking.priority] ?? "default"}>Priority {booking.priority}</Badge>
+        </div>
       </div>
 
       <Link

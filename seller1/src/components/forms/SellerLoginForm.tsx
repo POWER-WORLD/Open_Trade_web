@@ -4,7 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
+import {
+  NAV_STATE_KEYS,
+  setNavigationState,
+  type VerifyEmailNavigationState,
+} from '@/lib/navigation-state';
 import { KeyRound, Lock, Mail } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -60,7 +65,7 @@ export const SellerLoginForm: React.FC = () => {
     newPassword: '',
     confirmPassword: '',
   });
-  const navigate = useNavigate();
+  const router = useRouter();
   const { login } = useAuth();
   const { toast } = useToast();
 
@@ -88,7 +93,7 @@ export const SellerLoginForm: React.FC = () => {
             : 'Welcome back to your dashboard.',
       });
 
-      navigate('/seller/dashboard');
+      router.push('/seller/dashboard');
     } catch (error) {
       const backendMessage = getBackendMessage(error);
 
@@ -107,11 +112,13 @@ export const SellerLoginForm: React.FC = () => {
           : (error as { payload?: { email?: string }; email?: string })?.payload?.email ||
             (error as { email?: string })?.email ||
             undefined;
-        navigate('/seller/verify', {
-          state: {
-            email: resolvedEmail,
-          },
+        setNavigationState<VerifyEmailNavigationState>(NAV_STATE_KEYS.VERIFY_EMAIL, {
+          email: resolvedEmail,
         });
+        const verifyUrl = resolvedEmail
+          ? `/seller/verify?email=${encodeURIComponent(resolvedEmail)}`
+          : '/seller/verify';
+        router.push(verifyUrl);
         return;
       }
 

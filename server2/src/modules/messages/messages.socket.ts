@@ -344,11 +344,43 @@ export function emitOrderStatusUpdated(payload: {
   status: string;
   shipping_status?: string;
   payment_status?: string;
+  delivery_id?: string | null;
+  agent_name?: string | null;
+  delivery_otp?: string | null;
+  message?: string | null;
   updated_at?: string;
 }): void {
   emitToParticipants([payload.buyer_id], 'order:status_updated', {
     ...payload,
     updated_at: payload.updated_at || new Date().toISOString(),
+  });
+}
+
+export function emitBookingStatusUpdated(payload: {
+  buyer_id: string;
+  booking_id: string;
+  status: string;
+  completion_status?: string;
+  payment_status?: string;
+  executor_id?: string | null;
+  executor_name?: string | null;
+  workflow_step?: string | null;
+  service_otp?: string | null;
+  message?: string | null;
+  updated_at?: string;
+}): void {
+  emitToParticipants([payload.buyer_id], 'booking:status_updated', {
+    ...payload,
+    updated_at: payload.updated_at || new Date().toISOString(),
+  });
+}
+
+export function emitNotificationNew(
+  notification: Record<string, unknown> & { notification_recipient_id: string },
+): void {
+  emitToParticipants([notification.notification_recipient_id], 'notifications:new', {
+    notification,
+    created_at: notification.notification_created_at || new Date().toISOString(),
   });
 }
 

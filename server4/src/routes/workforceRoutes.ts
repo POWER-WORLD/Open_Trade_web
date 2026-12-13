@@ -2466,6 +2466,21 @@ router.delete('/service/executors/:employeeId', async (req, res) => {
   }
 });
 
+function formatAssignmentAddress(value: unknown): string {
+  if (!value) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const direct = clean(obj.address || obj.address_line_1 || obj.street);
+    const cityStatePin = [clean(obj.city), clean(obj.state), clean(obj.pincode || obj.postal_code)].filter(Boolean).join(', ');
+    if (direct && cityStatePin) return `${direct}, ${cityStatePin}`;
+    if (direct) return direct;
+    const parts = [clean(obj.label), clean(obj.landmark), cityStatePin, clean(obj.country)].filter(Boolean);
+    return parts.join(', ');
+  }
+  return '';
+}
+
 function formatDeliveryAssignment(doc: any) {
   const assignment_id = String(doc.assignment_id || doc.assignmentId || '');
   const deliver_agent_id = String(doc.deliver_agent_id || doc.employee_id || doc.employeeId || '');
@@ -2482,8 +2497,8 @@ function formatDeliveryAssignment(doc: any) {
     worker_name: String(doc.worker_name || ''),
     buyer_full_name: String(doc.buyer_full_name || doc.customerName || ''),
     buyer_phone_number: String(doc.buyer_phone_number || doc.customerPhone || ''),
-    pickup_address: doc.pickup_address || doc.pickupAddress || null,
-    delivery_address: doc.delivery_address || doc.deliveryAddress || null,
+    pickup_address: formatAssignmentAddress(doc.pickup_address || doc.pickupAddress),
+    delivery_address: formatAssignmentAddress(doc.delivery_address || doc.deliveryAddress),
     assignment_status,
     status: assignment_status,
     is_cod: Boolean(doc.is_cod ?? doc.isCOD),
@@ -2512,7 +2527,7 @@ function formatServiceAssignment(doc: any) {
     service_name: String(doc.service_name || doc.serviceSummary || ''),
     buyer_full_name: String(doc.buyer_full_name || doc.customerName || ''),
     buyer_phone_number: String(doc.buyer_phone_number || doc.customerPhone || ''),
-    service_address: doc.service_address || doc.serviceLocation || null,
+    service_address: formatAssignmentAddress(doc.service_address || doc.serviceLocation),
     service_fee: Number(doc.service_fee ?? doc.serviceFee ?? 0),
     is_paid: Boolean(doc.is_paid ?? doc.isPaid),
     payment_status: String(doc.payment_status || 'pending'),

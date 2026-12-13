@@ -58,4 +58,72 @@ export class EmailService {
       throw error;
     }
   }
+
+  async sendWorkforceOnboardingEmail({
+    to,
+    fullName,
+    employeeId,
+    temporaryPassword,
+    role,
+    shopName,
+    isReissue = false,
+  }) {
+    if (!to || !temporaryPassword || !employeeId) {
+      return { dispatched: false, reason: 'missing_recipient_or_credentials' };
+    }
+
+    if (!emailConfig.smtp.auth.user || !emailConfig.smtp.auth.pass) {
+      return { dispatched: false, reason: 'smtp_not_configured' };
+    }
+
+    const roleLabel = role === 'service-executor' ? 'Service Executor' : 'Delivery Agent';
+    const portalUrl = process.env.DELIVERY_FRONTEND_URL || 'http://localhost:3003';
+    const subject = isReissue
+      ? `Your New Single-Use Temporary Password (${employeeId}) - OpenTrade`
+      : `Welcome to OpenTrade Workforce (${employeeId}) - Account Approved`;
+
+    const bodyText = [
+      `Hello ${fullName || roleLabel},`,
+      '',
+      isReissue
+        ? `Your temporary password for ${shopName || 'OpenTrade'} has been re-issued.`
+        : `Your ${roleLabel} application for ${shopName || 'OpenTrade'} has been approved!`,
+      `Employee ID: ${employeeId}`,
+      `Single-Use Temporary Password: ${temporaryPassword}`,
+      '',
+      `Sign in at: ${portalUrl}/login`,
+      'Note: This temporary password can only be used ONCE to sign in. You will be required to set a permanent password immediately after signing in.',
+    ].join('\n');
+
+    const mailOptions = {
+      from: emailConfig.smtp.from,
+      to,
+      subject,
+      text: bodyText,
+      html: `
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 12px;">
+          <h2 style="color: #0f172a;">${isReissue ? 'Temporary Password Re-issued' : 'Workforce Account Approved'}</h2>
+          <p>Hello <strong>${fullName || roleLabel}</strong>,</p>
+          <p>${
+            isReissue
+              ? `A new single-use temporary password has been generated for your ${roleLabel} account${shopName ? ` with <strong>${shopName}</strong>` : ''}.`
+              : `Your ${roleLabel} application${shopName ? ` for <strong>${shopName}</strong>` : ''} has been verified and activated.`
+          }</p>
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+            <p style="margin: 4px 0;"><strong>Employee ID:</strong> <code>${employeeId}</code></p>
+            <p style="margin: 4px 0;"><strong>Single-Use Temporary Password:</strong> <code>${temporaryPassword}</code></p>
+          </div>
+          <p style="color: #b45309; font-size: 13px;"><strong>Security Notice:</strong> This temporary password works only once. After signing in at <a href="${portalUrl}/login">${portalUrl}/login</a>, you must set a permanent password immediately.</p>
+        </div>
+      `,
+    };
+
+    try {
+      await this.transporter.sendMail(mailOptions);
+      return { dispatched: true };
+    } catch (error) {
+      console.warn('[EmailService] Failed to send workforce onboarding email:', error?.message || error);
+      return { dispatched: false, reason: error?.message || 'smtp_send_failed' };
+    }
+  }
 }

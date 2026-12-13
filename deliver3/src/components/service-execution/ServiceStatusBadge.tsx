@@ -3,5 +3,7 @@ import { SERVICE_STATUS_LABELS, SERVICE_STATUS_TONES } from "@/constants/service
 import type { ServiceBookingStatus } from "@/types/serviceExecution";
 
 export function ServiceStatusBadge({ status }: { status: ServiceBookingStatus }) {
-  return <Badge tone={SERVICE_STATUS_TONES[status]}>{SERVICE_STATUS_LABELS[status]}</Badge>;
+  const tone = SERVICE_STATUS_TONES[status] ?? "default";
+  const label = SERVICE_STATUS_LABELS[status] ?? status;
+  return <Badge tone={tone}>{label}</Badge>;
 }

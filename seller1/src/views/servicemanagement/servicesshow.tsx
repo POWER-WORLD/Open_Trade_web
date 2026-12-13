@@ -1,6 +1,13 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  NAV_STATE_KEYS,
+  setNavigationState,
+  type EditServiceNavigationState,
+  type ServicePricingHighlightNavigationState
+} from '@/lib/navigation-state';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
@@ -293,7 +300,7 @@ interface ServicesPageProps {
 
 const ServicesPage: React.FC<ServicesPageProps> = () => {
   const { token, currentUser } = useAuth() as any;
-  const navigate = useNavigate();
+  const router = useRouter();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -362,9 +369,8 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
   };
 
   const onEditService = (service: Service) => {
-    navigate(`/seller/services/${service.service_id || service._id}/edit`, {
-      state: { service }
-    });
+    setNavigationState<EditServiceNavigationState<Service>>(NAV_STATE_KEYS.EDIT_SERVICE, { service });
+    router.push(`/seller/services/${service.service_id || service._id}/edit`);
   };
 
   const onUpdateServicePrice = (service: Service) => {
@@ -383,14 +389,14 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
       queryParams.set('alt_service_id', alternateServiceId);
     }
 
-    navigate(`/seller/services/pricing?${queryParams.toString()}`, {
-      state: {
-        highlight_service_id: serviceIdentifier,
-        highlight_service_alt_id: alternateServiceId || undefined,
-        highlight_service_ids: [serviceIdentifier, alternateServiceId].filter(Boolean),
-        highlight_service_name: service?.service_name || service?.serviceName || ''
-      }
+    setNavigationState<ServicePricingHighlightNavigationState>(NAV_STATE_KEYS.SERVICE_PRICING_HIGHLIGHT, {
+      highlight_service_id: serviceIdentifier,
+      highlight_service_alt_id: alternateServiceId || undefined,
+      highlight_service_ids: [serviceIdentifier, alternateServiceId].filter(Boolean),
+      highlight_service_name: service?.service_name || service?.serviceName || ''
     });
+
+    router.push(`/seller/services/pricing?${queryParams.toString()}`);
   };
 
   const activeCount = services.filter((item) => (item.status || item.service_status) === 'active').length;
@@ -421,7 +427,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
         isRefreshing={loading}
         actions={
           <Button asChild size="sm" className="gap-2 rounded-xl">
-            <Link to="/seller/services/add">
+            <Link href="/seller/services/add">
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Service
             </Link>
@@ -498,7 +504,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
           title="No services found"
           description="Get started by adding your first service. Services help you showcase what you offer to customers."
           actionLabel="Add Your First Service"
-          onAction={() => navigate('/seller/services/add')}
+          onAction={() => router.push('/seller/services/add')}
         />
       ) : filteredServices.length === 0 ? (
         <EmptyState

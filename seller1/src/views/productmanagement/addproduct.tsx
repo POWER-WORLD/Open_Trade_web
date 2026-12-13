@@ -1,10 +1,16 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '@/views/sellerloginragistration/Sellertypes';
-import { createProductFromDynamicPayload, mapDynamicPayloadToProduct, updateProduct } from '@/services/productService';
+import { createProductFromDynamicPayload, getProducts, mapDynamicPayloadToProduct, updateProduct } from '@/services/productService';
+import {
+  NAV_STATE_KEYS,
+  clearNavigationState,
+  getNavigationState,
+  type EditProductNavigationState
+} from '@/lib/navigation-state';
 import { getProductFormConfig } from '@/config/modules/productsmanagement/subcategoriesFields';
 import DynamicCategoriesForm from '@/components/forms/DynamicCategoriesForm';
 import { normalizeRequiredCategories, normalizeSubcategories } from '@/lib/taxonomy';
@@ -253,15 +259,81 @@ const UnavailableSubcategoriesPage: FC<{ subcategoriesKey: string }> = ({ subcat
 );
 
 const AddProductPage: FC = () => {
-  const { id: routeProductId } = useParams();
-  const location = useLocation();
-  const { currentUser, token } = useAuth() as any;
+  const params = useParams();
+  const rawRouteProductId = params?.id;
+  const routeProductId = Array.isArray(rawRouteProductId) ? rawRouteProductId[0] : rawRouteProductId;
+  const { currentUser, token, loading: authLoading } = useAuth() as any;
   const currentShopId = currentUser?.shop_id || '';
-  const editProduct = (location as any).state?.product;
+  const [editProduct, setEditProduct] = useState<any>(null);
+  const [loadingEditProduct, setLoadingEditProduct] = useState<boolean>(Boolean(routeProductId));
   const isEditMode = Boolean(routeProductId && editProduct);
   const sellerCategories = useMemo(() => normalizeRequiredCategories(currentUser?.categories), [currentUser]);
   const sellerSubcategories = useMemo(() => getSellerSubcategories(currentUser), [currentUser]);
   const editPayload = useMemo(() => (isEditMode ? buildEditPayload(editProduct) : null), [isEditMode, editProduct]);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!routeProductId) {
+      setEditProduct(null);
+      setLoadingEditProduct(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    if (editProduct && String(editProduct.product_id || editProduct._id || '') === String(routeProductId)) {
+      setLoadingEditProduct(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    const navState = getNavigationState<EditProductNavigationState<any>>(NAV_STATE_KEYS.EDIT_PRODUCT);
+    const navProduct = navState?.product;
+    if (navProduct && String(navProduct.product_id || navProduct._id || '') === String(routeProductId)) {
+      setEditProduct(navProduct);
+      clearNavigationState(NAV_STATE_KEYS.EDIT_PRODUCT);
+      setLoadingEditProduct(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    if (!token) {
+      if (!authLoading) {
+        setLoadingEditProduct(false);
+      }
+      return () => {
+        active = false;
+      };
+    }
+
+    setLoadingEditProduct(true);
+    getProducts({
+      token,
+      searchParams: currentShopId ? { shop_id: currentShopId } : {}
+    })
+      .then((response: any) => {
+        if (!active) return;
+        const list = Array.isArray(response?.products) ? response.products : [];
+        const matched = list.find(
+          (item: any) => String(item?.product_id || item?._id || '') === String(routeProductId)
+        );
+        setEditProduct(matched || null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setEditProduct(null);
+      })
+      .finally(() => {
+        if (active) setLoadingEditProduct(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [routeProductId, token, authLoading, currentShopId, editProduct]);
 
   const subcategoriesEntries = useMemo(() => {
     return sellerSubcategories.map((subcategoriesKey) => ({
@@ -415,6 +487,15 @@ const AddProductPage: FC = () => {
   }, [hasManySubcategories, activeSubcategoriesKey]);
 
   const activeConfig = useMemo(() => getProductFormConfig(activeSubcategoriesKey), [activeSubcategoriesKey]);
+
+  if (Boolean(routeProductId) && loadingEditProduct) {
+    return (
+      <div className="p-8 bg-white rounded-lg border">
+        <h1 className="text-2xl font-semibold text-gray-900">Edit Product</h1>
+        <p className="mt-3 text-sm text-gray-600">Loading product details...</p>
+      </div>
+    );
+  }
 
   if (Boolean(routeProductId) && !editProduct) {
     return (

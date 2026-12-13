@@ -1,9 +1,19 @@
 import { create } from "zustand";
-import type { AccountStatus, AuthSession, LoginPayload, OpsUserProfile } from "@/types/auth";
-import { login as loginRequest } from "@/services/auth";
-import { fetchCurrentEmployee } from "@/services/applications";
-import { ApiError } from "@/services/http";
+import type {
+  AuthSession,
+  LoginPayload,
+  OpsUserProfile,
+  TokenScope,
+  UpdatePasswordPayload,
+} from "@/types/auth";
+import {
+  fetchCurrentSession,
+  login as loginRequest,
+  updatePassword as updatePasswordRequest,
+} from "@/services/auth";
+import { ApiError, registerPasswordRotationHandler } from "@/services/http";
 import { clearSessionCookies, setSessionCookies } from "@/lib/session";
+import { ROUTES } from "@/constants/routes";
 
 const sessionResetters = new Set<() => void>();
 
@@ -18,11 +28,16 @@ interface AuthState {
   profile: OpsUserProfile | null;
   token: string | null;
   hydratedToken: string | null;
+  mustChangePassword: boolean;
+  tokenScope: TokenScope | null;
+  pendingTemporaryPassword: string | null;
   status: "idle" | "loading" | "authenticated" | "error";
   error: string | null;
-  setSession: (session: AuthSession) => void;
+  setSession: (session: AuthSession, pendingTemporaryPassword?: string | null) => void;
   hydrateSession: (token: string) => Promise<void>;
-  login: (payload: LoginPayload) => Promise<void>;
+  login: (payload: LoginPayload) => Promise<AuthSession>;
+  updatePassword: (payload: Omit<UpdatePasswordPayload, "token">) => Promise<AuthSession>;
+  enforcePasswordRotation: () => void;
   logout: () => void;
 }
 
@@ -33,17 +48,55 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   profile: null,
   token: null,
   hydratedToken: null,
+  mustChangePassword: false,
+  tokenScope: null,
+  pendingTemporaryPassword: null,
   status: "idle",
   error: null,
-  setSession: (session) => {
-    setSessionCookies(session.token, session.profile.role);
+  setSession: (session, pendingTemporaryPassword = null) => {
+    const mustChange = Boolean(
+      session.mustChangePassword ||
+        session.tokenScope === "password_reset_only" ||
+        session.profile.mustChangePassword
+    );
+    const scope: TokenScope = mustChange ? "password_reset_only" : "full_access";
+    setSessionCookies(session.token, session.profile.role, mustChange);
     set({
-      profile: session.profile,
+      profile: {
+        ...session.profile,
+        mustChangePassword: mustChange,
+        must_change_password: mustChange,
+        passwordResetRequired: mustChange,
+        tokenScope: scope,
+      },
       token: session.token,
       hydratedToken: session.token,
+      mustChangePassword: mustChange,
+      tokenScope: scope,
+      pendingTemporaryPassword: mustChange ? pendingTemporaryPassword : null,
       status: "authenticated",
       error: null,
     });
+  },
+  enforcePasswordRotation: () => {
+    const { token, profile } = get();
+    if (token && profile) {
+      setSessionCookies(token, profile.role, true);
+      set({
+        mustChangePassword: true,
+        tokenScope: "password_reset_only",
+        profile: {
+          ...profile,
+          mustChangePassword: true,
+          must_change_password: true,
+          passwordResetRequired: true,
+          tokenScope: "password_reset_only",
+        },
+      });
+    }
+    if (typeof window !== "undefined" && window.location.pathname !== ROUTES.updatePassword) {
+      window.location.assign(ROUTES.updatePassword);
+    }
   },
   hydrateSession: async (token) => {
     if (!token) {
@@ -62,31 +115,33 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     inFlightToken = token;
     inFlightHydration = (async () => {
       try {
-        const result = await fetchCurrentEmployee(token);
-        if (result.mustChangePassword) {
-          get().logout();
-          if (typeof window !== "undefined") {
-            window.location.assign("/login?password_rotation_required=1");
-          }
-          return;
-        }
+        const session = await fetchCurrentSession(token);
+        const mustChange = Boolean(
+          session.mustChangePassword || session.tokenScope === "password_reset_only"
+        );
+        setSessionCookies(token, session.profile.role, mustChange);
         set({
           token,
           hydratedToken: token,
+          mustChangePassword: mustChange,
+          tokenScope: session.tokenScope,
           status: "authenticated",
           error: null,
-          profile: {
-            id: result.employeeId,
-            employeeId: result.employeeId,
-            name: result.name,
-            email: result.email,
-            shop_id: result.shop_id ?? null,
-            shop_name: result.shop_name ?? null,
-            role: result.role,
-            status: (result.status as AccountStatus) || "active",
-          },
+          profile: session.profile,
         });
+
+        if (
+          mustChange &&
+          typeof window !== "undefined" &&
+          window.location.pathname !== ROUTES.updatePassword
+        ) {
+          window.location.assign(ROUTES.updatePassword);
+        }
       } catch (error) {
+        if (error instanceof ApiError && error.code === "PASSWORD_CHANGE_REQUIRED") {
+          get().enforcePasswordRotation();
+          return;
+        }
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           get().logout();
         }
@@ -103,28 +158,75 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async (payload) => {
     set({ status: "loading", error: null });
     try {
-      const session: AuthSession = await loginRequest(payload);
-      setSessionCookies(session.token, session.profile.role);
-      set({
-        profile: session.profile,
-        token: session.token,
-        hydratedToken: session.token,
-        status: "authenticated",
-        error: null,
-      });
+      const session = await loginRequest(payload);
+      get().setSession(
+        session,
+        session.mustChangePassword ? payload.password : null
+      );
+      return session;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to log in";
-      set({ status: "error", error: message, token: null, profile: null, hydratedToken: null });
+      set({
+        status: "error",
+        error: message,
+        token: null,
+        profile: null,
+        hydratedToken: null,
+        mustChangePassword: false,
+        tokenScope: null,
+        pendingTemporaryPassword: null,
+      });
       clearSessionCookies();
+      throw error;
+    }
+  },
+  updatePassword: async (payload) => {
+    set({ status: "loading", error: null });
+    try {
+      const currentState = get();
+      const session = await updatePasswordRequest({
+        ...payload,
+        token: currentState.token,
+        employeeId: payload.employeeId ?? currentState.profile?.employeeId,
+        currentPassword: payload.currentPassword ?? currentState.pendingTemporaryPassword ?? undefined,
+        role: payload.role ?? currentState.profile?.role,
+      });
+      get().setSession(
+        {
+          ...session,
+          mustChangePassword: false,
+          passwordResetRequired: false,
+          tokenScope: "full_access",
+        },
+        null
+      );
+      return session;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update password";
+      set({ status: "error", error: message });
+      throw error;
     }
   },
   logout: () => {
     clearSessionCookies();
     inFlightHydration = null;
     inFlightToken = null;
-    set({ profile: null, token: null, hydratedToken: null, status: "idle", error: null });
+    set({
+      profile: null,
+      token: null,
+      hydratedToken: null,
+      mustChangePassword: false,
+      tokenScope: null,
+      pendingTemporaryPassword: null,
+      status: "idle",
+      error: null,
+    });
     for (const resetFn of sessionResetters) {
       resetFn();
     }
   },
 }));
+
+registerPasswordRotationHandler(() => {
+  useAuthStore.getState().enforcePasswordRotation();
+});

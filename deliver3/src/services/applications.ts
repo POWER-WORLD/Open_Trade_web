@@ -1,5 +1,4 @@
 import type {
-  ApplicationLoginResult,
   ApplicationRole,
   ApplicationStatus,
   ApplicationStatusLog,
@@ -11,8 +10,9 @@ import type {
   ShopOption
 } from "@/types/application";
 import { apiRequest } from "@/services/http";
-import type { ApiLoginResponse, ApiRole } from "@/types/auth";
-import { fromApiRole, toApiRole } from "@/features/auth/roles";
+import type { ApiRole } from "@/types/auth";
+import { fromApiRole } from "@/features/auth/roles";
+export { fetchCurrentEmployee, loginEmployee, updateInitialPassword } from "@/services/auth";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -24,23 +24,6 @@ type ApiResponse<T> = {
 export interface SerializedApplicationDraft extends Record<string, unknown> {
   uploads: ApplicationUploadManifest[];
 }
-
-type AuthSessionUser = {
-  role: string;
-  employee_id?: string;
-  deliver_agent_id?: string;
-  executor_id?: string;
-  employeeId?: string;
-  shop_id?: string | null;
-  shop_name?: string | null;
-  name: string;
-  email: string;
-  status: string;
-  must_change_password?: boolean;
-  mustChangePassword?: boolean;
-  is_temporary_password?: boolean;
-  isTemporaryPassword?: boolean;
-};
 
 interface RawStatusLog {
   status: ApplicationStatus;
@@ -86,36 +69,6 @@ function normalizeRole(role: string): ApplicationRole {
   }
 
   return fromApiRole(role as ApiRole);
-}
-
-function normalizeLoginResult(
-  token: string,
-  user: AuthSessionUser,
-  mustChangePasswordOverride?: boolean
-): ApplicationLoginResult {
-  const mustChange = typeof mustChangePasswordOverride === "boolean"
-    ? mustChangePasswordOverride
-    : Boolean(user.must_change_password ?? user.mustChangePassword);
-
-  const workerId =
-    user.employee_id ??
-    user.deliver_agent_id ??
-    user.executor_id ??
-    user.employeeId ??
-    "";
-
-  return {
-    token,
-    role: normalizeRole(user.role),
-    employeeId: workerId,
-    shop_id: user.shop_id ?? null,
-    shop_name: user.shop_name ?? null,
-    status: user.status,
-    name: user.name,
-    email: user.email,
-    mustChangePassword: mustChange,
-    isTemporaryPassword: user.is_temporary_password ?? user.isTemporaryPassword ?? mustChange,
-  };
 }
 
 function withRole(role: ApplicationRole, draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft): SerializedApplicationDraft {
@@ -264,59 +217,4 @@ export async function trackApplicationStatus(
   };
 
   return mapped;
-}
-
-export async function loginEmployee(payload: { employeeId: string; password: string; role: ApplicationRole }) {
-  const identifier = payload.employeeId.trim();
-  const response = await apiRequest<ApiLoginResponse>("/auth/login", {
-    method: "POST",
-    body: JSON.stringify({
-      role: toApiRole(payload.role),
-      ...(identifier.includes("@") ? { email: identifier } : { employee_id: identifier }),
-      password: payload.password
-    })
-  });
-
-  const dataWithFlag = response.data as ApiLoginResponse["data"] & {
-    must_change_password?: boolean;
-    mustChangePassword?: boolean;
-  };
-  const mustChange =
-    dataWithFlag.must_change_password ??
-    dataWithFlag.mustChangePassword ??
-    response.data.user?.must_change_password ??
-    response.data.user?.mustChangePassword;
-  return normalizeLoginResult(response.data.token, response.data.user, mustChange);
-}
-
-export async function updateInitialPassword(payload: {
-  employeeId: string;
-  currentPassword: string;
-  newPassword: string;
-  role?: ApplicationRole;
-}): Promise<ApplicationLoginResult> {
-  const identifier = payload.employeeId.trim();
-  const response = await apiRequest<ApiLoginResponse>("/auth/update-password", {
-    method: "POST",
-    body: JSON.stringify({
-      employee_id: identifier,
-      current_password: payload.currentPassword,
-      new_password: payload.newPassword,
-      role: payload.role ? toApiRole(payload.role) : undefined,
-    }),
-  });
-
-  return normalizeLoginResult(response.data.token, response.data.user, false);
-}
-
-export async function fetchCurrentEmployee(token: string, signal?: AbortSignal) {
-  const response = await apiRequest<ApiResponse<{ user: AuthSessionUser }>>("/auth/me", {
-    headers: {
-      Authorization: `Bearer ${token}`
-    },
-    cache: "no-store",
-    signal,
-  });
-
-  return normalizeLoginResult(token, response.data.user);
 }

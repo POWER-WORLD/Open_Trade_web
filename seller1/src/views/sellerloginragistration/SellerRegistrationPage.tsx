@@ -1,6 +1,8 @@
+'use client';
+
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { SellerRegistrationForm } from '@/components/forms/SellerRegistrationForm';
 import { SellerAuthLayout } from '@/components/layout/SellerAuthLayout';
 
@@ -30,7 +32,7 @@ const SellerRegistrationPage: React.FC<SellerRegistrationPageProps> = () => {
           <p className="text-sm text-slate-600">
             Already have an account?{' '}
             <Link
-              to="/seller/login"
+              href="/seller/login"
               className="font-semibold text-amber-600 transition-colors hover:text-amber-700 hover:underline"
             >
               Sign in here

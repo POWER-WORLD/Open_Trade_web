@@ -1,5 +1,8 @@
+'use client';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
 import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import {
@@ -530,9 +533,10 @@ function getSellerAllowedActions(currentStatus: OrderStatus): Array<{ targetStat
 }
 
 export default function OrderDetailsPage(): JSX.Element {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { token, currentUser } = useAuth();
+  const params = useParams();
+  const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const router = useRouter();
+  const { token, currentUser, loading: authLoading } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -541,7 +545,12 @@ export default function OrderDetailsPage(): JSX.Element {
   const [isAssignDeliveryOpen, setIsAssignDeliveryOpen] = useState(false);
 
   const fetchOrder = useCallback(async (): Promise<void> => {
-    if (!token || !id) return;
+    if (!token || !id) {
+      if (!authLoading) {
+        setLoading(false);
+      }
+      return;
+    }
 
     try {
       setLoading(true);
@@ -556,7 +565,7 @@ export default function OrderDetailsPage(): JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, [id, token]);
+  }, [authLoading, id, token]);
 
   useEffect(() => {
     void fetchOrder();
@@ -697,7 +706,7 @@ export default function OrderDetailsPage(): JSX.Element {
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                  <Link to="/seller/orders" className="hover:text-blue-700 transition-colors">Orders</Link>
+                  <Link href="/seller/orders" className="hover:text-blue-700 transition-colors">Orders</Link>
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -712,7 +721,7 @@ export default function OrderDetailsPage(): JSX.Element {
                 <button
                   type="button"
                   aria-label="Back to orders"
-                  onClick={() => navigate('/seller/orders')}
+                  onClick={() => router.push('/seller/orders')}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
                 >
                   <FiArrowLeft className="h-4 w-4" aria-hidden="true" />

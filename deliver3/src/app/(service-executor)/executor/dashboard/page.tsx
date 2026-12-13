@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useShallow } from "zustand/react/shallow";
 
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -8,6 +9,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Button } from "@/components/ui/Button";
 import { ServiceDashboardStats } from "@/components/service-execution/ServiceDashboardStats";
 import { ServiceAssignmentCard } from "@/components/service-execution/ServiceAssignmentCard";
+import { ROUTES } from "@/constants/routes";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
@@ -54,7 +56,14 @@ export default function ExecutorDashboardPage() {
       <SectionHeader
         title="Service Executor Dashboard"
         description="Track active services, work sessions, and completion proof for field execution."
-        action={<Button>Begin service shift</Button>}
+        action={
+          <Link
+            href={ROUTES.executor.services}
+            className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-xs transition hover:brightness-105"
+          >
+            View Assigned Services
+          </Link>
+        }
       />
 
       <ServiceDashboardStats stats={stats} performance={performance} />

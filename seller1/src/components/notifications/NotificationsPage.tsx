@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   Bell,
@@ -49,8 +50,8 @@ const NOTIFICATION_FILTERS: Array<{ id: NotificationFilter; label: string; icon:
 ];
 
 export const NotificationsPage: React.FC = () => {
-  const navigate = useNavigate();
-  const { token } = useAuth() as any;
+  const router = useRouter();
+  const { token, loading: authLoading } = useAuth() as any;
 
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -67,7 +68,10 @@ export const NotificationsPage: React.FC = () => {
   }, [isReadFilter]);
 
   const loadNotifications = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      if (!authLoading) setIsLoading(false);
+      return;
+    }
 
     setIsLoading(true);
     setError(null);
@@ -91,7 +95,7 @@ export const NotificationsPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [activeFilter, normalizedReadFilter, token]);
+  }, [activeFilter, authLoading, normalizedReadFilter, token]);
 
   useEffect(() => {
     loadNotifications();
@@ -140,23 +144,23 @@ export const NotificationsPage: React.FC = () => {
     const entityType = String(notification.entity_type || notification.entityType || '').toLowerCase();
 
     if (type.includes('order') || entityType === 'order') {
-      navigate('/seller/orders');
+      router.push('/seller/orders');
       return;
     }
 
     if (type.includes('message') || entityType === 'conversation') {
-      navigate('/seller/messages');
+      router.push('/seller/messages');
       return;
     }
 
     if (type.includes('inquiry') || entityType === 'inquiry') {
       const inqId = notification.notification_metadata?.inquiry_id || notification.metadata?.inquiryId || notification.entity_id || notification.entityId;
-      navigate(`/seller/inquiries${inqId ? `?id=${inqId}` : ''}`);
+      router.push(`/seller/inquiries${inqId ? `?id=${inqId}` : ''}`);
       return;
     }
 
     if (notification.notification_metadata?.url || notification.metadata?.url) {
-      navigate(notification.notification_metadata?.url || notification.metadata.url);
+      router.push(notification.notification_metadata?.url || notification.metadata.url);
     }
   };
 
@@ -253,7 +257,7 @@ export const NotificationsPage: React.FC = () => {
         className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-xs"
       >
         <Link
-          to="/seller/messages"
+          href="/seller/messages"
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-foreground/80 transition hover:bg-muted"
         >
           <MessageSquare size={14} className="text-primary" aria-hidden="true" />
@@ -261,7 +265,7 @@ export const NotificationsPage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/notifications"
+          href="/seller/notifications"
           aria-current="page"
           className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs transition"
         >
@@ -275,7 +279,7 @@ export const NotificationsPage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/inquiries"
+          href="/seller/inquiries"
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-foreground/80 transition hover:bg-muted"
         >
           <HelpCircle size={14} className="text-violet-600" aria-hidden="true" />

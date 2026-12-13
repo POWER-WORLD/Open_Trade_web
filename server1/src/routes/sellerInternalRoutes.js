@@ -1273,4 +1273,111 @@ router.post('/bookings/cancelled', async (req, res, next) => {
   }
 });
 
+// POST /api/internal/workforce/sync
+router.post('/workforce/sync', async (req, res, next) => {
+  try {
+    const {
+      event,
+      entity_type,
+      entity_id,
+      assignment_id,
+      seller_id,
+      shop_id,
+      worker_id,
+      worker_name,
+      status,
+      note,
+      otp_verified
+    } = req.body || {};
+
+    if (!entity_id || !status) {
+      return res.status(400).json({ status: 'error', message: 'entity_id and status are required' });
+    }
+
+    const normalizedStatus = String(status).trim().toLowerCase();
+    const ops = [];
+
+    if (entity_type === 'order') {
+      const shipmentStatusMap = {
+        assigned: 'pending',
+        accepted: 'pending',
+        picked_up: 'in_transit',
+        out_for_delivery: 'out_for_delivery',
+        reached_location: 'out_for_delivery',
+        delivered: 'delivered',
+        failed: 'failed',
+        rejected: 'failed'
+      };
+      const targetShipmentStatus = shipmentStatusMap[normalizedStatus] || 'in_transit';
+
+      ops.push(
+        (async () => {
+          const shipment = await Shipment.findOne({ order_id: String(entity_id) });
+          if (shipment) {
+            shipment.status = targetShipmentStatus;
+            shipment.tracking_history.push({
+              status: normalizedStatus,
+              location: worker_name ? `Agent: ${worker_name}` : 'Workforce Dispatch',
+              description: note || `Delivery status updated to ${normalizedStatus}${otp_verified ? ' (Buyer OTP verified)' : ''}.`,
+              timestamp: new Date()
+            });
+            await shipment.save();
+          }
+        })()
+      );
+    }
+
+    const recipientId = String(seller_id || shop_id || '').trim().toUpperCase();
+    if (recipientId && ['delivered', 'completed', 'failed'].includes(normalizedStatus)) {
+      ops.push(
+        (async () => {
+          try {
+            const { Notification } = await import('../modules/communication/communication.model.js');
+            const isOrder = entity_type === 'order';
+            await Notification.create({
+              notification_recipient_id: recipientId,
+              actor_id: String(worker_id || 'WORKFORCE'),
+              notification_type: isOrder ? 'order' : 'booking',
+              notification_title:
+                normalizedStatus === 'failed'
+                  ? `${isOrder ? 'Delivery' : 'Service'} Failed`
+                  : `${isOrder ? 'Order Delivered' : 'Service Completed'}`,
+              notification_content: `${isOrder ? 'Order' : 'Booking'} #${entity_id} marked ${normalizedStatus} by ${worker_name || worker_id || 'workforce'}${otp_verified ? ' with Buyer OTP verification' : ''}.`,
+              entity_type: isOrder ? 'order' : 'booking',
+              entity_id: String(entity_id),
+              notification_metadata: {
+                event,
+                entity_type,
+                entity_id,
+                assignment_id,
+                worker_id,
+                worker_name,
+                status: normalizedStatus,
+                otp_verified: Boolean(otp_verified)
+              }
+            });
+          } catch (notifErr) {
+            console.warn('[Workforce Sync] Non-fatal notification warning:', notifErr?.message || notifErr);
+          }
+        })()
+      );
+    }
+
+    if (seller_id) {
+      ops.push(delCached(`seller1:v1:dashboard:seller:${seller_id}`).catch(() => {}));
+    } else {
+      ops.push(delByPrefix('seller1:v1:dashboard:seller:').catch(() => {}));
+    }
+
+    await Promise.allSettled(ops);
+
+    res.json({
+      status: 'success',
+      message: 'Workforce status synced to seller backend'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;

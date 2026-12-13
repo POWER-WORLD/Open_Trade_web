@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Palmtree, AlertTriangle, CheckCircle, Power, ShieldAlert, Calendar } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -76,7 +78,7 @@ const CalendarHolidaysPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/calendar/hours">Working Hours</Link>
+            <Link href="/seller/calendar/hours">Working Hours</Link>
           </Button>
         }
       />

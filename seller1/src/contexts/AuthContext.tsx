@@ -1,3 +1,5 @@
+'use client';
+
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { apiRequest, clearApiCache, setUnauthorizedHandler } from '@/services/apiClient';
 import { normalizeRequiredCategories, normalizeSubcategories, normalizeTaxonomyValues } from '@/lib/taxonomy';

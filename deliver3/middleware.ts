@@ -4,6 +4,7 @@ import { detectPortalRole } from "@/lib/domain";
 
 const ROLE_COOKIE = "openatrade_role";
 const SESSION_COOKIE = "openatrade_session";
+const PASSWORD_CHANGE_COOKIE = "openatrade_must_change_password";
 
 function dashboardForRole(role: string | undefined): string {
   if (role === "delivery-agent") {
@@ -27,6 +28,7 @@ export function middleware(request: NextRequest) {
   // Read cookies for session
   const role = request.cookies.get(ROLE_COOKIE)?.value;
   const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const mustChangePassword = request.cookies.get(PASSWORD_CHANGE_COOKIE)?.value === "1";
   const isAuthenticated = Boolean(role && token);
 
   // Set request headers for downstream server components
@@ -35,6 +37,31 @@ export function middleware(request: NextRequest) {
     requestHeaders.set("x-portal-role", detectedRole);
   }
   requestHeaders.set("x-portal-host", host);
+
+  // 0. Forced first-time password update gate
+  if (pathname === "/update-password") {
+    if (!isAuthenticated) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      return NextResponse.redirect(url);
+    }
+    if (!mustChangePassword) {
+      const url = request.nextUrl.clone();
+      url.pathname = dashboardForRole(role);
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
+  }
+
+  if (isAuthenticated && mustChangePassword) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/update-password";
+    return NextResponse.redirect(url);
+  }
 
   // 1. Root page ("/") routing
   if (pathname === "/") {
@@ -128,6 +155,7 @@ export const config = {
     "/",
     "/login",
     "/login/:path*",
+    "/update-password",
     "/register",
     "/track",
     "/delivery/:path*",

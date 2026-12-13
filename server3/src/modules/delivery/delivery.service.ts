@@ -1,8 +1,11 @@
 import { queryOne } from '../../db/pool';
 import { getMongoDb } from '../../database/mongodb';
-import { buyerInternalClient } from '../../services/buyerClient';
+import { buyerInternalClient, sellerInternalClient } from '../../services/buyerClient';
 import { AppError } from '../../utils/appError';
 import { normalizeCategories, normalizeSubcategories } from '../../utils/taxonomy';
+import { mapOtpStatus, verifyCompletionOtp } from '../../utils/completionOtp';
+import { normalizeDeliveryStatusInput } from '../../utils/workforceStatus';
+import { dispatchCompletionOtp, verifyAndConsumeCompletionOtp } from '../workforce/workforceOtp.service';
 
 const DELIVERY_FLOW = [
   'placed',
@@ -30,7 +33,7 @@ const DELIVERY_TRANSITIONS: Record<string, string[]> = {
   reached_location: ['delivered', 'failed'],
   delivered: [],
   rejected: [],
-  failed: ['out_for_delivery'],
+  failed: ['out_for_delivery', 'reached_location'],
 };
 
 function buildWorkerFilter(agentIdentifier: string | number) {
@@ -144,6 +147,7 @@ function mapAssignmentSummary(doc: any) {
     delivery_estimated_time_minutes: doc.estimated_time_minutes ?? null,
     etaMinutes: doc.estimated_time_minutes ?? null,
     priority: String(doc.priority || 'medium'),
+    otpStatus: mapOtpStatus(doc),
     order_created_at: createdAt,
     createdAt,
     order_updated_at: updatedAt,
@@ -167,6 +171,7 @@ function mapAssignmentDetail(doc: any, liveOrder?: any) {
         ? 'submitted'
         : 'pending';
   const proofDoc = doc.proof && typeof doc.proof === 'object' ? doc.proof : {};
+  const otpStatus = mapOtpStatus(doc);
 
   return {
     ...mapAssignmentSummary(doc),
@@ -194,7 +199,9 @@ function mapAssignmentDetail(doc: any, liveOrder?: any) {
     proof: {
       delivery_proof_image_url: proofDoc.delivery_proof_image_url || proofDoc.photoUrl || null,
       photoUrl: proofDoc.delivery_proof_image_url || proofDoc.photoUrl || null,
-      otpRequired: Boolean(statusValue === 'reached_location' || statusValue === 'out_for_delivery'),
+      otpRequired: true,
+      otpDispatched: otpStatus.dispatched,
+      otpVerified: otpStatus.verified,
       signature_name: proofDoc.signature_name || proofDoc.signatureName || null,
       signatureName: proofDoc.signature_name || proofDoc.signatureName || null,
       note: proofDoc.delivery_proof_notes || proofDoc.note || null,
@@ -212,6 +219,7 @@ function mapAssignmentDetail(doc: any, liveOrder?: any) {
 function mapServer2StatusPayload(
   nextStatus: string,
   agentId: string,
+  agentName: string,
   isCod: boolean,
   notes?: string,
   codCollectedAmount?: number,
@@ -223,12 +231,14 @@ function mapServer2StatusPayload(
     delivery_id: string;
     actor_type: string;
     changed_by: string;
+    agent_name: string;
     message: string;
   } = {
     order_shipping_status: nextStatus,
     delivery_id: agentId,
     actor_type: 'delivery',
     changed_by: agentId,
+    agent_name: agentName,
     message: notes || `Delivery status updated to ${nextStatus}`,
   };
 
@@ -239,6 +249,7 @@ function mapServer2StatusPayload(
     payload.order_status = 'out_for_delivery';
     payload.order_shipping_status = 'near_destination';
   } else if (nextStatus === 'reached_location') {
+    payload.order_status = 'out_for_delivery';
     payload.order_shipping_status = 'near_destination';
   } else if (nextStatus === 'delivered') {
     payload.order_status = 'delivered';
@@ -251,6 +262,29 @@ function mapServer2StatusPayload(
   }
 
   return payload;
+}
+
+async function assertWorkerActive(agentIdStr: string) {
+  const db = getMongoDb();
+  const [pgAgent, mongoAgent] = await Promise.all([
+    queryOne<{ status: string }>(
+      'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 OR delivery_id = $1 LIMIT 1',
+      [agentIdStr],
+    ),
+    db.collection('delivery_agents').findOne(buildWorkerFilter(agentIdStr), {
+      projection: { status: 1, delivery_status: 1, deliver_agent_status: 1 },
+    }),
+  ]);
+
+  const workerStatus = String(
+    pgAgent?.status || mongoAgent?.deliver_agent_status || mongoAgent?.delivery_status || mongoAgent?.status || 'active',
+  ).toLowerCase();
+  if (['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(workerStatus)) {
+    throw new AppError(
+      403,
+      `Your delivery agent account is currently ${workerStatus}. Operational delivery actions are disabled.`,
+    );
+  }
 }
 
 export const deliveryService = {
@@ -285,11 +319,12 @@ export const deliveryService = {
     const andConditions: Record<string, unknown>[] = [buildWorkerFilter(agentIdentifier)];
 
     if (queryParams.status) {
-      if (queryParams.status === 'assigned') {
+      const normalized = normalizeDeliveryStatusInput(queryParams.status);
+      if (normalized === 'assigned') {
         andConditions.push({ delivery_status: { $in: ['assigned', 'pending'] } });
       } else {
         andConditions.push({
-          $or: [{ delivery_status: queryParams.status }, { assignment_status: queryParams.status }],
+          $or: [{ delivery_status: normalized }, { assignment_status: normalized }],
         });
       }
     }
@@ -346,42 +381,55 @@ export const deliveryService = {
     return mapAssignmentDetail(assignment, liveOrder);
   },
 
+  async requestCompletionOtp(agentIdentifier: string | number, order_id: string) {
+    const db = getMongoDb();
+    const agentIdStr = String(agentIdentifier).trim();
+    await assertWorkerActive(agentIdStr);
+
+    const assignment = await db.collection('delivery_assignments').findOne({
+      $and: [
+        buildWorkerFilter(agentIdStr),
+        { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
+      ],
+    });
+
+    if (!assignment) {
+      throw new AppError(404, 'Order not found for this agent.');
+    }
+
+    const currentStatus = String(assignment.delivery_status || assignment.assignment_status || 'assigned');
+    if (['delivered', 'rejected', 'cancelled'].includes(currentStatus)) {
+      throw new AppError(400, `Cannot request OTP when delivery status is "${currentStatus}".`);
+    }
+
+    return dispatchCompletionOtp({
+      domain: 'delivery',
+      assignment,
+      workerId: agentIdStr,
+      forceRegenerate: true,
+    });
+  },
+
   async updateOrderStatus(
     agentIdentifier: string | number,
     order_id: string,
-    nextStatus: string,
+    rawNextStatus: string,
     otp?: string,
     notes?: string,
     codCollectedAmount?: number,
   ) {
     const db = getMongoDb();
     const agentIdStr = String(agentIdentifier).trim();
+    const nextStatus = normalizeDeliveryStatusInput(rawNextStatus);
 
-    const [pgAgent, mongoAgent, assignment] = await Promise.all([
-      queryOne<{ status: string }>(
-        'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 OR delivery_id = $1 LIMIT 1',
-        [agentIdStr],
-      ),
-      db.collection('delivery_agents').findOne(buildWorkerFilter(agentIdStr), {
-        projection: { status: 1, delivery_status: 1, deliver_agent_status: 1 },
-      }),
-      db.collection('delivery_assignments').findOne({
-        $and: [
-          buildWorkerFilter(agentIdStr),
-          { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
-        ],
-      }),
-    ]);
+    await assertWorkerActive(agentIdStr);
 
-    const workerStatus = String(
-      pgAgent?.status || mongoAgent?.deliver_agent_status || mongoAgent?.delivery_status || mongoAgent?.status || 'active',
-    ).toLowerCase();
-    if (['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(workerStatus)) {
-      throw new AppError(
-        403,
-        `Your delivery agent account is currently ${workerStatus}. Operational delivery actions are disabled.`,
-      );
-    }
+    const assignment = await db.collection('delivery_assignments').findOne({
+      $and: [
+        buildWorkerFilter(agentIdStr),
+        { $or: [{ order_id }, { order_number: order_id }, { assignment_id: order_id }] },
+      ],
+    });
 
     if (!assignment) {
       throw new AppError(404, 'Order not found for this agent.');
@@ -397,12 +445,14 @@ export const deliveryService = {
       throw new AppError(400, `Invalid status transition from "${currentStatus}" to "${nextStatus}".`);
     }
 
+    let otpVerifiedAt: string | null = null;
     if (nextStatus === 'delivered') {
-      const expectedOtp = String(assignment.delivery_otp || '').trim();
-      const providedOtp = String(otp || '').trim();
-      if (!providedOtp || (expectedOtp && providedOtp !== expectedOtp)) {
-        throw new AppError(400, 'Invalid or missing delivery OTP.');
-      }
+      const verified = await verifyAndConsumeCompletionOtp({
+        domain: 'delivery',
+        assignment,
+        providedOtp: otp,
+      });
+      otpVerifiedAt = verified.verifiedAt;
     }
 
     const nowIso = new Date().toISOString();
@@ -437,6 +487,11 @@ export const deliveryService = {
       [`${nextStatus}_at`]: nowIso,
     };
 
+    if (otpVerifiedAt) {
+      setFields.completion_otp_verified_at = otpVerifiedAt;
+      setFields['proof.otp_confirmed'] = true;
+    }
+
     if (notes) {
       setFields.workload_notes = notes;
     }
@@ -447,20 +502,71 @@ export const deliveryService = {
       setFields.cod_settlement_status = resolvedCodCollected > 0 ? 'submitted' : assignment.cod_settlement_status;
     }
 
-    await db.collection('delivery_assignments').updateOne(
-      { _id: assignment._id },
-      { $set: setFields },
-    );
+    const updateOp: Record<string, unknown> = { $set: setFields };
+    if (otpVerifiedAt) {
+      updateOp.$unset = {
+        completion_otp_hash: '',
+        completion_otp_salt: '',
+        delivery_otp: '',
+      };
+    }
+
+    await db.collection('delivery_assignments').updateOne({ _id: assignment._id }, updateOp);
+
+    // Auto-dispatch Buyer Completion OTP upon arrival at destination
+    if (nextStatus === 'reached_location') {
+      await dispatchCompletionOtp({
+        domain: 'delivery',
+        assignment,
+        workerId: agentIdStr,
+        forceRegenerate: false,
+      });
+    }
 
     const canonicalOrderId = String(assignment.order_id || order_id);
+    const workerName = String(assignment.worker_name || 'Delivery Agent');
     const server2Payload = mapServer2StatusPayload(
       nextStatus,
       agentIdStr,
+      workerName,
       isCod,
       notes,
       resolvedCodCollected,
     );
-    const syncRes = await buyerInternalClient.updateOrderStatus(canonicalOrderId, server2Payload);
+
+    const [syncRes] = await Promise.all([
+      buyerInternalClient.updateOrderStatus(canonicalOrderId, server2Payload),
+      sellerInternalClient.syncWorkforceEvent({
+        event: 'delivery_status_updated',
+        entity_type: 'order',
+        entity_id: canonicalOrderId,
+        assignment_id: String(assignment.assignment_id || ''),
+        seller_id: assignment.seller_id ? String(assignment.seller_id) : undefined,
+        shop_id: assignment.shop_id ? String(assignment.shop_id) : undefined,
+        worker_id: agentIdStr,
+        worker_name: workerName,
+        status: nextStatus,
+        note: notes,
+        otp_verified: Boolean(otpVerifiedAt),
+      }),
+      ...(nextStatus === 'delivered'
+        ? [
+            buyerInternalClient.sendNotification({
+              buyer_id: assignment.buyer_id ? String(assignment.buyer_id) : undefined,
+              notification_type: 'order_status',
+              actor_id: agentIdStr,
+              notification_title: `Order ${assignment.order_number || canonicalOrderId} Delivered`,
+              notification_content: `Your order has been delivered and verified by ${workerName}.`,
+              entity_type: 'order',
+              entity_id: canonicalOrderId,
+              order_id: canonicalOrderId,
+              order_number: String(assignment.order_number || canonicalOrderId),
+              agent_id: agentIdStr,
+              agent_name: workerName,
+            }),
+          ]
+        : []),
+    ]);
 
     if (nextStatus === 'delivered') {
       await db.collection('delivery_agents').updateOne(buildWorkerFilter(agentIdStr), {
@@ -500,9 +606,12 @@ export const deliveryService = {
       throw new AppError(404, 'Order not found for this agent.');
     }
 
-    const expectedOtp = String(assignment.delivery_otp || '').trim();
-    if (payload.otp && expectedOtp && String(payload.otp).trim() !== expectedOtp) {
-      throw new AppError(400, 'Invalid delivery OTP provided.');
+    if (payload.otp) {
+      const assignmentId = String(assignment.assignment_id || assignment.assignmentId || assignment._id);
+      const check = verifyCompletionOtp(assignmentId, payload.otp, assignment);
+      if (!check.valid) {
+        throw new AppError(400, check.message || 'Invalid delivery OTP provided.');
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -703,11 +812,7 @@ export const deliveryService = {
       }
     }
 
-    return {
-      total,
-      pendingCod,
-      settlements,
-    };
+    return { total, pendingCod, settlements };
   },
 
   async getPerformance(agentIdentifier: string | number) {
@@ -757,7 +862,15 @@ export const deliveryService = {
   async getProfile(agentIdentifier: string | number) {
     const db = getMongoDb();
     const agent = await db.collection('delivery_agents').findOne(buildWorkerFilter(agentIdentifier), {
-      projection: { passwordHash: 0, password_hash: 0, hashedPassword: 0, password: 0, temporaryPassword: 0 },
+      projection: {
+        passwordHash: 0,
+        password_hash: 0,
+        hashedPassword: 0,
+        password: 0,
+        temporaryPassword: 0,
+        tempPasswordHash: 0,
+        consumedTempPasswordHash: 0,
+      },
     });
 
     if (!agent) {

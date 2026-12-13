@@ -15,7 +15,7 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:migrate": "prisma migrate dev",
-    "test": "node --test -r ts-node/register/transpile-only src/tests/orderLifecycle.test.ts src/tests/performanceOptimizations.test.ts"
+    "test": "node --test -r ts-node/register/transpile-only src/tests/orderLifecycle.test.ts src/tests/performanceOptimizations.test.ts src/tests/notificationOtpContract.test.ts"
   },
   "keywords": [],
   "author": "",

@@ -1,4 +1,5 @@
 import type { OpsRole } from "@/types/auth";
+import type { OtpStatus } from "@/types/workforce";
 
 export type ServiceBookingStatus =
   | "booked"
@@ -9,6 +10,7 @@ export type ServiceBookingStatus =
   | "reached_location"
   | "service_started"
   | "in_progress"
+  | "ready_for_completion"
   | "paused"
   | "completed"
   | "cancelled"
@@ -72,6 +74,7 @@ export interface ServiceBookingSummary {
   estimatedDurationMinutes: number;
   paymentType: ServicePaymentType;
   priority: ServicePriority;
+  otpStatus?: OtpStatus;
   createdAt: string;
   updatedAt: string;
   rating?: number | null;

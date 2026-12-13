@@ -126,5 +126,7 @@ export interface ApplicationLoginResult {
   name: string;
   email: string;
   mustChangePassword?: boolean;
+  passwordResetRequired?: boolean;
+  tokenScope?: "password_reset_only" | "full_access";
   isTemporaryPassword?: boolean;
 }

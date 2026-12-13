@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -42,7 +44,7 @@ import {
 } from 'lucide-react';
 
 const PortfolioPage: React.FC = () => {
-  const navigate = useNavigate();
+  const router = useRouter();
   const { token } = useAuth() as any;
 
   const [portfolio, setPortfolio] = useState<PortfolioData>({
@@ -268,7 +270,7 @@ const PortfolioPage: React.FC = () => {
           {/* Dedicated Subpage Link */}
           {activeTab === 'samples' && (
             <button
-              onClick={() => navigate('/seller/portfolio/samples')}
+              onClick={() => router.push('/seller/portfolio/samples')}
               className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
             >
               <span>Manage All Samples</span> <ArrowRight className="h-4 w-4" />
@@ -277,7 +279,7 @@ const PortfolioPage: React.FC = () => {
 
           {activeTab === 'certifications' && (
             <button
-              onClick={() => navigate('/seller/portfolio/certifications')}
+              onClick={() => router.push('/seller/portfolio/certifications')}
               className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
             >
               <span>Manage All Certifications</span> <ArrowRight className="h-4 w-4" />
@@ -286,7 +288,7 @@ const PortfolioPage: React.FC = () => {
 
           {activeTab === 'experience' && (
             <button
-              onClick={() => navigate('/seller/portfolio/experience')}
+              onClick={() => router.push('/seller/portfolio/experience')}
               className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
             >
               <span>Manage All Experience</span> <ArrowRight className="h-4 w-4" />

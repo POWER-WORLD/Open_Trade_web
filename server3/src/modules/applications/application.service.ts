@@ -272,23 +272,30 @@ export const applicationService = {
       if (!application) throw new AppError(404, 'Application not found');
 
       const empId = application.employeeId;
-      let mustChangePassword = application.mustChangePassword ?? (Boolean(application.temporaryPassword));
-      let isTemporaryPassword = application.isTemporaryPassword ?? Boolean(application.temporaryPassword);
+      let mustChangePassword = application.mustChangePassword ?? false;
+      let isTemporaryPassword = application.isTemporaryPassword ?? false;
+      let tempPasswordUsed = application.tempPasswordUsed ?? false;
 
       if (empId) {
         const workerCol = application.role === 'delivery-agent' || delivery ? 'delivery_agents' : 'service_executors';
         const idKey = application.role === 'delivery-agent' || delivery ? 'delivery_id' : 'operator_id';
         const worker = await db.collection(workerCol).findOne(
           { $or: [{ employeeId: empId }, { [idKey]: empId }] },
-          { projection: { mustChangePassword: 1 } },
+          { projection: { mustChangePassword: 1, must_change_password: 1, tempPasswordUsed: 1 } },
         );
-        if (worker && worker.mustChangePassword === false) {
-          mustChangePassword = false;
-          isTemporaryPassword = false;
+        if (worker) {
+          if (worker.mustChangePassword === false || worker.must_change_password === false) {
+            mustChangePassword = false;
+            isTemporaryPassword = false;
+          } else if (worker.mustChangePassword === true || worker.must_change_password === true) {
+            mustChangePassword = true;
+            isTemporaryPassword = true;
+          }
+          if (worker.tempPasswordUsed !== undefined) {
+            tempPasswordUsed = Boolean(worker.tempPasswordUsed);
+          }
         }
       }
-
-      const activeTempPassword = mustChangePassword === true ? (application.temporaryPassword ?? null) : null;
 
       return {
         applicationNumber: String(application.applicationId || application.applicationNumber || ''),
@@ -301,9 +308,10 @@ export const applicationService = {
         status: String(application.status || 'pending'),
         employeeId: application.employeeId ?? null,
         activatedAt: application.activatedAt ?? null,
-        temporaryPassword: activeTempPassword,
+        temporaryPassword: null,
         mustChangePassword: Boolean(mustChangePassword),
         isTemporaryPassword: Boolean(isTemporaryPassword),
+        tempPasswordUsed: Boolean(tempPasswordUsed),
         rejectedReason: application.rejectionReason ?? application.rejectedReason ?? null,
         logs: Array.isArray(application.logs) ? application.logs : [],
       };

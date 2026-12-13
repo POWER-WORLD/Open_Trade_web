@@ -1,5 +1,7 @@
+'use client';
+
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -20,7 +22,7 @@ const ProductCartPage: React.FC = () => {
         subtitle="Track incomplete checkouts and follow up on uncompleted storefront sessions."
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/analytics/products" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/analytics/products" className="inline-flex items-center gap-1.5">
               Product Performance
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -79,10 +81,10 @@ const ProductCartPage: React.FC = () => {
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Button asChild variant="outline" size="sm" className="rounded-xl">
-                <Link to="/seller/orders">View Orders</Link>
+                <Link href="/seller/orders">View Orders</Link>
               </Button>
               <Button asChild size="sm" className="rounded-xl">
-                <Link to="/seller/promotions/coupons">Create Recovery Coupon</Link>
+                <Link href="/seller/promotions/coupons">Create Recovery Coupon</Link>
               </Button>
             </div>
           </div>

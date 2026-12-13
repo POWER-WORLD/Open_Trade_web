@@ -1,34 +1,26 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
-import AppShell from "@/components/layout/AppShell";
 import type { NotificationRailItem } from "@/components/layout/NotificationRail";
 import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
+import WorkforcePortalShell from "@/components/layout/WorkforcePortalShell";
 import { executorNavigation } from "@/constants/navigation";
-import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { normalizeCategories, normalizeSubcategories } from "@/lib/taxonomy";
-import { useAuthStore } from "@/store/authStore";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 const CLOSED_BOOKING_STATUSES = new Set(["completed", "cancelled", "rejected", "failed"]);
 const PAUSED_OR_FAILED_STATUSES = new Set(["cancelled", "rejected", "failed", "rescheduled"]);
 
 export default function ExecutorShell({ children }: { children: ReactNode }) {
-  const { token, ready } = useServiceExecutorSession();
-  const hydrateSession = useAuthStore((state) => state.hydrateSession);
   const bookings = useServiceExecutionStore((state) => state.bookings);
   const serviceNotifications = useServiceExecutionStore((state) => state.notifications);
   const fetchNotifications = useServiceExecutionStore((state) => state.fetchNotifications);
 
-  useEffect(() => {
-    if (!ready || !token) {
-      return;
-    }
-    void hydrateSession(token);
+  const handleAuthenticated = useCallback(() => {
     void fetchNotifications();
-  }, [fetchNotifications, hydrateSession, ready, token]);
+  }, [fetchNotifications]);
 
   const { summary, activeCount } = useMemo(() => {
     let active = 0;
@@ -64,7 +56,7 @@ export default function ExecutorShell({ children }: { children: ReactNode }) {
   }, [serviceNotifications]);
 
   return (
-    <AppShell
+    <WorkforcePortalShell
       role="service-executor"
       navItems={executorNavigation}
       summary={summary}
@@ -72,9 +64,10 @@ export default function ExecutorShell({ children }: { children: ReactNode }) {
       activeLabel="active services"
       notificationTitle="Service Alerts"
       notificationItems={notificationItems}
+      onAuthenticated={handleAuthenticated}
     >
       {children}
-    </AppShell>
+    </WorkforcePortalShell>
   );
 }
 

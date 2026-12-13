@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ShieldCheck, Store, Zap } from 'lucide-react';
 import { OpenedTradeLogo } from '@/components/ui/OpenedTradeLogo';
 import { cn } from '@/lib/utils';
@@ -94,7 +94,7 @@ export const SellerAuthLayout: React.FC<SellerAuthLayoutProps> = ({
               <OpenedTradeLogo size="md" href="/seller/login" />
             </div>
             <Link
-              to={topActionTo}
+              href={topActionTo}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900"
             >
               {topActionLabel}

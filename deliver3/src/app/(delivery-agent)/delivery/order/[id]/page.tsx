@@ -10,10 +10,12 @@ import { DeliveryProofUploader } from "@/components/delivery/DeliveryProofUpload
 import { DeliveryStatusBadge } from "@/components/delivery/DeliveryStatusBadge";
 import { DeliveryTrackingPanel } from "@/components/delivery/DeliveryTrackingPanel";
 import { DeliveryTimelineCard } from "@/components/delivery/DeliveryTimelineCard";
+import { TaskStageStepper } from "@/components/workforce/TaskStageStepper";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import { DELIVERY_PRIMARY_STAGES } from "@/constants/delivery";
 import { useDeliverySession } from "@/hooks/useDeliverySession";
 import { useDeliveryStore } from "@/store/deliveryStore";
 
@@ -41,15 +43,33 @@ export default function DeliveryOrderDetailPage() {
   const router = useRouter();
   const orderId = params?.id ?? "";
   const { token, ready } = useDeliverySession();
-  const { activeOrder, fetchOrder, updateLocation, updateStatus, uploadProof, status, error } = useDeliveryStore(
+  const {
+    activeOrder,
+    fetchOrder,
+    updateLocation,
+    updateStatus,
+    requestCompletionOtp,
+    completeWithOtp,
+    uploadProof,
+    status,
+    actionBusy,
+    otpBusy,
+    error,
+    otpError,
+  } = useDeliveryStore(
     useShallow((state) => ({
       activeOrder: state.activeOrder,
       fetchOrder: state.fetchOrder,
       updateLocation: state.updateLocation,
       updateStatus: state.updateStatus,
+      requestCompletionOtp: state.requestCompletionOtp,
+      completeWithOtp: state.completeWithOtp,
       uploadProof: state.uploadProof,
       status: state.status,
+      actionBusy: state.actionBusy,
+      otpBusy: state.otpBusy,
       error: state.error,
+      otpError: state.otpError,
     }))
   );
 
@@ -121,6 +141,13 @@ export default function DeliveryOrderDetailPage() {
         <p className="text-xs text-slate-600">Delivery address: {formatAddress(activeOrder.deliveryAddress)}</p>
       </Card>
 
+      <TaskStageStepper
+        title="Delivery Lifecycle"
+        stages={DELIVERY_PRIMARY_STAGES}
+        currentStatus={activeOrder.status}
+        timeline={activeOrder.timeline}
+      />
+
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-4">
           <DeliveryTimelineCard steps={activeOrder.timeline} />
@@ -168,14 +195,14 @@ export default function DeliveryOrderDetailPage() {
           <DeliveryProofUploader
             proof={activeOrder.proof}
             onSubmit={(payload) => token && void uploadProof(token, activeOrder.order_id, payload)}
-            busy={status === "loading"}
+            busy={status === "loading" || actionBusy}
           />
         </div>
 
         <div className="space-y-4">
           {activeOrder.paymentType === "cod" ? <CODSummaryCard summary={activeOrder.codSummary} /> : null}
           <DeliveryTrackingPanel
-            busy={status === "loading"}
+            busy={status === "loading" || actionBusy}
             onSendLocation={(coords) =>
               token &&
               void updateLocation(token, {
@@ -188,8 +215,23 @@ export default function DeliveryOrderDetailPage() {
           />
           <DeliveryActionPanel
             order={activeOrder}
-            onAction={(statusValue, payload) => token && void updateStatus(token, activeOrder.order_id, { status: statusValue, ...payload })}
-            busy={status === "loading"}
+            onAction={(statusValue, payload) =>
+              token && void updateStatus(token, activeOrder.order_id, { status: statusValue, ...payload })
+            }
+            onRequestOtp={() =>
+              token ? requestCompletionOtp(token, activeOrder.order_id) : Promise.reject(new Error("Authentication required"))
+            }
+            onCompleteWithOtp={(payload) =>
+              token
+                ? completeWithOtp(token, activeOrder.order_id, {
+                    ...payload,
+                    photoUrl: activeOrder.proof.delivery_proof_image_url ?? activeOrder.proof.photoUrl ?? undefined,
+                  })
+                : Promise.reject(new Error("Authentication required"))
+            }
+            actionBusy={actionBusy}
+            otpBusy={otpBusy}
+            otpError={otpError}
             sticky
           />
           <Card className="space-y-2">

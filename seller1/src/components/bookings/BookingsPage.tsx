@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import toast from 'react-hot-toast';
 import { Helmet } from 'react-helmet-async';
@@ -251,8 +252,8 @@ function normalizeResponse(response: BookingApiResponse): { bookings: Booking[];
 
 
 export const BookingsPage: React.FC = () => {
-  const { token } = useAuth();
-  const navigate = useNavigate();
+  const { token, loading: authLoading } = useAuth();
+  const router = useRouter();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [stats, setStats] = useState<BookingStats | null>(null);
@@ -265,7 +266,10 @@ export const BookingsPage: React.FC = () => {
   const [assigningBookingId, setAssigningBookingId] = useState<string | null>(null);
 
   const fetchBookings = useCallback(async (): Promise<void> => {
-    if (!token) return;
+    if (!token) {
+      if (!authLoading) setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
@@ -292,7 +296,7 @@ export const BookingsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [filters.executor, filters.paymentStatus, filters.search, filters.status, pagination.limit, pagination.page, token]);
+  }, [authLoading, filters.executor, filters.paymentStatus, filters.search, filters.status, pagination.limit, pagination.page, token]);
 
   useEffect(() => {
     void fetchBookings();
@@ -376,7 +380,7 @@ export const BookingsPage: React.FC = () => {
           isRefreshing={loading}
           actions={
             <Button asChild variant="outline" size="sm" className="rounded-xl">
-              <Link to="/seller/calendar/view" className="inline-flex items-center gap-1.5">
+              <Link href="/seller/calendar/view" className="inline-flex items-center gap-1.5">
                 <Calendar className="h-4 w-4" aria-hidden="true" />
                 Calendar View
               </Link>
@@ -620,7 +624,7 @@ export const BookingsPage: React.FC = () => {
     <div className="flex w-full max-w-[170px] items-center gap-2">
       <button
         type="button"
-        onClick={() => navigate(`/seller/bookings/${booking.id}`)}
+        onClick={() => router.push(`/seller/bookings/${booking.id}`)}
         aria-label={`View details for booking ${booking.id.slice(0, 8).toUpperCase()}`}
         className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground shadow-sm transition-all hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
         title="View Details"

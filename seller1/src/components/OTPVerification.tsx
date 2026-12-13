@@ -1,52 +1,74 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   clearPendingRegistration,
   readPendingRegistration,
   useAuth,
   writePendingRegistration,
 } from '@/contexts/AuthContext';
+import {
+  clearNavigationState,
+  getNavigationState,
+  NAV_STATE_KEYS,
+  type VerifyEmailNavigationState,
+} from '@/lib/navigation-state';
 import { Button } from '@/components/ui/button';
 import { OTPInput } from '@/components/ui/otp-input';
 import { useToast } from '@/components/ui/use-toast';
 import { Mail, CheckCircle2, RefreshCw, LogIn, Edit2 } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 
-interface LocationState {
-  email?: string;
-  pendingToken?: string;
-}
-
 export const OTPVerification: React.FC = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { verifyOTP, currentUser } = useAuth();
   const { toast } = useToast();
 
-  const state = location.state as LocationState | null;
-  const storedPending = readPendingRegistration();
-  const initialEmail = String(
-    state?.email || storedPending?.email || currentUser?.seller_email || currentUser?.email || ''
-  ).trim();
-  const initialPendingToken =
-    state?.pendingToken ||
-    (storedPending?.pendingToken &&
-    storedPending.email &&
-    storedPending.email.toLowerCase() === initialEmail.toLowerCase()
-      ? storedPending.pendingToken
-      : undefined);
+  const queryEmail = (searchParams?.get('email') || '').trim();
 
-  const [email, setEmail] = useState<string>(initialEmail);
-  const [registeredEmail, setRegisteredEmail] = useState<string>(initialEmail);
-  const [pendingToken, setPendingToken] = useState<string | undefined>(initialPendingToken);
-  const [isEditingEmail, setIsEditingEmail] = useState<boolean>(!initialEmail);
+  const [email, setEmail] = useState<string>(queryEmail);
+  const [registeredEmail, setRegisteredEmail] = useState<string>(queryEmail);
+  const [pendingToken, setPendingToken] = useState<string | undefined>(undefined);
+  const [isEditingEmail, setIsEditingEmail] = useState<boolean>(!queryEmail);
   const [otp, setOtp] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isResending, setIsResending] = useState<boolean>(false);
   const [countdown, setCountdown] = useState<number>(60);
   const [canResend, setCanResend] = useState<boolean>(false);
+
+  // Hydrate email and pendingToken safely on client mount from navigation state or session storage
+  useEffect(() => {
+    const navState = getNavigationState<VerifyEmailNavigationState>(NAV_STATE_KEYS.VERIFY_EMAIL);
+    const storedPending = readPendingRegistration();
+    const resolvedEmail = String(
+      navState?.email ||
+        queryEmail ||
+        storedPending?.email ||
+        currentUser?.seller_email ||
+        currentUser?.email ||
+        ''
+    ).trim();
+
+    const resolvedPendingToken =
+      navState?.pendingToken ||
+      (storedPending?.pendingToken &&
+      storedPending.email &&
+      storedPending.email.toLowerCase() === resolvedEmail.toLowerCase()
+        ? storedPending.pendingToken
+        : undefined);
+
+    if (resolvedEmail) {
+      setEmail((prev) => prev || resolvedEmail);
+      setRegisteredEmail((prev) => prev || resolvedEmail);
+      setIsEditingEmail(false);
+    }
+    if (resolvedPendingToken) {
+      setPendingToken((prev) => prev || resolvedPendingToken);
+    }
+  }, [currentUser, queryEmail]);
 
   const getMatchingPendingToken = (targetEmail: string): string | undefined => {
     if (!pendingToken || !registeredEmail) return undefined;
@@ -56,9 +78,9 @@ export const OTPVerification: React.FC = () => {
   // If seller is already logged in and verified, redirect directly to dashboard
   useEffect(() => {
     if (currentUser?.email_verified || currentUser?.seller_verification_status === 'verified') {
-      navigate('/seller/dashboard', { replace: true });
+      router.replace('/seller/dashboard');
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, router]);
 
   // Resend countdown timer
   useEffect(() => {
@@ -104,13 +126,14 @@ export const OTPVerification: React.FC = () => {
       });
 
       clearPendingRegistration();
+      clearNavigationState(NAV_STATE_KEYS.VERIFY_EMAIL);
 
       toast({
         title: 'Email Verified Successfully!',
         description: 'Your seller account has been verified. Welcome to OpenedTrade!'
       });
 
-      navigate('/seller/dashboard', { replace: true });
+      router.replace('/seller/dashboard');
     } catch (error) {
       toast({
         title: 'Verification Failed',
@@ -266,7 +289,7 @@ export const OTPVerification: React.FC = () => {
           </button>
 
           <Link
-            to="/seller/login"
+            href="/seller/login"
             className="inline-flex items-center gap-1 font-medium text-slate-500 transition hover:text-slate-800"
           >
             <LogIn size={13} />

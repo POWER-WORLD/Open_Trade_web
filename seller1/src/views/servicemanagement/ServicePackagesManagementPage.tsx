@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Search, PencilLine, Save, Plus, Trash2 } from 'lucide-react';

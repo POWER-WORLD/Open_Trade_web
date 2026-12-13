@@ -157,6 +157,9 @@ export type BuyerOrder = {
   seller_id: string;
   shop_id?: string | null;
   delivery_id?: string | null;
+  delivery_otp?: string | null;
+  delivery_otp_expires_at?: string | null;
+  delivery_agent_name?: string | null;
   order_total_amount: number;
   order_status: string;
   order_payment_method: string;
@@ -198,6 +201,9 @@ export type BuyerOrderTracking = {
   order_status: string;
   order_shipping_status: string;
   delivery_id?: string | null;
+  delivery_otp?: string | null;
+  delivery_otp_expires_at?: string | null;
+  delivery_agent_name?: string | null;
   timeline?: TrackingTimelineStep[];
   milestones?: Array<{
     key: string;
@@ -229,6 +235,10 @@ export type BuyerBooking = {
   status: string;
   payment_status: string;
   completion_status: string;
+  service_otp?: string | null;
+  service_otp_expires_at?: string | null;
+  executor_name?: string | null;
+  executor_phone?: string | null;
   booking_created_at: string;
   booking_updated_at: string;
 };

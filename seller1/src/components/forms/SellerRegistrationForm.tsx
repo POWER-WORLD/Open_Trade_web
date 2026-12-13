@@ -4,7 +4,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
+import {
+  NAV_STATE_KEYS,
+  setNavigationState,
+  type VerifyEmailNavigationState,
+} from '@/lib/navigation-state';
 import {
   ChevronLeft,
   ChevronRight,
@@ -295,7 +300,7 @@ export const SellerRegistrationForm: React.FC = () => {
   const [newCategoriesInput, setNewCategoriesInput] = useState('');
   const [newSubcategoriesInput, setNewSubcategoriesInput] = useState('');
 
-  const navigate = useNavigate();
+  const router = useRouter();
   const { register: registerSeller } = useAuth();
   const { toast } = useToast();
 
@@ -578,12 +583,14 @@ export const SellerRegistrationForm: React.FC = () => {
             : 'Please check your email for the verification code.',
       });
 
-      navigate('/seller/verify', {
-        state: {
-          email: resolvedEmail,
-          ...(pendingToken ? { pendingToken } : {}),
-        },
+      setNavigationState<VerifyEmailNavigationState>(NAV_STATE_KEYS.VERIFY_EMAIL, {
+        email: resolvedEmail,
+        ...(pendingToken ? { pendingToken } : {}),
       });
+      const verifyUrl = resolvedEmail
+        ? `/seller/verify?email=${encodeURIComponent(resolvedEmail)}`
+        : '/seller/verify';
+      router.push(verifyUrl);
     } catch (error) {
       toast({
         title: 'Registration Failed',

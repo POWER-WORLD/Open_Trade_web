@@ -5,6 +5,7 @@ import {
   deliveryParamsSchema,
   orderParamsSchema,
   deliveryStatusSchema,
+  deliveryCompleteSchema,
   paginationSchema,
   deliveryListSchema,
   deliveryProofSchema,
@@ -64,6 +65,48 @@ export async function updateOrderStatusController(req: Request, res: Response, n
   }
 }
 
+export async function requestDeliveryOtpController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const delivery_id = getDeliveryId(req);
+    const params = orderParamsSchema.parse(req.params);
+    const order_id = (params.order_id || params.id)!;
+    const result = await deliveryService.requestCompletionOtp(delivery_id, order_id);
+    sendSuccess(res, 200, 'Buyer completion OTP dispatched.', result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function completeDeliveryOrderController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const delivery_id = getDeliveryId(req);
+    const params = orderParamsSchema.parse(req.params);
+    const order_id = (params.order_id || params.id)!;
+    const payload = deliveryCompleteSchema.parse(req.body);
+
+    if (payload.photoUrl || payload.delivery_proof_image_url || payload.signatureName || payload.signature_name) {
+      await deliveryService.saveProof(delivery_id, order_id, {
+        photoUrl: payload.delivery_proof_image_url || payload.photoUrl,
+        signatureName: payload.signature_name || payload.signatureName,
+        note: payload.notes,
+      });
+    }
+
+    const codCollectedAmount = payload.payment_cod_collected_amount ?? payload.codCollectedAmount;
+    const updated = await deliveryService.updateOrderStatus(
+      delivery_id,
+      order_id,
+      'delivered',
+      payload.otp,
+      payload.notes,
+      codCollectedAmount,
+    );
+    sendSuccess(res, 200, 'Delivery verified and completed.', { order: updated });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function pingLocationController(req: Request, res: Response, next: NextFunction) {
   try {
     const delivery_id = getDeliveryId(req);
@@ -116,11 +159,10 @@ export async function getDeliveryOrderController(req: Request, res: Response, ne
     const params = orderParamsSchema.parse(req.params);
     const order_id = (params.order_id || params.id)!;
 
-    // Backward-compatible dispatch when legacy callers invoke GET /orders/:agent_id
     if (
       order_id === req.auth?.employeeId ||
       order_id === String(delivery_id) ||
-      /^DLV-/i.test(order_id)
+      /^DLV-(?!ASG-)/i.test(order_id)
     ) {
       if (order_id !== req.auth?.employeeId && order_id !== String(delivery_id)) {
         throw new AppError(403, 'You can only access your assigned orders.');
@@ -200,7 +242,7 @@ export async function updateDeliveryProfileController(req: Request, res: Respons
 export async function deliveryLoginController(req: Request, res: Response, next: NextFunction) {
   try {
     const payload = deliveryLoginSchema.parse(req.body);
-    const identifier = payload.delivery_id || payload.employee_id!;
+    const identifier = (payload.delivery_id || payload.employee_id || payload.email)!;
     const user = await authService.authenticate('delivery_person', identifier, payload.password);
     const token = authService.issueToken(user);
     const mustChange = Boolean(user.mustChangePassword);
@@ -209,6 +251,8 @@ export async function deliveryLoginController(req: Request, res: Response, next:
       token,
       mustChangePassword: mustChange,
       must_change_password: mustChange,
+      passwordResetRequired: mustChange,
+      tokenScope: user.tokenScope,
       user: {
         role: user.role,
         delivery_id: user.delivery_id || user.employeeId,
@@ -218,10 +262,13 @@ export async function deliveryLoginController(req: Request, res: Response, next:
         employee_id: user.employeeId,
         name: user.name,
         email: user.email,
+        status: user.status,
         shop_id: user.shop_id ?? null,
         shop_name: user.shop_name ?? null,
         mustChangePassword: mustChange,
         must_change_password: mustChange,
+        passwordResetRequired: mustChange,
+        tokenScope: user.tokenScope,
       },
     });
   } catch (error) {

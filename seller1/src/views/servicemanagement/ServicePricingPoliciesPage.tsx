@@ -1,7 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+'use client';
+
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Search, PencilLine, Save } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useSearchParams } from 'next/navigation';
+import {
+  NAV_STATE_KEYS,
+  clearNavigationState,
+  getNavigationState,
+  type ServicePricingHighlightNavigationState
+} from '@/lib/navigation-state';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -63,8 +71,8 @@ interface ServicePricingRow {
   status?: string;
 }
 
-const ServicePricingPoliciesPage: React.FC = () => {
-  const location = useLocation();
+const ServicePricingPoliciesPageContent: React.FC = () => {
+  const searchParams = useSearchParams();
   const { token } = useAuth();
   const [loading, setLoading] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -75,37 +83,48 @@ const ServicePricingPoliciesPage: React.FC = () => {
   const [formState, setFormState] = useState(DEFAULT_FORM_STATE);
   const [saving, setSaving] = useState(false);
   const [preselectHandled, setPreselectHandled] = useState(false);
+  const [navHighlightState, setNavHighlightState] = useState<ServicePricingHighlightNavigationState | null>(null);
+  const [navStateResolved, setNavStateResolved] = useState(false);
+
+  useEffect(() => {
+    const stored = getNavigationState<ServicePricingHighlightNavigationState>(
+      NAV_STATE_KEYS.SERVICE_PRICING_HIGHLIGHT
+    );
+    if (stored) {
+      setNavHighlightState(stored);
+      clearNavigationState(NAV_STATE_KEYS.SERVICE_PRICING_HIGHLIGHT);
+    }
+    setNavStateResolved(true);
+  }, []);
 
   const routeServiceIds = useMemo(() => {
-    const query = new URLSearchParams(location.search);
-    return [query.get('service_id'), query.get('alt_service_id')]
+    return [searchParams.get('service_id'), searchParams.get('alt_service_id')]
       .map((item) => String(item || '').trim())
       .filter(Boolean);
-  }, [location.search]);
+  }, [searchParams]);
 
-  const preselectedServiceName =
-    (location.state && typeof location.state === 'object' && location.state.highlight_service_name) || '';
+  const preselectedServiceName = navHighlightState?.highlight_service_name || '';
 
   const preselectedServiceIds = useMemo(() => {
-    if (!location.state || typeof location.state !== 'object') {
+    if (!navHighlightState) {
       return [...new Set(routeServiceIds)];
     }
 
-    const stateIds = Array.isArray(location.state.highlight_service_ids)
-      ? location.state.highlight_service_ids
+    const stateIds = Array.isArray(navHighlightState.highlight_service_ids)
+      ? navHighlightState.highlight_service_ids
       : [];
 
     const mergedIds = [
       ...stateIds,
-      location.state.highlight_service_id,
-      location.state.highlight_service_alt_id,
+      navHighlightState.highlight_service_id,
+      navHighlightState.highlight_service_alt_id,
       ...routeServiceIds
     ]
       .map((item) => String(item || '').trim())
       .filter(Boolean);
 
     return [...new Set(mergedIds)];
-  }, [location.state, routeServiceIds]);
+  }, [navHighlightState, routeServiceIds]);
 
   const preselectedServiceId = preselectedServiceIds[0] || '';
 
@@ -137,6 +156,7 @@ const ServicePricingPoliciesPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!navStateResolved) return;
     const preselectSearch = preselectedServiceId || preselectedServiceName;
     if (preselectSearch) {
       setSearchText(preselectSearch);
@@ -146,7 +166,7 @@ const ServicePricingPoliciesPage: React.FC = () => {
 
     loadRows();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, statusFilter, preselectedServiceId, preselectedServiceName]);
+  }, [token, statusFilter, preselectedServiceId, preselectedServiceName, navStateResolved]);
 
   const onSearchSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -525,6 +545,18 @@ const ServicePricingPoliciesPage: React.FC = () => {
     </div>
   );
 };
+
+const ServicePricingPoliciesPage: React.FC = () => (
+  <Suspense
+    fallback={
+      <div className="py-16 flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    }
+  >
+    <ServicePricingPoliciesPageContent />
+  </Suspense>
+);
 
 export default ServicePricingPoliciesPage;
 

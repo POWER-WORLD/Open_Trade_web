@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { RefreshCcw, FileText, CheckCircle, XCircle, Info, Settings2, ShieldCheck, DollarSign, HelpCircle, Plus } from 'lucide-react';

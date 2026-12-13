@@ -1,7 +1,14 @@
 "use client";
 import React, { useEffect, useMemo, useState } from 'react';
 import type { FC } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  NAV_STATE_KEYS,
+  setNavigationState,
+  type EditProductNavigationState,
+  type InventoryHighlightNavigationState
+} from '@/lib/navigation-state';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
@@ -288,7 +295,7 @@ const ProductCard: FC<ProductCardProps> = ({
 
 const ProductShowPage: FC = () => {
   const { token, currentUser } = useAuth() as any;
-  const navigate = useNavigate();
+  const router = useRouter();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -356,9 +363,8 @@ const ProductShowPage: FC = () => {
 
   const onUpdateProduct = (product: any) => {
     const productIdentifier = product.product_id || product._id;
-    navigate(`/seller/products/${productIdentifier}/edit`, {
-      state: { product }
-    });
+    setNavigationState<EditProductNavigationState>(NAV_STATE_KEYS.EDIT_PRODUCT, { product });
+    router.push(`/seller/products/${productIdentifier}/edit`);
   };
 
   const onManagePriceInventory = (product: any) => {
@@ -377,14 +383,14 @@ const ProductShowPage: FC = () => {
       queryParams.set('alt_product_id', alternate_product_id);
     }
 
-    navigate(`/seller/inventory?${queryParams.toString()}`, {
-      state: {
-        highlight_product_id: productIdentifier,
-        highlight_product_alt_id: alternate_product_id || undefined,
-        highlight_product_ids: [productIdentifier, alternate_product_id].filter(Boolean),
-        highlight_product_name: product?.product_name || ''
-      }
+    setNavigationState<InventoryHighlightNavigationState>(NAV_STATE_KEYS.INVENTORY_HIGHLIGHT, {
+      highlight_product_id: productIdentifier,
+      highlight_product_alt_id: alternate_product_id || undefined,
+      highlight_product_ids: [productIdentifier, alternate_product_id].filter(Boolean),
+      highlight_product_name: product?.product_name || ''
     });
+
+    router.push(`/seller/inventory?${queryParams.toString()}`);
   };
 
   const onManageSku = (product: any) => {
@@ -403,14 +409,14 @@ const ProductShowPage: FC = () => {
       queryParams.set('alt_product_id', alternate_product_id);
     }
 
-    navigate(`/seller/inventory/sku?${queryParams.toString()}`, {
-      state: {
-        highlight_product_id: productIdentifier,
-        highlight_product_alt_id: alternate_product_id || undefined,
-        highlight_product_ids: [productIdentifier, alternate_product_id].filter(Boolean),
-        highlight_product_name: product?.product_name || ''
-      }
+    setNavigationState<InventoryHighlightNavigationState>(NAV_STATE_KEYS.INVENTORY_HIGHLIGHT, {
+      highlight_product_id: productIdentifier,
+      highlight_product_alt_id: alternate_product_id || undefined,
+      highlight_product_ids: [productIdentifier, alternate_product_id].filter(Boolean),
+      highlight_product_name: product?.product_name || ''
     });
+
+    router.push(`/seller/inventory/sku?${queryParams.toString()}`);
   };
 
   const activeCount = products.filter((item: any) => (item.product_status || item.status) === 'active').length;
@@ -441,7 +447,7 @@ const ProductShowPage: FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild size="sm" className="gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">
-            <Link to="/seller/products/add">
+            <Link href="/seller/products/add">
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Product
             </Link>
@@ -519,7 +525,7 @@ const ProductShowPage: FC = () => {
           description="Get started by adding your first product. Products help you showcase what you sell to customers."
           action={
             <Button asChild className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
-              <Link to="/seller/products/add">
+              <Link href="/seller/products/add">
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 Add Your First Product
               </Link>

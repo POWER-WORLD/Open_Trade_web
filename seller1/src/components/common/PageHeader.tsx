@@ -1,5 +1,8 @@
+'use client';
+
 import React, { useMemo } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ChevronRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -37,7 +40,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   variant = 'gradient',
   className = '',
 }) => {
-  const { pathname } = useLocation();
+  const pathname = usePathname() || '';
   const { currentUser } = useAuth();
   const sidebarSections = useSidebarModules(currentUser);
 
@@ -72,7 +75,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 )}
                 {crumb.href && !isLast ? (
                   <Link
-                    to={crumb.href}
+                    href={crumb.href}
                     className="rounded-sm transition-colors hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
                     {crumb.label}

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { createContext, useContext, useMemo, ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { normalizeSpaceType, SPACE_TYPES } from '@/config/sidebarConfig';

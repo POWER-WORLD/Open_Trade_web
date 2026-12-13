@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
@@ -130,7 +132,7 @@ const ProductMovementPage: React.FC = () => {
       key: 'actions', 
       label: 'Actions',
       render: (row: any) => (
-        <Link to="/seller/inventory">
+        <Link href="/seller/inventory">
           <button 
             className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-semibold transition"
           >
@@ -150,7 +152,7 @@ const ProductMovementPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild size="sm" className="rounded-xl">
-            <Link to="/seller/inventory" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/inventory" className="inline-flex items-center gap-1.5">
               <Layers className="w-4 h-4" aria-hidden="true" />
               Inventory Stock
             </Link>
@@ -194,7 +196,7 @@ const ProductMovementPage: React.FC = () => {
             <CardTitle>Replenishment Action Planner</CardTitle>
             <p className="text-xs text-slate-500 mt-1">Live alerts for catalog items operating below configured safety thresholds.</p>
           </div>
-          <Link to="/seller/inventory" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+          <Link href="/seller/inventory" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
             Open Inventory Manager →
           </Link>
         </CardHeader>

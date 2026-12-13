@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { Navigation, FileText, CalendarRange, MapPin, Eye, Plus, ArrowRight, RefreshCw, Printer, ShieldAlert } from 'lucide-react';

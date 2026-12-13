@@ -4,5 +4,6 @@ import type { DeliveryStatus } from "@/types/delivery";
 
 export function DeliveryStatusBadge({ status }: { status: DeliveryStatus }) {
   const tone = DELIVERY_STATUS_TONES[status] ?? "default";
-  return <Badge tone={tone}>{DELIVERY_STATUS_LABELS[status]}</Badge>;
+  const label = DELIVERY_STATUS_LABELS[status] ?? status;
+  return <Badge tone={tone}>{label}</Badge>;
 }

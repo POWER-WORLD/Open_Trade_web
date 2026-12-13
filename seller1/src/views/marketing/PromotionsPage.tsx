@@ -1,5 +1,7 @@
+'use client';
+
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { Tag, Percent, BarChart3, ArrowRight, Megaphone, BadgePercent } from 'lucide-react';
 import PageHeader from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -44,10 +46,10 @@ const PromotionsPage: React.FC = () => {
         actions={
           <>
             <Button asChild variant="outline" size="sm" className="rounded-xl">
-              <Link to="/seller/promotions/coupons">Manage Coupons</Link>
+              <Link href="/seller/promotions/coupons">Manage Coupons</Link>
             </Button>
             <Button asChild size="sm" className="rounded-xl">
-              <Link to="/seller/promotions/flash-sales">Flash Sales</Link>
+              <Link href="/seller/promotions/flash-sales">Flash Sales</Link>
             </Button>
           </>
         }
@@ -75,7 +77,7 @@ const PromotionsPage: React.FC = () => {
               </CardContent>
               <div className="p-6 pt-0 border-t border-slate-50">
                 <Link
-                  to={hub.link}
+                  href={hub.link}
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 hover:text-indigo-600 transition"
                 >
                   Configure Rules
@@ -105,13 +107,13 @@ const PromotionsPage: React.FC = () => {
 
         <div className="shrink-0 flex gap-3">
           <Link
-            to="/seller/promotions/coupons"
+            href="/seller/promotions/coupons"
             className="px-5 py-3 rounded-2xl bg-white text-slate-900 font-semibold text-sm hover:bg-slate-100 transition shadow-md"
           >
             Create Coupon
           </Link>
           <Link
-            to="/seller/promotions/flash-sales"
+            href="/seller/promotions/flash-sales"
             className="px-5 py-3 rounded-2xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-500 transition shadow-md"
           >
             Schedule Flash Sale

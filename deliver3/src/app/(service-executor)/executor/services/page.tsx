@@ -7,6 +7,7 @@ import { ServiceAssignmentCard } from "@/components/service-execution/ServiceAss
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Button } from "@/components/ui/Button";
+import { SERVICE_CLOSED_STATUSES } from "@/constants/serviceExecution";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
@@ -31,7 +32,7 @@ export default function ExecutorServicesPage() {
   }, [fetchBookings, ready]);
 
   const activeBookings = useMemo(
-    () => bookings.filter((booking) => !["completed", "cancelled", "rejected", "failed"].includes(booking.status)),
+    () => bookings.filter((booking) => !SERVICE_CLOSED_STATUSES.includes(booking.status)),
     [bookings]
   );
 

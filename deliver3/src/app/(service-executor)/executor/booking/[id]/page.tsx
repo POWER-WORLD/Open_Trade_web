@@ -10,10 +10,12 @@ import { ServiceCompletionUploader } from "@/components/service-execution/Servic
 import { ServiceStatusBadge } from "@/components/service-execution/ServiceStatusBadge";
 import { ServiceTimelineCard } from "@/components/service-execution/ServiceTimelineCard";
 import { WorkSessionCard } from "@/components/service-execution/WorkSessionCard";
+import { TaskStageStepper } from "@/components/workforce/TaskStageStepper";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import { SERVICE_PRIMARY_STAGES } from "@/constants/serviceExecution";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { formatTaxonomyList } from "@/lib/taxonomy";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
@@ -23,17 +25,33 @@ export default function ExecutorBookingDetailPage() {
   const router = useRouter();
   const bookingId = params?.id ?? "";
   const { ready } = useServiceExecutorSession();
-  const { activeBooking, fetchBooking, updateBookingStatus, uploadCompletionProof, status, error } =
-    useServiceExecutionStore(
-      useShallow((state) => ({
-        activeBooking: state.activeBooking,
-        fetchBooking: state.fetchBooking,
-        updateBookingStatus: state.updateBookingStatus,
-        uploadCompletionProof: state.uploadCompletionProof,
-        status: state.status,
-        error: state.error,
-      }))
-    );
+  const {
+    activeBooking,
+    fetchBooking,
+    updateBookingStatus,
+    requestCompletionOtp,
+    completeWithOtp,
+    uploadCompletionProof,
+    status,
+    actionBusy,
+    otpBusy,
+    error,
+    otpError,
+  } = useServiceExecutionStore(
+    useShallow((state) => ({
+      activeBooking: state.activeBooking,
+      fetchBooking: state.fetchBooking,
+      updateBookingStatus: state.updateBookingStatus,
+      requestCompletionOtp: state.requestCompletionOtp,
+      completeWithOtp: state.completeWithOtp,
+      uploadCompletionProof: state.uploadCompletionProof,
+      status: state.status,
+      actionBusy: state.actionBusy,
+      otpBusy: state.otpBusy,
+      error: state.error,
+      otpError: state.otpError,
+    }))
+  );
 
   useEffect(() => {
     if (!ready || !bookingId) {
@@ -106,6 +124,13 @@ export default function ExecutorBookingDetailPage() {
         </p>
       </Card>
 
+      <TaskStageStepper
+        title="Service Execution Lifecycle"
+        stages={SERVICE_PRIMARY_STAGES}
+        currentStatus={activeBooking.status}
+        timeline={activeBooking.timeline ?? []}
+      />
+
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-4">
           <ServiceTimelineCard steps={activeBooking.timeline ?? []} />
@@ -121,7 +146,7 @@ export default function ExecutorBookingDetailPage() {
                 note: null,
               }
             }
-            busy={status === "loading"}
+            busy={status === "loading" || actionBusy}
             onSubmit={(payload) => void uploadCompletionProof(activeBooking.bookingId, payload)}
           />
         </div>
@@ -130,7 +155,17 @@ export default function ExecutorBookingDetailPage() {
           <ExecutorActionPanel
             booking={activeBooking}
             onAction={(nextStatus, payload) => void updateBookingStatus(activeBooking.bookingId, { status: nextStatus, ...payload })}
-            busy={status === "loading"}
+            onRequestOtp={() => requestCompletionOtp(activeBooking.bookingId)}
+            onCompleteWithOtp={(payload) =>
+              completeWithOtp(activeBooking.bookingId, {
+                ...payload,
+                beforeImages: activeBooking.completionProof?.beforeImages,
+                afterImages: activeBooking.completionProof?.afterImages,
+              })
+            }
+            actionBusy={actionBusy}
+            otpBusy={otpBusy}
+            otpError={otpError}
             sticky
           />
           <Card className="space-y-2">

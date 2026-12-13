@@ -19,9 +19,11 @@ import type { ProductData } from "@/types/product";
 import type { BuyerOrder, BuyerOrderItem, BuyerBooking, BuyerOrderEvent } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Modal } from "@/components/ui/Modal";
+import { CompletionOtpHighlight } from "@/components/notifications/CompletionOtpHighlight";
 import { Pagination } from "@/components/shared/Pagination";
 import { formatMoney } from "@/utils/formatters";
 import { shouldUnoptimizeImage } from "@/utils/imageSource";
+import { extractCompletionOtpDetails, normalizeNotificationRecord } from "@/utils/notificationHelper";
 
 // Dynamically import heavy on-demand modals to minimize initial bundle size
 const TrackOrderModal = dynamic(
@@ -256,6 +258,10 @@ const OrderCard = React.memo(function OrderCard({
   const currency = order.order_items[0]?.order_item_currency ?? "INR";
   const canCancel = ["pending", "confirmed"].includes(order.order_status);
   const canReviewOrder = order.order_status === "delivered" || order.order_shipping_status === "delivered";
+  const isTerminalOrder = ["delivered", "cancelled", "returned", "refunded"].includes(
+    String(order.order_status || "").toLowerCase(),
+  );
+  const activeDeliveryOtp = !isTerminalOrder ? order.delivery_otp || null : null;
   const shopMeta = resolveShopMeta(order);
   const shopKey = shopMeta ? buildReviewKey("shop", shopMeta.shop_id) : "";
   const shopReviewed = Boolean(shopKey && reviewedTargets[shopKey]);
@@ -306,6 +312,21 @@ const OrderCard = React.memo(function OrderCard({
         <div className="mb-4">
           <OrderTimeline status={order.order_status} events={order.order_events} />
         </div>
+
+        {/* Active Delivery Completion OTP */}
+        {activeDeliveryOtp && (
+          <div className="mb-4">
+            <CompletionOtpHighlight
+              otpCode={activeDeliveryOtp}
+              otpKind="delivery_otp"
+              orderNumber={order.order_number}
+              orderId={order.order_id}
+              agentName={order.delivery_agent_name || undefined}
+              expiresAt={order.delivery_otp_expires_at || undefined}
+              compact
+            />
+          </div>
+        )}
 
         {/* Items preview */}
         <div className="flex flex-wrap items-center gap-3">
@@ -600,14 +621,17 @@ const OrderCard = React.memo(function OrderCard({
 
 // ─── Booking Status Config ────────────────────────────────────────────────────
 const BOOKING_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: string; step: number }> = {
-  pending:     { label: "Pending",     color: "text-amber-700",   bg: "bg-amber-50",   border: "border-amber-200",   icon: "fa-solid fa-clock",          step: 0 },
-  confirmed:   { label: "Confirmed",   color: "text-blue-700",    bg: "bg-blue-50",    border: "border-blue-200",    icon: "fa-solid fa-circle-check",   step: 1 },
-  in_progress: { label: "In Progress", color: "text-amber-800",   bg: "bg-amber-50",   border: "border-amber-200",   icon: "fa-solid fa-person-digging", step: 2 },
-  completed:   { label: "Completed",   color: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-200", icon: "fa-solid fa-circle-check",   step: 3 },
-  cancelled:   { label: "Cancelled",   color: "text-rose-700",    bg: "bg-rose-50",    border: "border-rose-200",    icon: "fa-solid fa-ban",            step: -1 },
+  pending:           { label: "Pending",       color: "text-amber-700",   bg: "bg-amber-50",   border: "border-amber-200",   icon: "fa-solid fa-clock",          step: 0 },
+  confirmed:         { label: "Confirmed",     color: "text-blue-700",    bg: "bg-blue-50",    border: "border-blue-200",    icon: "fa-solid fa-circle-check",   step: 1 },
+  executor_assigned: { label: "Assigned",      color: "text-indigo-700",  bg: "bg-indigo-50",  border: "border-indigo-200",  icon: "fa-solid fa-user-check",     step: 2 },
+  in_progress:       { label: "In Progress",   color: "text-amber-800",   bg: "bg-amber-50",   border: "border-amber-200",   icon: "fa-solid fa-person-digging", step: 3 },
+  paused:            { label: "Paused",        color: "text-orange-700",  bg: "bg-orange-50",  border: "border-orange-200",  icon: "fa-solid fa-clock",          step: 3 },
+  completed:         { label: "Completed",     color: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-200", icon: "fa-solid fa-circle-check",   step: 4 },
+  cancelled:         { label: "Cancelled",     color: "text-rose-700",    bg: "bg-rose-50",    border: "border-rose-200",    icon: "fa-solid fa-ban",            step: -1 },
+  failed:            { label: "Failed",        color: "text-rose-700",    bg: "bg-rose-50",    border: "border-rose-200",    icon: "fa-solid fa-xmark-circle",   step: -1 },
 };
 
-const BOOKING_STEPS = ["pending", "confirmed", "in_progress", "completed"];
+const BOOKING_STEPS = ["pending", "confirmed", "executor_assigned", "in_progress", "completed"];
 
 function parseBookingNotes(notes?: string | null): Record<string, string> {
   if (!notes) return {};
@@ -631,9 +655,12 @@ interface BookingCardProps {
 
 const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const cfg = BOOKING_STATUS_CONFIG[booking.status] ?? BOOKING_STATUS_CONFIG.pending;
+  const normalizedStatus = String(booking.status || "pending").toLowerCase();
+  const cfg = BOOKING_STATUS_CONFIG[normalizedStatus] ?? BOOKING_STATUS_CONFIG.pending;
   const parsedNotes = parseBookingNotes(booking.notes);
-  const isCancelled = booking.status === "cancelled";
+  const isCancelled = normalizedStatus === "cancelled" || normalizedStatus === "failed";
+  const isTerminalBooking = isCancelled || normalizedStatus === "completed";
+  const activeServiceOtp = !isTerminalBooking ? booking.service_otp || null : null;
   const currentStep = cfg.step;
 
   return (
@@ -688,6 +715,21 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
         )}
 
         {/* ── Service Info & Details ── */}
+        {activeServiceOtp && (
+          <div className="mb-4">
+            <CompletionOtpHighlight
+              otpCode={activeServiceOtp}
+              otpKind="service_otp"
+              bookingId={booking.booking_id}
+              serviceName={booking.service_name || undefined}
+              agentName={booking.executor_name || undefined}
+              agentPhone={booking.executor_phone || undefined}
+              expiresAt={booking.service_otp_expires_at || undefined}
+              compact
+            />
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-slate-900">{booking.service_name || `Service #${booking.service_id.slice(0, 8)}`}</p>
@@ -882,7 +924,7 @@ function OrdersPageContent() {
     setInvoiceOrder(order);
   }, []);
 
-  // Real-time order status updates via WebSocket (in-place single-order state patch)
+  // Real-time order, booking, and OTP notification updates via WebSocket
   useEffect(() => {
     const token = getToken();
     if (!token) return;
@@ -890,40 +932,125 @@ function OrdersPageContent() {
     const socket = connectSocket(token);
     if (!socket) return;
 
-    const unsubscribe = onSocketEvent<{ order_id: string; status: string; shipping_status?: string }>(
-      "order:status_updated",
-      (data) => {
-        const targetId = String(data.order_id || "").toLowerCase();
-        if (!targetId) return;
+    const unsubscribeOrder = onSocketEvent<{
+      order_id: string;
+      status: string;
+      shipping_status?: string;
+      payment_status?: string;
+      delivery_id?: string | null;
+      agent_name?: string | null;
+      delivery_otp?: string | null;
+    }>("order:status_updated", (data) => {
+      const targetId = String(data.order_id || "").toLowerCase();
+      if (!targetId) return;
+      const nextStatus = String(data.status || "").toLowerCase();
+      const isTerminal = ["delivered", "cancelled", "returned", "refunded"].includes(nextStatus);
 
+      setOrders((prev) =>
+        prev.map((order) =>
+          String(order.order_id || "").toLowerCase() === targetId
+            ? {
+                ...order,
+                order_status: data.status,
+                order_shipping_status: data.shipping_status || order.order_shipping_status,
+                order_payment_status: data.payment_status || order.order_payment_status,
+                delivery_id: data.delivery_id !== undefined ? data.delivery_id : order.delivery_id,
+                delivery_agent_name: data.agent_name || order.delivery_agent_name,
+                delivery_otp: isTerminal ? null : data.delivery_otp || order.delivery_otp,
+              }
+            : order,
+        ),
+      );
+
+      setTrackingOrder((current) => {
+        if (current && String(current.order_id || "").toLowerCase() === targetId) {
+          return {
+            ...current,
+            order_status: data.status,
+            order_shipping_status: data.shipping_status || current.order_shipping_status,
+            order_payment_status: data.payment_status || current.order_payment_status,
+            delivery_agent_name: data.agent_name || current.delivery_agent_name,
+            delivery_otp: isTerminal ? null : data.delivery_otp || current.delivery_otp,
+          };
+        }
+        return current;
+      });
+    });
+
+    const unsubscribeBooking = onSocketEvent<{
+      booking_id: string;
+      status: string;
+      completion_status?: string;
+      payment_status?: string;
+      executor_name?: string | null;
+    }>("booking:status_updated", (data) => {
+      const targetId = String(data.booking_id || "").toLowerCase();
+      if (!targetId) return;
+      const nextStatus = String(data.status || "").toLowerCase();
+      const isTerminal = ["completed", "cancelled", "failed"].includes(nextStatus);
+
+      setBookings((prev) =>
+        prev.map((booking) =>
+          String(booking.booking_id || "").toLowerCase() === targetId
+            ? {
+                ...booking,
+                status: data.status,
+                completion_status: data.completion_status || booking.completion_status,
+                payment_status: data.payment_status || booking.payment_status,
+                executor_name: data.executor_name || booking.executor_name,
+                service_otp: isTerminal ? null : booking.service_otp,
+              }
+            : booking,
+        ),
+      );
+    });
+
+    const unsubscribeNotification = onSocketEvent<unknown>("notifications:new", (rawPayload) => {
+      const payloadObj =
+        rawPayload && typeof rawPayload === "object" ? (rawPayload as Record<string, unknown>) : {};
+      const notif = normalizeNotificationRecord(payloadObj.notification ?? rawPayload);
+      const otp = extractCompletionOtpDetails(notif);
+      if (!otp.isOtp || !otp.isActive) return;
+
+      if (otp.otpKind === "delivery_otp") {
+        const orderKeys = [otp.orderId, otp.orderNumber].filter(Boolean).map((v) => String(v).toLowerCase());
         setOrders((prev) =>
-          prev.map((order) =>
-            String(order.order_id || "").toLowerCase() === targetId
+          prev.map((order) => {
+            const matches =
+              orderKeys.includes(String(order.order_id || "").toLowerCase()) ||
+              orderKeys.includes(String(order.order_number || "").toLowerCase());
+            return matches
               ? {
                   ...order,
-                  order_status: data.status,
-                  order_shipping_status: data.shipping_status || order.order_shipping_status,
+                  delivery_otp: otp.otpCode,
+                  delivery_otp_expires_at: otp.expiresAt || null,
+                  delivery_agent_name: otp.agentName || order.delivery_agent_name || null,
                 }
-              : order,
+              : order;
+          }),
+        );
+      } else if (otp.otpKind === "service_otp" && otp.bookingId) {
+        const targetBookingId = otp.bookingId.toLowerCase();
+        setBookings((prev) =>
+          prev.map((booking) =>
+            String(booking.booking_id || "").toLowerCase() === targetBookingId
+              ? {
+                  ...booking,
+                  service_otp: otp.otpCode,
+                  service_otp_expires_at: otp.expiresAt || null,
+                  executor_name: otp.agentName || booking.executor_name || null,
+                  executor_phone: otp.agentPhone || booking.executor_phone || null,
+                }
+              : booking,
           ),
         );
-
-        // Update tracking modal immediately if currently opened for this order
-        setTrackingOrder((current) => {
-          if (current && String(current.order_id || "").toLowerCase() === targetId) {
-            return {
-              ...current,
-              order_status: data.status,
-              order_shipping_status: data.shipping_status || current.order_shipping_status,
-            };
-          }
-          return current;
-        });
       }
-    );
+    });
 
     return () => {
-      unsubscribe();
+      unsubscribeOrder();
+      unsubscribeBooking();
+      unsubscribeNotification();
     };
   }, []);
 

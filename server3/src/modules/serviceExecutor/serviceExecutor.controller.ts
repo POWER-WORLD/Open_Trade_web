@@ -5,6 +5,7 @@ import {
   bookingParamsSchema,
   executorListSchema,
   executorStatusSchema,
+  executorCompleteSchema,
   executorProofSchema,
   executorLocationSchema,
   executorLoginSchema,
@@ -24,7 +25,8 @@ function getProviderId(req: Request): string | number {
 export async function executorLoginController(req: Request, res: Response, next: NextFunction) {
   try {
     const payload = executorLoginSchema.parse(req.body);
-    const user = await authService.authenticate('service_operator', payload.employee_id, payload.password);
+    const identifier = (payload.employee_id || payload.email)!;
+    const user = await authService.authenticate('service_operator', identifier, payload.password);
     const token = authService.issueToken(user);
     const mustChange = Boolean(user.mustChangePassword);
 
@@ -32,6 +34,8 @@ export async function executorLoginController(req: Request, res: Response, next:
       token,
       mustChangePassword: mustChange,
       must_change_password: mustChange,
+      passwordResetRequired: mustChange,
+      tokenScope: user.tokenScope,
       user: {
         role: user.role,
         provider_id: user.employeeId,
@@ -41,10 +45,13 @@ export async function executorLoginController(req: Request, res: Response, next:
         employee_id: user.employeeId,
         name: user.name,
         email: user.email,
+        status: user.status,
         shop_id: user.shop_id ?? null,
         shop_name: user.shop_name ?? null,
         mustChangePassword: mustChange,
         must_change_password: mustChange,
+        passwordResetRequired: mustChange,
+        tokenScope: user.tokenScope,
       },
     });
   } catch (error) {
@@ -78,11 +85,10 @@ export async function getBookingController(req: Request, res: Response, next: Ne
     const params = bookingParamsSchema.parse(req.params);
     const booking_id = params.id;
 
-    // Backward-compatible dispatch when legacy callers invoke GET /bookings/:executor_id
     if (
       booking_id === req.auth?.employeeId ||
       booking_id === String(provider_id) ||
-      /^SRV-/i.test(booking_id)
+      /^(?:SRV|EXE)-(?!ASG-)/i.test(booking_id)
     ) {
       if (booking_id !== req.auth?.employeeId && booking_id !== String(provider_id)) {
         throw new AppError(403, 'You can only access your assigned bookings.');
@@ -109,6 +115,45 @@ export async function updateBookingStatusController(req: Request, res: Response,
     const service_status = payload.status;
     const result = await serviceExecutorService.updateBookingStatus(provider_id, booking_id, service_status, payload.otp, payload.notes);
     sendSuccess(res, 200, 'Status updated.', result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function requestServiceOtpController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const provider_id = getProviderId(req);
+    const params = bookingParamsSchema.parse(req.params);
+    const result = await serviceExecutorService.requestCompletionOtp(provider_id, params.id);
+    sendSuccess(res, 200, 'Buyer completion OTP dispatched.', result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function completeServiceBookingController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const provider_id = getProviderId(req);
+    const params = bookingParamsSchema.parse(req.params);
+    const payload = executorCompleteSchema.parse(req.body);
+
+    if (payload.beforeImages || payload.afterImages || payload.signatureName || payload.signature_name) {
+      await serviceExecutorService.saveProof(provider_id, params.id, {
+        beforeImages: payload.beforeImages,
+        afterImages: payload.afterImages,
+        signatureName: payload.signature_name || payload.signatureName,
+        note: payload.notes,
+      });
+    }
+
+    const result = await serviceExecutorService.updateBookingStatus(
+      provider_id,
+      params.id,
+      'completed',
+      payload.otp,
+      payload.notes,
+    );
+    sendSuccess(res, 200, 'Service verified and completed.', result);
   } catch (error) {
     next(error);
   }

@@ -471,6 +471,91 @@ async function ensureActiveBuyer(buyer_id: string): Promise<BuyerUser> {
   return buyer;
 }
 
+function extractOrderOtpMetaFromEvents(events: any[] = []): {
+  delivery_otp: string | null;
+  delivery_otp_expires_at: string | null;
+  delivery_agent_name: string | null;
+} {
+  for (let idx = events.length - 1; idx >= 0; idx -= 1) {
+    const evt = events[idx];
+    const meta = evt?.metadata && typeof evt.metadata === 'object' ? (evt.metadata as Record<string, unknown>) : null;
+    if (meta?.delivery_otp) {
+      return {
+        delivery_otp: String(meta.delivery_otp),
+        delivery_otp_expires_at: meta.expires_at ? String(meta.expires_at) : null,
+        delivery_agent_name: meta.agent_name ? String(meta.agent_name) : null,
+      };
+    }
+    const match = typeof evt?.message === 'string' ? evt.message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
+    if (match?.[1]) {
+      return {
+        delivery_otp: match[1],
+        delivery_otp_expires_at: null,
+        delivery_agent_name: null,
+      };
+    }
+  }
+  return { delivery_otp: null, delivery_otp_expires_at: null, delivery_agent_name: null };
+}
+
+async function fetchActiveOtpMapByEntity(
+  buyer_id: string,
+  notificationType: 'delivery_otp' | 'service_otp',
+): Promise<Map<string, { otp_code: string; expires_at: string | null; agent_name: string | null; agent_phone: string | null }>> {
+  const otpMap = new Map<string, { otp_code: string; expires_at: string | null; agent_name: string | null; agent_phone: string | null }>();
+  if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected) {
+    return otpMap;
+  }
+
+  try {
+    const normBuyerId = String(buyer_id || '').trim();
+    const recipients = Array.from(new Set([normBuyerId.toUpperCase(), normBuyerId.toLowerCase(), normBuyerId].filter(Boolean)));
+    const docs = await NotificationModel.find({
+      notification_recipient_id: { $in: recipients },
+      notification_type: notificationType,
+      'notification_metadata.superseded': { $ne: true },
+      'notification_metadata.completed': { $ne: true },
+    })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    for (const doc of docs) {
+      const meta = (doc.notification_metadata && typeof doc.notification_metadata === 'object'
+        ? doc.notification_metadata
+        : {}) as Record<string, unknown>;
+      const otpCode = meta.otp_code ? String(meta.otp_code).trim() : '';
+      if (!otpCode) continue;
+
+      const keys = [
+        doc.entity_id,
+        meta.order_id,
+        meta.order_number,
+        meta.booking_id,
+      ]
+        .map((k) => (k ? String(k).trim() : ''))
+        .filter(Boolean);
+
+      const entry = {
+        otp_code: otpCode,
+        expires_at: meta.expires_at ? String(meta.expires_at) : null,
+        agent_name: meta.agent_name ? String(meta.agent_name) : null,
+        agent_phone: meta.agent_phone ? String(meta.agent_phone) : null,
+      };
+
+      for (const k of keys) {
+        if (!otpMap.has(k)) {
+          otpMap.set(k, entry);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+
+  return otpMap;
+}
+
 export const buyerService = {
   async getProfile(buyer_id: string): Promise<PublicBuyerUser> {
     const mongoConnected = mongoose.connection.readyState === mongoose.ConnectionStates.connected;
@@ -1588,59 +1673,76 @@ export const buyerService = {
       prisma.order.count({ where: { buyer_id } }),
     ]);
 
-    // Batched lightweight shop metadata lookup so frontend doesn't have to fetch all shops
+    // Batched lightweight shop metadata + active delivery OTP lookup
     const shopIds = Array.from(
       new Set(orders.map((o) => o.shop_id).filter((id): id is string => typeof id === 'string' && id.trim().length > 0)),
     );
     const shopMetaMap = new Map<string, { shop_id: string; shop_name: string; shop_slug: string | null; shop_logo_url: string | null }>();
-    if (shopIds.length > 0 && mongoose.connection.readyState === mongoose.ConnectionStates.connected && mongoose.connection.db) {
-      try {
-        const shopDocs = await mongoose.connection.db
-          .collection('shops')
-          .find(
-            { shop_id: { $in: shopIds } },
-            { projection: { shop_id: 1, shop_name: 1, shop_slug: 1, slug: 1, shop_logo_url: 1 } },
-          )
-          .toArray();
-        for (const s of shopDocs) {
-          if (s.shop_id) {
-            shopMetaMap.set(String(s.shop_id), {
-              shop_id: String(s.shop_id),
-              shop_name: String(s.shop_name || 'Marketplace Shop'),
-              shop_slug: (s.shop_slug || s.slug || null) as string | null,
-              shop_logo_url: (s.shop_logo_url || null) as string | null,
-            });
-          }
-        }
-      } catch {
-        // Non-fatal; orders still return cleanly without shop_summary
+    const [shopDocs, activeDeliveryOtpMap] = await Promise.all([
+      shopIds.length > 0 && mongoose.connection.readyState === mongoose.ConnectionStates.connected && mongoose.connection.db
+        ? mongoose.connection.db
+            .collection('shops')
+            .find(
+              { shop_id: { $in: shopIds } },
+              { projection: { shop_id: 1, shop_name: 1, shop_slug: 1, slug: 1, shop_logo_url: 1 } },
+            )
+            .toArray()
+            .catch(() => [])
+        : Promise.resolve([]),
+      fetchActiveOtpMapByEntity(buyer_id, 'delivery_otp'),
+    ]);
+
+    for (const s of shopDocs as any[]) {
+      if (s.shop_id) {
+        shopMetaMap.set(String(s.shop_id), {
+          shop_id: String(s.shop_id),
+          shop_name: String(s.shop_name || 'Marketplace Shop'),
+          shop_slug: (s.shop_slug || s.slug || null) as string | null,
+          shop_logo_url: (s.shop_logo_url || null) as string | null,
+        });
       }
     }
 
     return {
-      items: orders.map((order: any) => ({
-        ...order,
-        order_number: getPublicOrderNumber(order.order_number, order.order_id),
-        order_total_amount: Number(order.order_total_amount),
-        shop_summary: order.shop_id ? (shopMetaMap.get(String(order.shop_id)) ?? null) : null,
-        order_items: (order.order_items || []).map((item: any) => ({
-          ...item,
-          order_item_price: Number(item.order_item_price),
-          order_item_total_amount: Number(item.order_item_total_amount),
-          order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
-        })),
-        order_events: (order.order_events || []).map((e: any) => ({
-          event_id: e.event_id,
-          order_id: e.order_id,
-          previous_status: e.previous_status,
-          status: e.new_status,
-          new_status: e.new_status,
-          actor_type: e.actor_type,
-          changed_by: e.changed_by,
-          message: e.message,
-          created_at: e.created_at,
-        })),
-      })),
+      items: orders.map((order: any) => {
+        const publicOrderNumber = getPublicOrderNumber(order.order_number, order.order_id);
+        const isTerminal = ['delivered', 'cancelled', 'returned', 'refunded'].includes(
+          String(order.order_status || '').toLowerCase(),
+        );
+        const activeNotifOtp = isTerminal
+          ? undefined
+          : activeDeliveryOtpMap.get(order.order_id) || activeDeliveryOtpMap.get(publicOrderNumber);
+        const eventOtpMeta = isTerminal
+          ? { delivery_otp: null, delivery_otp_expires_at: null, delivery_agent_name: null }
+          : extractOrderOtpMetaFromEvents(order.order_events);
+
+        return {
+          ...order,
+          order_number: publicOrderNumber,
+          order_total_amount: Number(order.order_total_amount),
+          delivery_otp: activeNotifOtp?.otp_code || eventOtpMeta.delivery_otp,
+          delivery_otp_expires_at: activeNotifOtp?.expires_at || eventOtpMeta.delivery_otp_expires_at,
+          delivery_agent_name: activeNotifOtp?.agent_name || eventOtpMeta.delivery_agent_name,
+          shop_summary: order.shop_id ? (shopMetaMap.get(String(order.shop_id)) ?? null) : null,
+          order_items: (order.order_items || []).map((item: any) => ({
+            ...item,
+            order_item_price: Number(item.order_item_price),
+            order_item_total_amount: Number(item.order_item_total_amount),
+            order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+          })),
+          order_events: (order.order_events || []).map((e: any) => ({
+            event_id: e.event_id,
+            order_id: e.order_id,
+            previous_status: e.previous_status,
+            status: e.new_status,
+            new_status: e.new_status,
+            actor_type: e.actor_type,
+            changed_by: e.changed_by,
+            message: e.message,
+            created_at: e.created_at,
+          })),
+        };
+      }),
       total_items: total,
       page,
       limit,
@@ -1664,23 +1766,23 @@ export const buyerService = {
       throw new AppError(404, 'Order not found.');
     }
 
-    const extractDeliveryOtp = (events: any[] = []): string | null => {
-      for (let idx = events.length - 1; idx >= 0; idx -= 1) {
-        const evt = events[idx];
-        if (evt?.metadata && typeof evt.metadata === 'object' && (evt.metadata as any).delivery_otp) {
-          return String((evt.metadata as any).delivery_otp);
-        }
-        const match = typeof evt?.message === 'string' ? evt.message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
-        if (match?.[1]) return match[1];
-      }
-      return null;
-    };
+    const publicOrderNumber = getPublicOrderNumber(order.order_number, order.order_id);
+    const isTerminal = ['delivered', 'cancelled', 'returned', 'refunded'].includes(
+      String(order.order_status || '').toLowerCase(),
+    );
+    const activeOtpMap = isTerminal ? new Map() : await fetchActiveOtpMapByEntity(buyer_id, 'delivery_otp');
+    const activeNotifOtp = activeOtpMap.get(order.order_id) || activeOtpMap.get(publicOrderNumber);
+    const eventOtpMeta = isTerminal
+      ? { delivery_otp: null, delivery_otp_expires_at: null, delivery_agent_name: null }
+      : extractOrderOtpMetaFromEvents(order.order_events);
 
     return {
       ...order,
-      order_number: getPublicOrderNumber(order.order_number, order.order_id),
+      order_number: publicOrderNumber,
       order_total_amount: Number(order.order_total_amount),
-      delivery_otp: extractDeliveryOtp(order.order_events),
+      delivery_otp: activeNotifOtp?.otp_code || eventOtpMeta.delivery_otp,
+      delivery_otp_expires_at: activeNotifOtp?.expires_at || eventOtpMeta.delivery_otp_expires_at,
+      delivery_agent_name: activeNotifOtp?.agent_name || eventOtpMeta.delivery_agent_name,
       order_items: (order.order_items || []).map((item: any) => ({
         ...item,
         order_item_price: Number(item.order_item_price),
@@ -1789,25 +1891,20 @@ export const buyerService = {
       };
     });
 
-    let delivery_otp: string | null = null;
-    for (let idx = (order.order_events || []).length - 1; idx >= 0; idx -= 1) {
-      const evt = order.order_events[idx];
-      if (evt?.metadata && typeof evt.metadata === 'object' && (evt.metadata as any).delivery_otp) {
-        delivery_otp = String((evt.metadata as any).delivery_otp);
-        break;
-      }
-      const match = typeof evt?.message === 'string' ? evt.message.match(/Delivery OTP:\s*(\d{4,6})/i) : null;
-      if (match?.[1]) {
-        delivery_otp = match[1];
-        break;
-      }
-    }
+    const isTerminal = isCancelled || isReturned || isRefunded || currentStatus === 'delivered';
+    const activeOtpMap = isTerminal ? new Map() : await fetchActiveOtpMapByEntity(buyer_id, 'delivery_otp');
+    const activeNotifOtp = activeOtpMap.get(order.order_id) || activeOtpMap.get(publicOrderNumber);
+    const eventOtpMeta = isTerminal
+      ? { delivery_otp: null, delivery_otp_expires_at: null, delivery_agent_name: null }
+      : extractOrderOtpMetaFromEvents(order.order_events);
 
     return {
       order_id: order.order_id,
       order_number: publicOrderNumber,
       delivery_id: order.delivery_id,
-      delivery_otp,
+      delivery_otp: activeNotifOtp?.otp_code || eventOtpMeta.delivery_otp,
+      delivery_otp_expires_at: activeNotifOtp?.expires_at || eventOtpMeta.delivery_otp_expires_at,
+      delivery_agent_name: activeNotifOtp?.agent_name || eventOtpMeta.delivery_agent_name,
       order_status: order.order_status,
       order_shipping_status: order.order_shipping_status,
       order_payment_status: order.order_payment_status,
@@ -2252,7 +2349,7 @@ export const buyerService = {
     const limit = Math.min(100, Math.max(1, options?.limit ?? (hasPagination ? 20 : 50)));
     const skip = (page - 1) * limit;
 
-    const [bookings, total] = await Promise.all([
+    const [bookings, total, activeServiceOtpMap] = await Promise.all([
       prisma.booking.findMany({
         where: { buyer_id },
         orderBy: { booking_created_at: 'desc' },
@@ -2260,10 +2357,22 @@ export const buyerService = {
         take: limit,
       }),
       prisma.booking.count({ where: { buyer_id } }),
+      fetchActiveOtpMapByEntity(buyer_id, 'service_otp'),
     ]);
 
     return {
-      items: bookings,
+      items: bookings.map((booking: any) => {
+        const isTerminal = ['completed', 'cancelled', 'failed'].includes(String(booking.status || '').toLowerCase());
+        const activeOtp = isTerminal ? undefined : activeServiceOtpMap.get(booking.booking_id);
+        return {
+          ...booking,
+          price: Number(booking.price),
+          service_otp: activeOtp?.otp_code ?? null,
+          service_otp_expires_at: activeOtp?.expires_at ?? null,
+          executor_name: activeOtp?.agent_name ?? null,
+          executor_phone: activeOtp?.agent_phone ?? null,
+        };
+      }),
       total_items: total,
       page,
       limit,

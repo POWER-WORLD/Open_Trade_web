@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Calendar as CalendarIcon, Clock, Lock, Unlock, ShieldAlert, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -97,7 +99,7 @@ const AvailabilityCalendar: React.FC = () => {
         subtitle="Manage and block out specific calendar time slots to prevent bookings during breaks, meetings, or personal hours."
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/calendar/view" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/calendar/view" className="inline-flex items-center gap-1.5">
               <CalendarIcon className="h-4 w-4" aria-hidden="true" />
               Calendar View
             </Link>

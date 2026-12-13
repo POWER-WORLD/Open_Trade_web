@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronDown, Check, Search, X, AlertCircle } from 'lucide-react';

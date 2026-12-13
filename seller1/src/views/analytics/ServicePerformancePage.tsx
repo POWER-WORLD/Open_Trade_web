@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
@@ -23,7 +25,6 @@ import {
 const COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
 
 const ServicePerformancePage: React.FC = () => {
-  const navigate = useNavigate();
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +150,7 @@ const ServicePerformancePage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild size="sm" className="rounded-xl">
-            <Link to="/seller/services/add" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/services/add" className="inline-flex items-center gap-1.5">
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Service
             </Link>
@@ -196,7 +197,7 @@ const ServicePerformancePage: React.FC = () => {
       {/* Sub-routes Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Link
-          to="/seller/analytics/services/completion"
+          href="/seller/analytics/services/completion"
           className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
@@ -210,7 +211,7 @@ const ServicePerformancePage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/analytics/services/retention"
+          href="/seller/analytics/services/retention"
           className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">

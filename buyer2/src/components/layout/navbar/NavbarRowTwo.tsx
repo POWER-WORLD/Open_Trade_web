@@ -17,6 +17,7 @@ import {
 } from "@/services/auth";
 import type { BuyerAddress, BuyerCartItem, BuyerProfile, BuyerUser } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 export interface NavbarRowTwoProps {
   onOpenMobileMenu: () => void;
@@ -296,13 +297,7 @@ const NavbarLogo = memo(function NavbarLogo({
       </div>
 
       <div className="flex lg:hidden shrink-0 items-center space-x-1.5 sm:space-x-3">
-        <Link
-          href="/messages"
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-          aria-label="View messages and notifications"
-        >
-          <AppIcon name="bell" className="text-lg" />
-        </Link>
+        <NotificationBell loggedIn={loggedIn} variant="mobile" />
         <Link
           href={cartHref}
           className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-slate-800 hover:bg-amber-50 hover:text-amber-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -782,13 +777,7 @@ const NavbarActions = memo(function NavbarActions({
       </div>
 
       {/* Notifications */}
-      <Link
-        href="/messages"
-        className="flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-700 transition-all hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-        aria-label="Messages & Notifications"
-      >
-        <AppIcon name="bell" className="text-lg" />
-      </Link>
+      <NotificationBell loggedIn={loggedIn} variant="desktop" />
 
       {/* Cart Button */}
       <Link

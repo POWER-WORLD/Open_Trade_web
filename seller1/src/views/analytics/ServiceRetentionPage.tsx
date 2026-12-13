@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
@@ -164,7 +166,7 @@ const ServiceRetentionPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/customers">View Customers</Link>
+            <Link href="/seller/customers">View Customers</Link>
           </Button>
         }
       />

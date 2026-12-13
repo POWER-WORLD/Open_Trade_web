@@ -1,5 +1,7 @@
+'use client';
+
 import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { usePathname } from 'next/navigation';
 
 import Navbar from '@/components/layout/Navbar';
 import DynamicSidebar from '@/components/layout/DynamicSidebar';
@@ -16,12 +18,12 @@ export default function SellerLayout({ children }: SellerLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const { currentUser } = useAuth();
-  const location = useLocation();
+  const pathname = usePathname() || '';
 
   // Close mobile navigation drawer whenever the active route changes
   useEffect(() => {
     setIsSidebarOpen(false);
-  }, [location.pathname]);
+  }, [pathname]);
 
   return (
     <SellerProvider sellerProfile={currentUser}>
@@ -40,7 +42,7 @@ export default function SellerLayout({ children }: SellerLayoutProps) {
 
         <DynamicSidebar
           sellerProfile={currentUser}
-          currentRoute={location.pathname}
+          currentRoute={pathname}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
           isExpanded={isSidebarExpanded}

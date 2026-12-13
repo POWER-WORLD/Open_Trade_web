@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import ErrorState from '@/components/common/ErrorState';
@@ -182,7 +184,7 @@ const ProductBestsellersPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild size="sm" className="rounded-xl">
-            <Link to="/seller/products/add" className="inline-flex items-center gap-1.5">
+            <Link href="/seller/products/add" className="inline-flex items-center gap-1.5">
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Product
             </Link>
@@ -228,7 +230,7 @@ const ProductBestsellersPage: React.FC = () => {
           title="No products recorded in catalog"
           description="Add products to your catalog and start fulfilling customer orders to view bestseller rankings."
           action={
-            <Link to="/seller/products/add">
+            <Link href="/seller/products/add">
               <Button className="rounded-xl text-xs px-4 py-2">
                 Add Product
               </Button>

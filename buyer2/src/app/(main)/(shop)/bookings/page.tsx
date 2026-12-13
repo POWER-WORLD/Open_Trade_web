@@ -6,31 +6,52 @@ import { useSearchParams } from "next/navigation";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
+import { CompletionOtpHighlight } from "@/components/notifications/CompletionOtpHighlight";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { buyerApi } from "@/services/api";
+import { getToken } from "@/services/auth";
+import { connectSocket, onSocketEvent } from "@/services/socketClient";
 import type { BuyerBooking } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Pagination } from "@/components/shared/Pagination";
 import { formatMoney } from "@/utils/formatters";
+import { extractCompletionOtpDetails, normalizeNotificationRecord } from "@/utils/notificationHelper";
 
-function getBookingStatusBadge(status?: string): string {
+function getBookingStatusMeta(status?: string): { label: string; badgeClass: string; step: number } {
   const normalized = (status || "pending").toLowerCase();
   switch (normalized) {
     case "confirmed":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700";
+      return { label: "Confirmed", badgeClass: "border-blue-200 bg-blue-50 text-blue-700", step: 1 };
+    case "executor_assigned":
+      return { label: "Executor Assigned", badgeClass: "border-indigo-200 bg-indigo-50 text-indigo-700", step: 2 };
+    case "in_progress":
+      return { label: "In Progress", badgeClass: "border-amber-200 bg-amber-50 text-amber-800", step: 3 };
+    case "paused":
+      return { label: "Paused", badgeClass: "border-orange-200 bg-orange-50 text-orange-700", step: 3 };
     case "completed":
-      return "border-blue-200 bg-blue-50 text-blue-700";
+      return { label: "Completed", badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700", step: 4 };
     case "cancelled":
-      return "border-rose-200 bg-rose-50 text-rose-700";
+      return { label: "Cancelled", badgeClass: "border-rose-200 bg-rose-50 text-rose-700", step: -1 };
+    case "failed":
+      return { label: "Failed", badgeClass: "border-rose-200 bg-rose-50 text-rose-700", step: -1 };
     case "pending":
     default:
-      return "border-amber-200 bg-amber-50 text-amber-700";
+      return { label: "Pending", badgeClass: "border-amber-200 bg-amber-50 text-amber-700", step: 0 };
   }
 }
+
+const BOOKING_PROGRESS_STEPS = [
+  { key: "pending", label: "Pending" },
+  { key: "confirmed", label: "Confirmed" },
+  { key: "executor_assigned", label: "Assigned" },
+  { key: "in_progress", label: "In Progress" },
+  { key: "completed", label: "Completed" },
+];
 
 // ─── Memoized Booking Item Row ───────────────────────────────────────────────
 interface BookingItemRowProps {
   booking: BuyerBooking;
+  isHighlighted?: boolean;
   isCancelling: boolean;
   isConfirmingCancel: boolean;
   onRequestCancel: (bookingId: string) => void;
@@ -40,13 +61,18 @@ interface BookingItemRowProps {
 
 const BookingItemRow = React.memo(function BookingItemRow({
   booking,
+  isHighlighted = false,
   isCancelling,
   isConfirmingCancel,
   onRequestCancel,
   onDismissCancel,
   onConfirmCancel,
 }: BookingItemRowProps) {
-  const canCancel = ["pending", "confirmed"].includes((booking.status || "").toLowerCase());
+  const normalizedStatus = (booking.status || "pending").toLowerCase();
+  const statusMeta = getBookingStatusMeta(normalizedStatus);
+  const canCancel = ["pending", "confirmed"].includes(normalizedStatus);
+  const isTerminal = ["completed", "cancelled", "failed"].includes(normalizedStatus);
+  const activeServiceOtp = !isTerminal ? booking.service_otp || null : null;
   const currency = (booking as BuyerBooking & { currency?: string }).currency || "INR";
 
   const formattedDate = useMemo(() => {
@@ -59,7 +85,13 @@ const BookingItemRow = React.memo(function BookingItemRow({
   }, [booking.booking_date]);
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition hover:border-slate-300 hover:shadow-xs">
+    <article
+      className={`rounded-2xl border bg-white p-5 shadow-2xs transition hover:shadow-xs ${
+        isHighlighted
+          ? "border-amber-400 ring-2 ring-amber-400/30"
+          : "border-slate-200 hover:border-slate-300"
+      }`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-[220px] flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -67,11 +99,9 @@ const BookingItemRow = React.memo(function BookingItemRow({
               {booking.service_name || "Service Booking"}
             </h3>
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${getBookingStatusBadge(
-                booking.status,
-              )}`}
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${statusMeta.badgeClass}`}
             >
-              {booking.status || "Pending"}
+              {statusMeta.label}
             </span>
           </div>
 
@@ -86,6 +116,13 @@ const BookingItemRow = React.memo(function BookingItemRow({
             </span>
             <span className="text-slate-400">#{booking.booking_id.slice(0, 8).toUpperCase()}</span>
           </div>
+
+          {booking.executor_name && (
+            <p className="text-xs font-medium text-slate-600">
+              Assigned Executive: <strong className="text-slate-900">{booking.executor_name}</strong>
+              {booking.executor_phone ? ` · ${booking.executor_phone}` : ""}
+            </p>
+          )}
 
           {booking.notes && (
             <p className="line-clamp-1 pt-0.5 text-xs text-slate-500">
@@ -130,6 +167,61 @@ const BookingItemRow = React.memo(function BookingItemRow({
           )}
         </div>
       </div>
+
+      {statusMeta.step >= 0 && (
+        <div className="mt-4 flex items-center gap-1 overflow-x-auto pb-1">
+          {BOOKING_PROGRESS_STEPS.map((step, idx) => {
+            const done = idx < statusMeta.step;
+            const active = idx === statusMeta.step;
+            return (
+              <div key={step.key} className="flex flex-1 items-center min-w-[60px]">
+                <div className="flex flex-col items-center gap-1">
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold ${
+                      done
+                        ? "bg-emerald-500 text-white"
+                        : active
+                        ? "bg-primary text-white ring-2 ring-primary/20"
+                        : "bg-slate-100 text-slate-400 border border-slate-200"
+                    }`}
+                  >
+                    {done ? <AppIcon name="check" className="text-[8px]" /> : idx + 1}
+                  </span>
+                  <span
+                    className={`whitespace-nowrap text-[10px] font-semibold ${
+                      done ? "text-emerald-700" : active ? "text-primary font-bold" : "text-slate-400"
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </div>
+                {idx < BOOKING_PROGRESS_STEPS.length - 1 && (
+                  <div
+                    className={`mx-1.5 h-0.5 flex-1 rounded-full ${
+                      idx < statusMeta.step ? "bg-emerald-400" : "bg-slate-200"
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {activeServiceOtp && (
+        <div className="mt-4">
+          <CompletionOtpHighlight
+            otpCode={activeServiceOtp}
+            otpKind="service_otp"
+            bookingId={booking.booking_id}
+            serviceName={booking.service_name || undefined}
+            agentName={booking.executor_name || undefined}
+            agentPhone={booking.executor_phone || undefined}
+            expiresAt={booking.service_otp_expires_at || undefined}
+            compact
+          />
+        </div>
+      )}
     </article>
   );
 });
@@ -137,6 +229,7 @@ const BookingItemRow = React.memo(function BookingItemRow({
 function BookingsListPageContent() {
   const searchParams = useSearchParams();
   const isPlaced = searchParams?.get("placed") === "1";
+  const highlightedBookingId = (searchParams?.get("booking_id") || "").trim().toLowerCase();
 
   const [bookings, setBookings] = useState<BuyerBooking[]>([]);
   const [error, setError] = useState("");
@@ -187,6 +280,73 @@ function BookingsListPageContent() {
       controller.abort();
     };
   }, [refreshTrigger]);
+
+  // Real-time booking status & Service Completion OTP updates via WebSocket
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+
+    const socket = connectSocket(token);
+    if (!socket) return;
+
+    const unsubBooking = onSocketEvent<{
+      booking_id: string;
+      status: string;
+      completion_status?: string;
+      payment_status?: string;
+      executor_name?: string | null;
+    }>("booking:status_updated", (data) => {
+      const targetId = String(data.booking_id || "").toLowerCase();
+      if (!targetId) return;
+      const nextStatus = String(data.status || "").toLowerCase();
+      const isTerminal = ["completed", "cancelled", "failed"].includes(nextStatus);
+
+      setBookings((prev) =>
+        prev.map((booking) =>
+          String(booking.booking_id || "").toLowerCase() === targetId
+            ? {
+                ...booking,
+                status: data.status,
+                completion_status: data.completion_status || booking.completion_status,
+                payment_status: data.payment_status || booking.payment_status,
+                executor_name: data.executor_name || booking.executor_name,
+                service_otp: isTerminal ? null : booking.service_otp,
+              }
+            : booking,
+        ),
+      );
+    });
+
+    const unsubNotif = onSocketEvent<unknown>("notifications:new", (rawPayload) => {
+      const payloadObj =
+        rawPayload && typeof rawPayload === "object" ? (rawPayload as Record<string, unknown>) : {};
+      const notif = normalizeNotificationRecord(payloadObj.notification ?? rawPayload);
+      const otp = extractCompletionOtpDetails(notif);
+      if (!otp.isOtp || !otp.isActive || otp.otpKind !== "service_otp" || !otp.bookingId) {
+        return;
+      }
+
+      const targetBookingId = otp.bookingId.toLowerCase();
+      setBookings((prev) =>
+        prev.map((booking) =>
+          String(booking.booking_id || "").toLowerCase() === targetBookingId
+            ? {
+                ...booking,
+                service_otp: otp.otpCode,
+                service_otp_expires_at: otp.expiresAt || null,
+                executor_name: otp.agentName || booking.executor_name || null,
+                executor_phone: otp.agentPhone || booking.executor_phone || null,
+              }
+            : booking,
+        ),
+      );
+    });
+
+    return () => {
+      unsubBooking();
+      unsubNotif();
+    };
+  }, []);
 
   const handleCancel = useCallback(async (booking_id: string) => {
     setCancellingId(booking_id);
@@ -244,6 +404,10 @@ function BookingsListPageContent() {
                   <BookingItemRow
                     key={booking.booking_id}
                     booking={booking}
+                    isHighlighted={
+                      Boolean(highlightedBookingId) &&
+                      booking.booking_id.toLowerCase() === highlightedBookingId
+                    }
                     isCancelling={cancellingId === booking.booking_id}
                     isConfirmingCancel={confirmCancelId === booking.booking_id}
                     onRequestCancel={setConfirmCancelId}

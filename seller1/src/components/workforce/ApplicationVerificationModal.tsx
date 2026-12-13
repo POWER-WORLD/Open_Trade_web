@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import {
@@ -12,13 +14,9 @@ import {
   Phone,
   Mail,
   MapPin,
-  Calendar,
   ExternalLink,
   RotateCcw,
-  ZoomIn,
-  Award,
   DollarSign,
-  Send,
   Eye,
   EyeOff,
   Check,
@@ -29,21 +27,33 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
+  ApplicationStatus,
+  ApplicationUploadItem,
   DeliveryApplication,
   ServiceApplication,
-  ApplicationUploadItem,
-  approveDeliveryApplication,
-  rejectDeliveryApplication,
-  requestResubmissionDeliveryApplication,
-  approveServiceApplication,
-  rejectServiceApplication,
-  requestResubmissionServiceApplication,
+  TemporaryPasswordIssuance,
+  WorkforceRole,
+  approveWorkforceApplication,
+  markWorkforceApplicationUnderReview,
+  rejectWorkforceApplication,
+  requestWorkforceResubmission,
+  resolveRawApplicationStatus,
 } from '@/services/workforceService';
 import { resolveAuthoritativeTrustScore } from '@/components/workforce/WorkforceOnboardingUtils';
+import {
+  APPLICATION_STATUS_META,
+  WORKFORCE_ROLE_CONFIG,
+} from '@/components/workforce/workforceConfig';
 
 // ─── Interfaces & Types ───────────────────────────────────────────────────────
 
-export type VerificationRole = 'delivery-agent' | 'service-executor';
+export type VerificationRole = WorkforceRole;
+
+export interface DecisionCompletionInfo {
+  applicationId: string;
+  nextStatus: ApplicationStatus;
+  issuance?: TemporaryPasswordIssuance;
+}
 
 export interface ApplicationVerificationModalProps {
   isOpen: boolean;
@@ -51,20 +61,19 @@ export interface ApplicationVerificationModalProps {
   role: VerificationRole;
   application: DeliveryApplication | ServiceApplication | null;
   token: string;
-  onDecisionComplete: () => void;
+  onDecisionComplete: (info?: DecisionCompletionInfo) => void;
 }
 
 type TabType = 'overview' | 'documents' | 'checklist' | 'terms';
 
-// ─── Status Visual Helpers ───────────────────────────────────────────────────
-
-const STATUS_BADGES: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  pending: { label: 'Pending Review', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
-  under_review: { label: 'Under Review', bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
-  resubmission_required: { label: 'Resubmission Requested', bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200' },
-  approved: { label: 'Approved & Active', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
-  rejected: { label: 'Rejected', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
-};
+function generateSecureTemporaryPassword(): string {
+  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let rand = '';
+  for (let i = 0; i < 4; i++) {
+    rand += charset.charAt(Math.floor(Math.random() * charset.length));
+  }
+  return `OPENTRADE@${rand}${Math.floor(1000 + Math.random() * 9000)}`;
+}
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -91,6 +100,8 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
   onDecisionComplete,
 }) => {
   const titleId = useId();
+  const cfg = WORKFORCE_ROLE_CONFIG[role];
+  const isDelivery = role === 'delivery-agent';
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -109,19 +120,34 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     };
   }, [onClose]);
 
-  const isDelivery = role === 'delivery-agent';
   const deliveryApp = isDelivery ? (application as DeliveryApplication) : null;
   const serviceApp = !isDelivery ? (application as ServiceApplication) : null;
+  const rawRecord = application as unknown as Record<string, any>;
+  const draft = (application.draft as Record<string, any>) || {};
 
   // Resolved applicant info
-  const fullName = application.fullName || (application as any).delivery_full_name || (application as any).provider_name || 'Applicant';
-  const email = application.email || (application as any).delivery_email || (application as any).provider_email || '—';
-  const phone = application.phone || (application as any).delivery_phone_number || (application as any).provider_phone_number || '—';
-  const rawStatus = (application.status || (application as any).delivery_status || (application as any).provider_status || 'pending').toLowerCase();
-  const statusInfo = STATUS_BADGES[rawStatus] || STATUS_BADGES.pending;
+  const fullName =
+    application.fullName ||
+    rawRecord.delivery_full_name ||
+    rawRecord.provider_name ||
+    draft.fullName ||
+    'Applicant';
+  const email =
+    application.email ||
+    rawRecord.delivery_email ||
+    rawRecord.provider_email ||
+    draft.email ||
+    '—';
+  const phone =
+    application.phone ||
+    rawRecord.delivery_phone_number ||
+    rawRecord.provider_phone_number ||
+    draft.phone ||
+    '—';
 
-  // Draft extraction
-  const draft = (application.draft as Record<string, any>) || {};
+  const currentStatus = resolveRawApplicationStatus(rawRecord);
+  const statusInfo = APPLICATION_STATUS_META[currentStatus];
+  const isAlreadyApproved = currentStatus === 'approved';
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<TabType>('overview');
@@ -136,12 +162,13 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
   const [inspectingDoc, setInspectingDoc] = useState<ApplicationUploadItem | null>(null);
 
   // Verification Checklist State
+  const existingChecklist = application.verificationChecklist || application.verification_checklist;
   const [checklist, setChecklist] = useState({
-    identityVerified: Boolean(application.verificationChecklist?.idVerified),
-    licenseOrTradeVerified: Boolean(application.verificationChecklist?.licenseVerified || application.verificationChecklist?.tradeVerified),
-    vehicleVerified: Boolean(application.verificationChecklist?.vehicleVerified),
-    addressVerified: Boolean(application.verificationChecklist?.addressVerified),
-    backgroundVerified: Boolean(application.verificationChecklist?.backgroundVerified),
+    identityVerified: Boolean(existingChecklist?.idVerified),
+    licenseOrTradeVerified: Boolean(existingChecklist?.licenseVerified || existingChecklist?.tradeVerified),
+    vehicleVerified: Boolean(existingChecklist?.vehicleVerified),
+    addressVerified: Boolean(existingChecklist?.addressVerified),
+    backgroundVerified: Boolean(existingChecklist?.backgroundVerified),
   });
 
   // Onboarding Terms & Form State
@@ -155,59 +182,45 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     (serviceApp?.categories || []).join(', ') || (draft.categories as string) || 'General Service'
   );
   const [compensationRate, setCompensationRate] = useState<string>(
-    isDelivery ? '₹45 per completed delivery' : '85% payout to executor (15% platform fee)'
+    application.compensationRate
+      ? String(application.compensationRate)
+      : isDelivery
+        ? '₹45 per completed delivery'
+        : '85% payout to executor (15% platform fee)'
   );
 
-  const generateRandomTemporaryPassword = useCallback(() => {
-    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let rand = '';
-    for (let i = 0; i < 4; i++) {
-      rand += charset.charAt(Math.floor(Math.random() * charset.length));
-    }
-    return `OPENTRADE@${rand}${Math.floor(1000 + Math.random() * 9000)}`;
-  }, []);
-
-  const [tempPassword, setTempPassword] = useState<string>(() => {
-    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let rand = '';
-    for (let i = 0; i < 4; i++) {
-      rand += charset.charAt(Math.floor(Math.random() * charset.length));
-    }
-    return `OPENTRADE@${rand}${Math.floor(1000 + Math.random() * 9000)}`;
-  });
+  const [tempPassword, setTempPassword] = useState<string>(() => generateSecureTemporaryPassword());
   const [showTempPassword, setShowTempPassword] = useState<boolean>(false);
 
   const handleGenerateRandomPassword = useCallback(() => {
-    const newPwd = generateRandomTemporaryPassword();
+    const newPwd = generateSecureTemporaryPassword();
     setTempPassword(newPwd);
-    toast.success('Generated new random temporary password');
-  }, [generateRandomTemporaryPassword]);
+    toast.success('Generated new random single-use password');
+  }, []);
 
-  const [sellerNotes, setSellerNotes] = useState<string>('');
+  const [sellerNotes, setSellerNotes] = useState<string>(application.reviewNotes || '');
 
   // Rejection & Resubmission form states
   const [rejectionReason, setRejectionReason] = useState<string>('Failed Background & Compliance Verification');
   const [rejectionNotes, setRejectionNotes] = useState<string>('');
-  const [resubmissionDefects, setResubmissionDefects] = useState<string[]>(['driving_license']);
+  const [resubmissionDefects, setResubmissionDefects] = useState<string[]>([
+    isDelivery ? 'driving_license' : 'certification',
+  ]);
   const [resubmissionInstructions, setResubmissionInstructions] = useState<string>('');
   const [testUnverifiedOverride, setTestUnverifiedOverride] = useState<boolean>(false);
   const [overrideReason, setOverrideReason] = useState<string>('');
 
-  // Authoritative Trust Score (matches queue card)
   const calculatedTrustScore = useMemo(
     () => resolveAuthoritativeTrustScore(application, role),
     [application, role]
   );
 
-  // Checklist completion percentage
   const checklistCompletion = useMemo(() => {
     const keys = Object.keys(checklist) as (keyof typeof checklist)[];
-    const total = keys.length;
     const completed = keys.filter((k) => checklist[k]).length;
-    return Math.round((completed / total) * 100);
+    return Math.round((completed / keys.length) * 100);
   }, [checklist]);
 
-  // Uploaded docs list from application or draft (never invent mock verification files)
   const uploads: ApplicationUploadItem[] = useMemo(() => {
     if (Array.isArray(application.uploads) && application.uploads.length > 0) {
       return application.uploads;
@@ -219,9 +232,12 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
   }, [application.uploads, draft.uploads]);
 
   const meetsStandardVerification = uploads.length > 0 && checklistCompletion === 100;
-  const canSubmitApproval = meetsStandardVerification || (testUnverifiedOverride && overrideReason.trim().length >= 5);
+  const canSubmitApproval =
+    meetsStandardVerification || (testUnverifiedOverride && overrideReason.trim().length >= 5);
 
-  // ─── Actions Handlers ───────────────────────────────────────────────────────
+  const applicationId = application.applicationId || rawRecord.application_id || '';
+
+  // ─── Action Handlers ────────────────────────────────────────────────────────
 
   const handleApprove = async () => {
     const cleanPassword = tempPassword.trim();
@@ -245,11 +261,13 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     try {
       const payload = {
         temporary_password: cleanPassword,
-        review_notes: sellerNotes || (testUnverifiedOverride
-          ? `QA Override: ${overrideReason.trim()}`
-          : 'Approved by shop owner after verified document audit.'),
+        review_notes:
+          sellerNotes ||
+          (testUnverifiedOverride
+            ? `QA Override: ${overrideReason.trim()}`
+            : 'Approved by shop owner after verified document audit.'),
         assigned_regions: assignedRegions.split(',').map((r) => r.trim()).filter(Boolean),
-        categories: categoriesInput.split(',').map((c) => c.trim()).filter(Boolean),
+        categories: !isDelivery ? categoriesInput.split(',').map((c) => c.trim()).filter(Boolean) : undefined,
         compensation_rate: compensationRate,
         verification_checklist: {
           idVerified: checklist.identityVerified,
@@ -268,28 +286,57 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
           : {}),
       };
 
-      const result = isDelivery
-        ? await approveDeliveryApplication(application.applicationId, payload, token)
-        : await approveServiceApplication(application.applicationId, payload, token);
-
-      const approvedData = result?.data as
-        | { employee_id?: string; deliver_agent_id?: string; executor_id?: string; employeeId?: string }
-        | undefined;
+      const result = await approveWorkforceApplication(role, applicationId, payload, token);
+      const approvedData = result?.data;
       const workerId =
         approvedData?.employee_id ||
         approvedData?.deliver_agent_id ||
         approvedData?.executor_id ||
-        approvedData?.employeeId;
-      toast.success(
-        workerId
-          ? `${isDelivery ? 'Delivery Agent' : 'Service Executor'} approved (${workerId})!`
-          : `${isDelivery ? 'Delivery Agent' : 'Service Executor'} approved & activated successfully!`
+        approvedData?.employeeId ||
+        applicationId;
+
+      const issuedPassword =
+        approvedData?.temporary_password ||
+        approvedData?.temporaryPassword ||
+        cleanPassword;
+
+      const emailSent = Boolean(
+        approvedData?.email_dispatched ?? approvedData?.email_sent ?? approvedData?.emailSent
       );
+      const notificationSent = Boolean(
+        approvedData?.notification_sent ?? approvedData?.notificationSent ?? emailSent
+      );
+
+      const issuance: TemporaryPasswordIssuance = {
+        workerId,
+        workerName: fullName,
+        email,
+        role,
+        temporaryPassword: issuedPassword,
+        singleUse: Boolean(approvedData?.single_use_temp_password ?? true),
+        mustChangePassword: Boolean(approvedData?.must_change_password ?? approvedData?.mustChangePassword ?? true),
+        emailSent,
+        notificationSent,
+        deliveryChannelLabel: emailSent
+          ? 'Emailed & Portal Notification Sent'
+          : notificationSent
+            ? 'Deliver3 Portal Notified'
+            : 'Ready to Share with Worker',
+        issuedAt: new Date().toISOString(),
+        expiresAt: approvedData?.expires_at || approvedData?.expiresAt,
+      };
+
+      toast.success(`${cfg.singularTitle} approved (${workerId})!`);
       setShowApproveConfirm(false);
-      onDecisionComplete();
+      onDecisionComplete({
+        applicationId,
+        nextStatus: 'approved',
+        issuance,
+      });
       onClose();
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to approve application');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to approve application';
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -302,23 +349,25 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     }
     setIsSubmitting(true);
     try {
-      const payload = {
-        reason: rejectionReason,
-        reviewNotes: rejectionNotes || rejectionReason,
-      };
-
-      if (isDelivery) {
-        await rejectDeliveryApplication(application.applicationId, payload, token);
-      } else {
-        await rejectServiceApplication(application.applicationId, payload, token);
-      }
-
+      await rejectWorkforceApplication(
+        role,
+        applicationId,
+        {
+          reason: rejectionReason,
+          reviewNotes: rejectionNotes || rejectionReason,
+        },
+        token
+      );
       toast.success('Application rejected.');
       setShowRejectDialog(false);
-      onDecisionComplete();
+      onDecisionComplete({
+        applicationId,
+        nextStatus: 'rejected',
+      });
       onClose();
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to reject application');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to reject application';
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -331,157 +380,175 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
     }
     setIsSubmitting(true);
     try {
-      const payload = {
-        reason: resubmissionInstructions || 'Please re-upload clearer, legible copies of the selected documents.',
-        resubmissionRequiredFor: resubmissionDefects,
-        reviewNotes: resubmissionInstructions,
-      };
-
-      if (isDelivery) {
-        await requestResubmissionDeliveryApplication(application.applicationId, payload, token);
-      } else {
-        await requestResubmissionServiceApplication(application.applicationId, payload, token);
-      }
-
+      await requestWorkforceResubmission(
+        role,
+        applicationId,
+        {
+          reason:
+            resubmissionInstructions ||
+            'Please re-upload clearer, legible copies of the selected documents.',
+          resubmissionRequiredFor: resubmissionDefects,
+          reviewNotes: resubmissionInstructions,
+        },
+        token
+      );
       toast.success('Resubmission request sent to applicant.');
       setShowResubmitDialog(false);
-      onDecisionComplete();
+      onDecisionComplete({
+        applicationId,
+        nextStatus: 'resubmission_required',
+      });
       onClose();
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to request resubmission');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to request resubmission';
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Upload parsing completed above; render dialog below
+  const handleMarkUnderReview = async () => {
+    setIsSubmitting(true);
+    try {
+      await markWorkforceApplicationUnderReview(
+        role,
+        applicationId,
+        { review_notes: sellerNotes || 'Moved to under review by seller.' },
+        token
+      );
+      toast.success('Application moved to Under Review');
+      onDecisionComplete({
+        applicationId,
+        nextStatus: 'under_review',
+      });
+      onClose();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to move to under review');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-md animate-in fade-in duration-200 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col transform transition-all">
+      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl">
         {/* ── Header ────────────────────────────────────────────────────────── */}
-        <div className={`p-6 text-white relative ${isDelivery ? 'bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700' : 'bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-800'}`}>
+        <div
+          className={`relative p-6 text-white ${
+            isDelivery
+              ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700'
+              : 'bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-800'
+          }`}
+        >
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all backdrop-blur-sm"
+            className="absolute right-5 top-5 rounded-full bg-white/10 p-2 text-white backdrop-blur-sm transition-all hover:bg-white/20"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pr-12">
+          <div className="flex flex-col justify-between gap-4 pr-12 sm:flex-row sm:items-center">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-inner flex-shrink-0 text-white">
-                {isDelivery ? <Truck className="w-8 h-8" /> : <Wrench className="w-8 h-8" />}
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-white shadow-inner backdrop-blur-md">
+                {isDelivery ? <Truck className="h-8 w-8" /> : <Wrench className="h-8 w-8" />}
               </div>
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight">{fullName}</h2>
-                  <span className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-white/20 text-white border border-white/30 backdrop-blur-sm`}>
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id={titleId} className="text-xl font-bold tracking-tight sm:text-2xl">
+                    {fullName}
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3 py-0.5 text-xs font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
+                    <ShieldCheck className="h-3.5 w-3.5" />
                     {statusInfo.label}
                   </span>
                 </div>
-                <div className="flex items-center gap-3 text-xs opacity-90 mt-1 font-mono">
-                  <span>ID: {application.applicationId}</span>
+                <div className="mt-1 flex items-center gap-3 font-mono text-xs opacity-90">
+                  <span>ID: {applicationId}</span>
                   <span>•</span>
-                  <span>Applied: {application.submittedAt ? new Date(application.submittedAt).toLocaleDateString() : 'Recent'}</span>
+                  <span>
+                    Applied:{' '}
+                    {application.submittedAt
+                      ? new Date(application.submittedAt).toLocaleDateString()
+                      : 'Recent'}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Trust Meter Widget */}
-            <div className="bg-white/15 backdrop-blur-md border border-white/25 px-4 py-2.5 rounded-2xl flex items-center gap-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 backdrop-blur-md">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider block opacity-80">Automated Trust Score</span>
+                <span className="block text-[10px] font-bold uppercase tracking-wider opacity-80">
+                  Automated Trust Score
+                </span>
                 <span className="text-xl font-extrabold">{calculatedTrustScore}%</span>
               </div>
-              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs text-white border border-white/40">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-white/20 text-xs font-bold text-white">
                 {calculatedTrustScore >= 80 ? 'HIGH' : calculatedTrustScore >= 50 ? 'MED' : 'LOW'}
               </div>
             </div>
           </div>
 
           {/* ── Navigation Tabs ──────────────────────────────────────────────── */}
-          <div className="flex items-center gap-1 sm:gap-2 mt-6 border-b border-white/20 pb-0 overflow-x-auto">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 ${
-                activeTab === 'overview'
-                  ? 'bg-white text-slate-900 border-white shadow-sm'
-                  : 'text-white/80 hover:text-white hover:bg-white/10 border-transparent'
-              }`}
-            >
-              <User className="w-4 h-4" />
-              Candidate Dossier
-            </button>
-            <button
-              onClick={() => setActiveTab('documents')}
-              className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 ${
-                activeTab === 'documents'
-                  ? 'bg-white text-slate-900 border-white shadow-sm'
-                  : 'text-white/80 hover:text-white hover:bg-white/10 border-transparent'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              Document Vault ({uploads.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('checklist')}
-              className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 ${
-                activeTab === 'checklist'
-                  ? 'bg-white text-slate-900 border-white shadow-sm'
-                  : 'text-white/80 hover:text-white hover:bg-white/10 border-transparent'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4" />
-              Due Diligence Checklist ({checklistCompletion}%)
-            </button>
-            <button
-              onClick={() => setActiveTab('terms')}
-              className={`flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 ${
-                activeTab === 'terms'
-                  ? 'bg-white text-slate-900 border-white shadow-sm'
-                  : 'text-white/80 hover:text-white hover:bg-white/10 border-transparent'
-              }`}
-            >
-              <DollarSign className="w-4 h-4" />
-              Onboarding Terms
-            </button>
+          <div className="mt-6 flex items-center gap-1 overflow-x-auto border-b border-white/20 pb-0 sm:gap-2">
+            {(
+              [
+                { id: 'overview', label: 'Candidate Dossier', icon: User },
+                { id: 'documents', label: `Document Vault (${uploads.length})`, icon: FileText },
+                { id: 'checklist', label: `Due Diligence (${checklistCompletion}%)`, icon: ShieldCheck },
+                { id: 'terms', label: 'Onboarding & Password', icon: DollarSign },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 whitespace-nowrap rounded-t-xl border-b-2 px-4 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                    activeTab === tab.id
+                      ? 'border-white bg-white text-slate-900 shadow-sm'
+                      : 'border-transparent text-white/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* ── Content Area ────────────────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* TAB 1: OVERVIEW & CANDIDATE DOSSIER */}
+        <div className="flex-1 space-y-6 overflow-y-auto p-6">
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {/* Contact & Residential Dossier */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                    <User className="w-3.5 h-3.5 text-slate-700" /> Personal Identity & Contact
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-5">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <User className="h-3.5 w-3.5 text-slate-700" /> Personal Identity & Contact
                   </h3>
                   <div className="space-y-2 text-xs text-slate-700">
-                    <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                    <div className="flex items-center justify-between border-b border-slate-200/60 py-1">
                       <span className="text-slate-500">Legal Name</span>
                       <span className="font-semibold text-slate-900">{fullName}</span>
                     </div>
-                    <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                    <div className="flex items-center justify-between border-b border-slate-200/60 py-1">
                       <span className="text-slate-500">Contact Number</span>
-                      <a href={`tel:${phone}`} className="font-semibold text-orange-600 hover:underline flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> {phone}
+                      <a href={`tel:${phone}`} className="flex items-center gap-1 font-semibold text-amber-700 hover:underline">
+                        <Phone className="h-3 w-3" /> {phone}
                       </a>
                     </div>
-                    <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                    <div className="flex items-center justify-between border-b border-slate-200/60 py-1">
                       <span className="text-slate-500">Email Address</span>
-                      <a href={`mailto:${email}`} className="font-semibold text-orange-600 hover:underline flex items-center gap-1">
-                        <Mail className="w-3 h-3" /> {email}
+                      <a href={`mailto:${email}`} className="flex items-center gap-1 font-semibold text-amber-700 hover:underline">
+                        <Mail className="h-3 w-3" /> {email}
                       </a>
                     </div>
                     <div className="flex items-center justify-between py-1">
@@ -491,127 +558,101 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                   </div>
                 </div>
 
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                    <MapPin className="w-3.5 h-3.5 text-slate-700" /> Registered Location & Coverage
+                <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-5">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <MapPin className="h-3.5 w-3.5 text-slate-700" /> Registered Location & Coverage
                   </h3>
                   <div className="space-y-2 text-xs text-slate-700">
-                    <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                    <div className="flex items-center justify-between border-b border-slate-200/60 py-1">
                       <span className="text-slate-500">Residential Address</span>
-                      <span className="font-medium text-slate-900 text-right max-w-[200px] truncate">
+                      <span className="max-w-[200px] truncate text-right font-medium text-slate-900">
                         {application.address || draft.address || '—'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                    <div className="flex items-center justify-between border-b border-slate-200/60 py-1">
                       <span className="text-slate-500">City / District</span>
                       <span className="font-semibold text-slate-900">{application.city || '—'}</span>
                     </div>
-                    <div className="flex items-center justify-between py-1 border-b border-slate-200/60">
+                    <div className="flex items-center justify-between border-b border-slate-200/60 py-1">
                       <span className="text-slate-500">State / Region</span>
                       <span className="font-medium text-slate-900">{application.state || '—'}</span>
                     </div>
                     <div className="flex items-center justify-between py-1">
                       <span className="text-slate-500">Pincode</span>
-                      <span className="font-mono font-semibold text-slate-900">{application.address_pin_code || application.pincode || draft.pincode || '—'}</span>
+                      <span className="font-mono font-semibold text-slate-900">
+                        {application.address_pin_code || application.pincode || draft.pincode || '—'}
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Specifics for Delivery Agent */}
-              {isDelivery && (
-                <div className="bg-gradient-to-br from-amber-50/50 to-orange-50/50 border border-amber-200/80 rounded-2xl p-5 space-y-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-orange-600" /> Logistics & Vehicle Specifications
+              {isDelivery ? (
+                <div className="space-y-4 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-5">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
+                    <Truck className="h-4 w-4 text-orange-600" /> Logistics & Vehicle Specifications
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div className="bg-white p-3 rounded-xl border border-amber-200/60">
-                      <span className="text-slate-400 block text-[11px]">Vehicle Type</span>
-                      <span className="font-bold text-slate-900 capitalize text-sm">
+                  <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                    <div className="rounded-xl border border-amber-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Vehicle Type</span>
+                      <span className="text-sm font-bold capitalize text-slate-900">
                         {deliveryApp?.delivery_vehicle_type || draft.delivery_vehicle_type || deliveryApp?.vehicleType || 'Two Wheeler'}
                       </span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-amber-200/60">
-                      <span className="text-slate-400 block text-[11px]">Registration Plate</span>
-                      <span className="font-bold text-slate-900 font-mono text-sm">
+                    <div className="rounded-xl border border-amber-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Registration Plate</span>
+                      <span className="font-mono text-sm font-bold text-slate-900">
                         {deliveryApp?.delivery_vehicle_number || draft.delivery_vehicle_number || deliveryApp?.vehicleNumber || '—'}
                       </span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-amber-200/60">
-                      <span className="text-slate-400 block text-[11px]">Work Availability</span>
-                      <span className="font-bold text-slate-900 text-sm">
+                    <div className="rounded-xl border border-amber-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Work Availability</span>
+                      <span className="text-sm font-bold text-slate-900">
                         {application.availability || draft.availability || 'Full-time'}
                       </span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-amber-200/60">
-                      <span className="text-slate-400 block text-[11px]">Languages</span>
-                      <span className="font-bold text-slate-900 text-sm">
+                    <div className="rounded-xl border border-amber-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Languages</span>
+                      <span className="text-sm font-bold text-slate-900">
                         {draft.languagePreferences || 'Hindi, English'}
                       </span>
                     </div>
                   </div>
-
-                  {(draft.previousDeliveryExperience || draft.preferredDeliveryZones) && (
-                    <div className="bg-white p-4 rounded-xl border border-amber-200/60 space-y-2 text-xs">
-                      {draft.previousDeliveryExperience && (
-                        <div>
-                          <span className="font-semibold text-slate-700">Prior Logistics Experience: </span>
-                          <span className="text-slate-600">{draft.previousDeliveryExperience}</span>
-                        </div>
-                      )}
-                      {draft.preferredDeliveryZones && (
-                        <div>
-                          <span className="font-semibold text-slate-700">Target Delivery Zones: </span>
-                          <span className="text-slate-600">{draft.preferredDeliveryZones}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
-              )}
-
-              {/* Specifics for Service Executor */}
-              {!isDelivery && (
-                <div className="bg-gradient-to-br from-teal-50/50 to-emerald-50/50 border border-teal-200/80 rounded-2xl p-5 space-y-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-teal-800 flex items-center gap-2">
-                    <Wrench className="w-4 h-4 text-teal-600" /> Trade Specialization & Experience
+              ) : (
+                <div className="space-y-4 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/50 to-emerald-50/50 p-5">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-800">
+                    <Wrench className="h-4 w-4 text-teal-600" /> Trade Specialization & Experience
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="bg-white p-3 rounded-xl border border-teal-200/60">
-                      <span className="text-slate-400 block text-[11px]">Years of Experience</span>
-                      <span className="font-bold text-slate-900 text-sm">
+                  <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                    <div className="rounded-xl border border-teal-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Years of Experience</span>
+                      <span className="text-sm font-bold text-slate-900">
                         {serviceApp?.experienceYears || draft.yearsOfExperience || draft.experienceYears || '2+ years'}
                       </span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-teal-200/60">
-                      <span className="text-slate-400 block text-[11px]">Availability Mode</span>
-                      <span className="font-bold text-slate-900 text-sm">
+                    <div className="rounded-xl border border-teal-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Availability Mode</span>
+                      <span className="text-sm font-bold text-slate-900">
                         {application.availability || draft.availability || 'Flexible / On-demand'}
                       </span>
                     </div>
-                    <div className="bg-white p-3 rounded-xl border border-teal-200/60">
-                      <span className="text-slate-400 block text-[11px]">Operating Radius</span>
-                      <span className="font-bold text-slate-900 text-sm">
+                    <div className="rounded-xl border border-teal-200/60 bg-white p-3">
+                      <span className="block text-[11px] text-slate-400">Operating Radius</span>
+                      <span className="text-sm font-bold text-slate-900">
                         {draft.preferredWorkingZones || 'Local City Wide'}
                       </span>
                     </div>
                   </div>
-
-                  <div className="bg-white p-4 rounded-xl border border-teal-200/60 space-y-2 text-xs">
+                  <div className="space-y-2 rounded-xl border border-teal-200/60 bg-white p-4 text-xs">
                     <div>
-                      <span className="font-semibold text-slate-700 block mb-1">Core Skills & Subcategories:</span>
-                      <p className="text-slate-800 font-medium">{draft.skills || 'General Installation and Maintenance'}</p>
+                      <span className="mb-1 block font-semibold text-slate-700">Core Skills & Subcategories:</span>
+                      <p className="font-medium text-slate-800">{serviceApp?.skills || draft.skills || 'General Installation and Maintenance'}</p>
                     </div>
-                    {draft.certifications && (
-                      <div className="pt-2 border-t border-slate-100">
-                        <span className="font-semibold text-slate-700 block mb-1">Trade Certifications:</span>
-                        <p className="text-slate-600">{draft.certifications}</p>
-                      </div>
-                    )}
-                    {draft.portfolioNote && (
-                      <div className="pt-2 border-t border-slate-100">
-                        <span className="font-semibold text-slate-700 block mb-1">Portfolio & Past Work:</span>
-                        <p className="text-slate-600 italic">{draft.portfolioNote}</p>
+                    {(serviceApp?.certifications || draft.certifications) && (
+                      <div className="border-t border-slate-100 pt-2">
+                        <span className="mb-1 block font-semibold text-slate-700">Trade Certifications:</span>
+                        <p className="text-slate-600">{serviceApp?.certifications || draft.certifications}</p>
                       </div>
                     )}
                   </div>
@@ -620,7 +661,6 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
             </div>
           )}
 
-          {/* TAB 2: DOCUMENT AUDIT VAULT */}
           {activeTab === 'documents' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -628,186 +668,152 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                   <h3 className="text-sm font-bold text-slate-900">Uploaded Credentials & Identity Documents</h3>
                   <p className="text-xs text-slate-500">Inspect documents for visual clarity, seal authenticity, and matching identity.</p>
                 </div>
-                <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 rounded-lg text-slate-700">
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                   {uploads.length} File{uploads.length !== 1 ? 's' : ''} Stored
                 </span>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                {uploads.map((doc, idx) => (
-                  <div
-                    key={idx}
-                    className="border border-slate-200 rounded-2xl p-4 bg-slate-50 hover:bg-white hover:border-orange-300 transition-all shadow-sm flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center flex-shrink-0">
-                            <FileText className="w-5 h-5" />
+              {uploads.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-slate-500">
+                  No verification documents uploaded by this applicant yet. Use Request Resubmission or QA Override if testing.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {uploads.map((doc, idx) => (
+                    <div
+                      key={`${doc.type}-${idx}`}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm transition-all hover:border-amber-300 hover:bg-white"
+                    >
+                      <div>
+                        <div className="mb-3 flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                              <FileText className="h-5 w-5" />
+                            </div>
+                            <div>
+                              <span className="block text-xs font-bold capitalize text-slate-900">{doc.label}</span>
+                              <span className="font-mono text-[10px] text-slate-400">{doc.fileName}</span>
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-xs font-bold text-slate-900 capitalize block">{doc.label}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">{doc.fileName}</span>
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            Uploaded
+                          </span>
+                        </div>
+
+                        <div
+                          onClick={() => setInspectingDoc(doc)}
+                          className="group relative mb-3 h-32 cursor-pointer overflow-hidden rounded-xl bg-slate-200"
+                        >
+                          <img
+                            src={buildCloudinaryUrl(doc.url, { width: 480 })}
+                            alt={doc.label}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-slate-950/40 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                            <Eye className="h-4 w-4" /> Click to Inspect
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                          Uploaded
-                        </span>
                       </div>
 
-                      {/* Preview Thumbnail */}
-                      <div
-                        onClick={() => setInspectingDoc(doc)}
-                        className="relative h-32 rounded-xl bg-slate-200 overflow-hidden cursor-pointer group mb-3"
-                      >
-                        <img
-                          src={buildCloudinaryUrl(doc.url, { width: 480 })}
-                          alt={doc.label}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 text-white font-semibold text-xs">
-                          <Eye className="w-4 h-4" /> Click to Inspect
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
-                      <span className="text-[11px] text-slate-400">{(doc.size / 1024).toFixed(0)} KB</span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between border-t border-slate-200/60 pt-2 text-xs">
+                        <span className="text-[11px] text-slate-400">{Math.round((doc.size || 0) / 1024)} KB</span>
                         <a
                           href={doc.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-slate-600 hover:text-orange-600 font-medium text-[11px]"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-amber-700"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" /> Full Size
+                          <ExternalLink className="h-3.5 w-3.5" /> Full Size
                         </a>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* TAB 3: DUE DILIGENCE CHECKLIST */}
           {activeTab === 'checklist' && (
             <div className="space-y-5">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5">
-                <div className="flex items-center justify-between mb-3">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <div className="mb-3 flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">Verification Readiness Checklist</h3>
-                    <p className="text-xs text-slate-500">Check off each verification step before approving the applicant.</p>
+                    <p className="text-xs text-slate-500">Verify every step before onboarding the applicant.</p>
                   </div>
-                  <span className="text-sm font-extrabold text-orange-600 font-mono">{checklistCompletion}% Complete</span>
+                  <span className="font-mono text-sm font-extrabold text-amber-700">{checklistCompletion}% Complete</span>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                   <div
-                    className="bg-gradient-to-r from-orange-500 to-emerald-500 h-2 rounded-full transition-all duration-300"
+                    className="h-2 rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300"
                     style={{ width: `${checklistCompletion}%` }}
                   />
                 </div>
               </div>
 
               <div className="space-y-3">
-                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={checklist.identityVerified}
-                    onChange={(e) => setChecklist({ ...checklist, identityVerified: e.target.checked })}
-                    className="mt-1 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
-                  />
-                  <div>
-                    <span className="text-sm font-bold text-slate-900 block">1. Government Identity Verification</span>
-                    <span className="text-xs text-slate-500">
-                      Matched legal name ({fullName}) and DOB against Aadhaar, Passport, or National Identity Card.
-                    </span>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={checklist.licenseOrTradeVerified}
-                    onChange={(e) => setChecklist({ ...checklist, licenseOrTradeVerified: e.target.checked })}
-                    className="mt-1 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
-                  />
-                  <div>
-                    <span className="text-sm font-bold text-slate-900 block">
-                      2. {isDelivery ? 'Commercial / Personal Driving License Valid' : 'Trade Qualification & Skills Verified'}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {isDelivery
-                        ? 'Confirmed driving license is active, non-expired, and matches transport vehicle class.'
-                        : 'Confirmed technical competency, trade license, or hands-on repair proficiency.'}
-                    </span>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={checklist.vehicleVerified}
-                    onChange={(e) => setChecklist({ ...checklist, vehicleVerified: e.target.checked })}
-                    className="mt-1 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
-                  />
-                  <div>
-                    <span className="text-sm font-bold text-slate-900 block">
-                      3. {isDelivery ? 'Vehicle Registration & Roadworthiness' : 'Equipment & Tooling Readiness'}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {isDelivery
-                        ? `Confirmed vehicle registration number (${deliveryApp?.delivery_vehicle_number || draft.delivery_vehicle_number || 'on file'}) is roadworthy.`
-                        : 'Confirmed technician possesses required diagnostic tools and safety equipment.'}
-                    </span>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={checklist.addressVerified}
-                    onChange={(e) => setChecklist({ ...checklist, addressVerified: e.target.checked })}
-                    className="mt-1 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
-                  />
-                  <div>
-                    <span className="text-sm font-bold text-slate-900 block">4. Operational Radius & Pincode Feasibility</span>
-                    <span className="text-xs text-slate-500">
-                      Confirmed candidate resides within reachable delivery/service distance ({application.city}, {application.address_pin_code || 'local'}).
-                    </span>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={checklist.backgroundVerified}
-                    onChange={(e) => setChecklist({ ...checklist, backgroundVerified: e.target.checked })}
-                    className="mt-1 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
-                  />
-                  <div>
-                    <span className="text-sm font-bold text-slate-900 block">5. Background Pre-screening & Telephonic Audit</span>
-                    <span className="text-xs text-slate-500">
-                      No adverse police records noted, candidate acknowledged code of conduct and customer privacy rules.
-                    </span>
-                  </div>
-                </label>
+                {[
+                  {
+                    key: 'identityVerified' as const,
+                    title: '1. Government Identity Verification',
+                    desc: `Matched legal name (${fullName}) against Government ID.`,
+                  },
+                  {
+                    key: 'licenseOrTradeVerified' as const,
+                    title: `2. ${isDelivery ? 'Driving License Valid' : 'Trade Qualification & Skills Verified'}`,
+                    desc: isDelivery
+                      ? 'Confirmed driving license is active, non-expired, and matches vehicle class.'
+                      : 'Confirmed technical competency, trade license, or repair proficiency.',
+                  },
+                  {
+                    key: 'vehicleVerified' as const,
+                    title: `3. ${isDelivery ? 'Vehicle Registration & Roadworthiness' : 'Equipment & Tooling Readiness'}`,
+                    desc: isDelivery
+                      ? `Confirmed vehicle plate (${deliveryApp?.delivery_vehicle_number || draft.delivery_vehicle_number || 'on file'}) is valid.`
+                      : 'Confirmed technician possesses required diagnostic tools and safety equipment.',
+                  },
+                  {
+                    key: 'addressVerified' as const,
+                    title: '4. Operational Radius & Pincode Feasibility',
+                    desc: `Confirmed candidate operates within reachable distance (${application.city || 'local'}).`,
+                  },
+                  {
+                    key: 'backgroundVerified' as const,
+                    title: '5. Background Pre-screening & Conduct Audit',
+                    desc: 'Candidate acknowledged platform code of conduct and customer OTP verification rules.',
+                  },
+                ].map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 transition-colors hover:bg-slate-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checklist[item.key]}
+                      onChange={(e) => setChecklist({ ...checklist, [item.key]: e.target.checked })}
+                      className="mt-1 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div>
+                      <span className="block text-sm font-bold text-slate-900">{item.title}</span>
+                      <span className="text-xs text-slate-500">{item.desc}</span>
+                    </div>
+                  </label>
+                ))}
               </div>
             </div>
           )}
 
-          {/* TAB 4: ONBOARDING TERMS & CONTRACT */}
           {activeTab === 'terms' && (
             <div className="space-y-4 text-xs">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
-                <h3 className="text-sm font-bold text-slate-900">Define Operational Onboarding Terms</h3>
-                <p className="text-slate-500">These parameters will be provisioned directly into the workforce profile upon approval.</p>
+              <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <h3 className="text-sm font-bold text-slate-900">Onboarding Terms & Single-Use Portal Password</h3>
+                <p className="text-slate-500">These parameters are provisioned directly into the worker profile upon approval.</p>
 
-                <div className="grid sm:grid-cols-2 gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="font-semibold text-slate-700 block mb-1">
+                    <label className="mb-1 block font-semibold text-slate-700">
                       {isDelivery ? 'Assigned Delivery Zones / Pin Codes' : 'Assigned Service Coverage Zones'}
                     </label>
                     <input
@@ -815,44 +821,43 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                       value={assignedRegions}
                       onChange={(e) => setAssignedRegions(e.target.value)}
                       placeholder="e.g. Koramangala, Indiranagar, 560001"
-                      className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white text-slate-900"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
 
                   {!isDelivery && (
                     <div>
-                      <label className="font-semibold text-slate-700 block mb-1">Assigned Service Categories</label>
+                      <label className="mb-1 block font-semibold text-slate-700">Assigned Service Categories</label>
                       <input
                         type="text"
                         value={categoriesInput}
                         onChange={(e) => setCategoriesInput(e.target.value)}
                         placeholder="e.g. AC Repair, Electrical, Plumbing"
-                        className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white text-slate-900"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Compensation / Payout Agreement</label>
+                    <label className="mb-1 block font-semibold text-slate-700">Compensation / Payout Agreement</label>
                     <input
                       type="text"
                       value={compensationRate}
                       onChange={(e) => setCompensationRate(e.target.value)}
-                      placeholder="e.g. ₹50 / delivery or 85% commission"
-                      className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white text-slate-900"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-semibold text-slate-700 text-sm">Initial Temporary Portal Password</label>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="text-sm font-semibold text-slate-700">Single-Use Temporary Password</label>
                       <button
                         type="button"
                         onClick={handleGenerateRandomPassword}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-800"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Generate Random Password</span>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Generate</span>
                       </button>
                     </div>
                     <div className="flex gap-2">
@@ -861,16 +866,16 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                           type={showTempPassword ? 'text' : 'password'}
                           value={tempPassword}
                           onChange={(e) => setTempPassword(e.target.value)}
-                          placeholder="Custom password or click Generate Random"
-                          className="w-full pl-3 pr-10 py-2.5 border border-slate-300 rounded-xl font-mono text-slate-900 bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none text-sm"
+                          placeholder="Custom or generated password"
+                          className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-3 pr-10 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                         />
                         <button
                           type="button"
                           onClick={() => setShowTempPassword((prev) => !prev)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
                           title={showTempPassword ? 'Hide password' : 'Show password'}
                         >
-                          {showTempPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          {showTempPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
                       <button
@@ -880,36 +885,35 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                           navigator.clipboard.writeText(tempPassword);
                           toast.success('Temporary password copied');
                         }}
-                        className="p-2.5 border border-slate-300 rounded-xl hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"
+                        className="flex shrink-0 items-center justify-center rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-100"
                         title="Copy password"
                       >
-                        <Copy className="w-4 h-4" />
+                        <Copy className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
                         onClick={handleGenerateRandomPassword}
-                        className="px-3.5 py-2.5 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5 text-xs font-bold shrink-0 transition-colors shadow-xs"
-                        title="Generate a secure random password"
+                        className="flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                        title="Generate random password"
                       >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Random</span>
+                        <RefreshCw className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1.5 flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      The applicant will see this temporary password when tracking application status. They can log in once and will be required to update it.
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <Info className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      Single-use credential. Worker is forced to set a permanent password immediately upon first login on Deliver3.
                     </p>
                   </div>
                 </div>
 
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Internal Seller Review Notes (Audit Trail)</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Internal Seller Review Notes (Audit Trail)</label>
                   <textarea
                     rows={2}
                     value={sellerNotes}
                     onChange={(e) => setSellerNotes(e.target.value)}
-                    placeholder="Enter confidential notes regarding document validity, candidate interview, or trial periods..."
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white text-slate-900"
+                    placeholder="Confidential notes regarding document validity or onboarding terms..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                 </div>
               </div>
@@ -918,53 +922,84 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
         </div>
 
         {/* ── Footer Actions ──────────────────────────────────────────────────── */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Info className="w-4 h-4 text-slate-400" />
-            <span>Decisions immediately notify the candidate on the Deliver3 portal.</span>
+            <Info className="h-4 w-4 text-slate-400" />
+            <span>
+              {isAlreadyApproved
+                ? 'This candidate has already been verified and provisioned.'
+                : 'Decisions immediately sync across Seller1 and Deliver3.'}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-            <button
-              onClick={() => setShowRejectDialog(true)}
-              className="px-4 py-2 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-xl transition-colors"
-            >
-              Reject Candidate
-            </button>
-            <button
-              onClick={() => setShowResubmitDialog(true)}
-              className="px-4 py-2 border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold rounded-xl transition-colors"
-            >
-              Request Resubmission
-            </button>
-            <button
-              onClick={() => setShowApproveConfirm(true)}
-              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5"
-            >
-              <Check className="w-4 h-4" />
-              Verify & Approve
-            </button>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+            {!isAlreadyApproved && (
+              <>
+                {currentStatus === 'pending' && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleMarkUnderReview}
+                    className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100 disabled:opacity-50"
+                  >
+                    Mark Under Review
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowRejectDialog(true)}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                >
+                  Reject Candidate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowResubmitDialog(true)}
+                  className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-semibold text-purple-700 transition-colors hover:bg-purple-100"
+                >
+                  Request Resubmission
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowApproveConfirm(true)}
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-700"
+                >
+                  <Check className="h-4 w-4" />
+                  Verify & Approve
+                </button>
+              </>
+            )}
+            {isAlreadyApproved && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                Close Dossier
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* ── Document Full Inspector Modal ────────────────────────────────────── */}
       {inspectingDoc && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md">
+          <div className="w-full max-w-3xl space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">{inspectingDoc.label}</h3>
-                <p className="text-xs text-slate-400 font-mono">{inspectingDoc.fileName}</p>
+                <h3 className="text-sm font-bold text-slate-900">{inspectingDoc.label}</h3>
+                <p className="font-mono text-xs text-slate-400">{inspectingDoc.fileName}</p>
               </div>
               <button
+                type="button"
                 onClick={() => setInspectingDoc(null)}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-600"
+                className="rounded-full p-1.5 text-slate-600 hover:bg-slate-100"
               >
-                <X className="w-5 h-5" />
+                <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="max-h-[60vh] overflow-hidden rounded-2xl bg-slate-100 flex items-center justify-center border">
+            <div className="flex max-h-[60vh] items-center justify-center overflow-hidden rounded-2xl border bg-slate-100">
               <img
                 src={buildCloudinaryUrl(inspectingDoc.url, { width: 1200 })}
                 alt={inspectingDoc.label}
@@ -973,15 +1008,15 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                 className="max-h-[60vh] w-auto object-contain"
               />
             </div>
-            <div className="flex items-center justify-between text-xs pt-2">
-              <span className="text-slate-500 font-medium">Uploaded to secure cloud vault</span>
+            <div className="flex items-center justify-between pt-2 text-xs">
+              <span className="font-medium text-slate-500">Uploaded to secure cloud vault</span>
               <a
                 href={inspectingDoc.url}
                 target="_blank"
                 rel="noreferrer"
-                className="px-4 py-2 bg-slate-900 text-white rounded-xl font-semibold hover:bg-black inline-flex items-center gap-1.5"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-black"
               >
-                <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
+                <ExternalLink className="h-3.5 w-3.5" /> Open in New Tab
               </a>
             </div>
           </div>
@@ -990,28 +1025,28 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
 
       {/* ── Confirm Approve Modal ────────────────────────────────────────────── */}
       {showApproveConfirm && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6" />
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
+              <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900">Confirm Candidate Approval</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                You are about to officially onboard <strong>{fullName}</strong> to your {isDelivery ? 'Delivery Fleet' : 'Service Workforce'}.
+              <p className="mt-1 text-xs text-slate-500">
+                You are about to verify and activate <strong>{fullName}</strong> in your {cfg.domainTitle}.
               </p>
             </div>
-            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-900 space-y-1">
-              <p>• Official Employee ID will be generated</p>
-              <p>• Temporary password ({tempPassword}) assigned</p>
-              <p>• Linked to your shop ({application.shopName || 'Active Store'})</p>
+            <div className="space-y-1 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+              <p>• Official {cfg.workerIdLabel} will be generated</p>
+              <p>• Single-use temporary password assigned & ready to copy</p>
+              <p>• Candidate will move out of Pending Applications immediately</p>
               <p>• Uploaded documents: {uploads.length} • Checklist: {checklistCompletion}%</p>
             </div>
 
             {!meetsStandardVerification && (
-              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs space-y-3">
+              <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs">
                 <div className="flex items-start gap-2 text-amber-900">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                   <div>
                     <p className="font-bold">Standard Verification Incomplete</p>
                     <p className="mt-0.5 text-amber-800">
@@ -1020,7 +1055,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 font-semibold text-amber-950 cursor-pointer pt-1 border-t border-amber-200">
+                <label className="flex cursor-pointer items-center gap-2 border-t border-amber-200 pt-1 font-semibold text-amber-950">
                   <input
                     type="checkbox"
                     checked={testUnverifiedOverride}
@@ -1032,7 +1067,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
 
                 {testUnverifiedOverride && (
                   <div>
-                    <label htmlFor="qa-override-reason" className="block font-semibold text-amber-950 mb-1">
+                    <label htmlFor="qa-override-reason" className="mb-1 block font-semibold text-amber-950">
                       Audited Override Reason *
                     </label>
                     <input
@@ -1041,7 +1076,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                       value={overrideReason}
                       onChange={(e) => setOverrideReason(e.target.value)}
                       placeholder="e.g. QA synthetic worker verification test"
-                      className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
                 )}
@@ -1052,7 +1087,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               <button
                 type="button"
                 onClick={() => setShowApproveConfirm(false)}
-                className="px-4 py-2 border rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                className="rounded-xl border px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -1060,13 +1095,13 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                 type="button"
                 disabled={isSubmitting || !canSubmitApproval}
                 onClick={handleApprove}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting
-                  ? 'Onboarding...'
+                  ? 'Provisioning...'
                   : !meetsStandardVerification && testUnverifiedOverride
-                  ? 'Confirm QA Override Approval'
-                  : 'Confirm Approval'}
+                    ? 'Confirm QA Override Approval'
+                    : 'Confirm Approval'}
               </button>
             </div>
           </div>
@@ -1075,25 +1110,25 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
 
       {/* ── Reject Modal ────────────────────────────────────────────────────── */}
       {showRejectDialog && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
-            <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6" />
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+              <AlertTriangle className="h-6 w-6" />
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900">Reject Application</h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="mt-1 text-xs text-slate-500">
                 Please provide a compliance reason for declining <strong>{fullName}</strong>.
               </p>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Reason Categories</label>
+                <label className="mb-1 block font-semibold text-slate-700">Reason Categories</label>
                 <select
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
                 >
                   <option value="Failed Background & Compliance Verification">Failed Background & Compliance Verification</option>
                   <option value="Invalid or Illegible Driving License / Credentials">Invalid or Illegible Driving License / Credentials</option>
@@ -1105,13 +1140,13 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Additional Guidance / Internal Notes</label>
+                <label className="mb-1 block font-semibold text-slate-700">Additional Guidance / Internal Notes</label>
                 <textarea
                   rows={3}
                   value={rejectionNotes}
                   onChange={(e) => setRejectionNotes(e.target.value)}
                   placeholder="Enter details on why this application was declined..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
                 />
               </div>
             </div>
@@ -1120,7 +1155,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               <button
                 type="button"
                 onClick={() => setShowRejectDialog(false)}
-                className="px-4 py-2 border rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                className="rounded-xl border px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -1128,7 +1163,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleReject}
-                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+                className="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-rose-700 disabled:opacity-50"
               >
                 {isSubmitting ? 'Rejecting...' : 'Confirm Rejection'}
               </button>
@@ -1139,29 +1174,37 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
 
       {/* ── Request Resubmission Modal ───────────────────────────────────────── */}
       {showResubmitDialog && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
-            <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center">
-              <RotateCcw className="w-6 h-6" />
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600">
+              <RotateCcw className="h-6 w-6" />
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900">Request Document Resubmission</h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="mt-1 text-xs text-slate-500">
                 Applicant will be asked to re-upload flagged files via the Deliver3 portal.
               </p>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-2">Select Defective Documents</label>
+                <label className="mb-2 block font-semibold text-slate-700">Select Defective Documents</label>
                 <div className="space-y-1.5">
                   {[
-                    { id: 'driving_license', label: isDelivery ? 'Driving License (Blurry / Expired)' : 'Trade Certification (Missing / Expired)' },
+                    {
+                      id: isDelivery ? 'driving_license' : 'certification',
+                      label: isDelivery
+                        ? 'Driving License (Blurry / Expired)'
+                        : 'Trade Certification (Missing / Expired)',
+                    },
                     { id: 'government_id', label: 'Government ID (Aadhaar / National ID)' },
                     { id: 'profile_photo', label: 'Profile Photo / Live Face Verification' },
-                    { id: 'vehicle_details', label: isDelivery ? 'Vehicle RC & Registration' : 'Work Proof / Portfolio Images' },
+                    {
+                      id: 'vehicle_details',
+                      label: isDelivery ? 'Vehicle RC & Registration' : 'Work Proof / Portfolio Images',
+                    },
                   ].map((item) => (
-                    <label key={item.id} className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                    <label key={item.id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
                       <input
                         type="checkbox"
                         checked={resubmissionDefects.includes(item.id)}
@@ -1172,7 +1215,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                             setResubmissionDefects(resubmissionDefects.filter((d) => d !== item.id));
                           }
                         }}
-                        className="rounded text-purple-600 border-slate-300"
+                        className="rounded border-slate-300 text-purple-600"
                       />
                       <span className="font-medium text-slate-800">{item.label}</span>
                     </label>
@@ -1181,13 +1224,13 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Clear Instructions to Candidate</label>
+                <label className="mb-1 block font-semibold text-slate-700">Clear Instructions to Candidate</label>
                 <textarea
                   rows={3}
                   value={resubmissionInstructions}
                   onChange={(e) => setResubmissionInstructions(e.target.value)}
                   placeholder="e.g. Please upload high-resolution photo showing license expiration date clearly..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
                 />
               </div>
             </div>
@@ -1196,7 +1239,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
               <button
                 type="button"
                 onClick={() => setShowResubmitDialog(false)}
-                className="px-4 py-2 border rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                className="rounded-xl border px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -1204,7 +1247,7 @@ const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModal
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleRequestResubmission}
-                className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+                className="rounded-xl bg-purple-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-purple-700 disabled:opacity-50"
               >
                 {isSubmitting ? 'Sending Request...' : 'Send Resubmission Request'}
               </button>

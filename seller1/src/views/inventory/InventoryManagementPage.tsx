@@ -1,7 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+'use client';
+
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Search, PencilLine, Save } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import {
+  NAV_STATE_KEYS,
+  clearNavigationState,
+  getNavigationState,
+  type InventoryHighlightNavigationState
+} from '@/lib/navigation-state';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -61,8 +70,8 @@ interface PriceInventoryRow {
   status?: string;
 }
 
-const InventoryManagementPage: React.FC = () => {
-  const location = useLocation();
+const InventoryManagementPageContent: React.FC = () => {
+  const searchParams = useSearchParams();
   const { token } = useAuth();
   const [loading, setLoading] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -73,37 +82,46 @@ const InventoryManagementPage: React.FC = () => {
   const [formState, setFormState] = useState(DEFAULT_FORM_STATE);
   const [saving, setSaving] = useState(false);
   const [preselectHandled, setPreselectHandled] = useState(false);
+  const [navHighlightState, setNavHighlightState] = useState<InventoryHighlightNavigationState | null>(null);
+  const [navStateResolved, setNavStateResolved] = useState(false);
+
+  useEffect(() => {
+    const stored = getNavigationState<InventoryHighlightNavigationState>(NAV_STATE_KEYS.INVENTORY_HIGHLIGHT);
+    if (stored) {
+      setNavHighlightState(stored);
+      clearNavigationState(NAV_STATE_KEYS.INVENTORY_HIGHLIGHT);
+    }
+    setNavStateResolved(true);
+  }, []);
 
   const routeProductIds = useMemo(() => {
-    const query = new URLSearchParams(location.search);
-    return [query.get('product_id'), query.get('alt_product_id')]
+    return [searchParams.get('product_id'), searchParams.get('alt_product_id')]
       .map((item) => String(item || '').trim())
       .filter(Boolean);
-  }, [location.search]);
+  }, [searchParams]);
 
-  const preselectedProductName =
-    (location.state && typeof location.state === 'object' && location.state.highlight_product_name) || '';
+  const preselectedProductName = navHighlightState?.highlight_product_name || '';
 
   const preselectedProductIds = useMemo(() => {
-    if (!location.state || typeof location.state !== 'object') {
+    if (!navHighlightState) {
       return [...new Set(routeProductIds)];
     }
 
-    const stateIds = Array.isArray(location.state.highlight_product_ids)
-      ? location.state.highlight_product_ids
+    const stateIds = Array.isArray(navHighlightState.highlight_product_ids)
+      ? navHighlightState.highlight_product_ids
       : [];
 
     const mergedIds = [
       ...stateIds,
-      location.state.highlight_product_id,
-      location.state.highlight_product_alt_id,
+      navHighlightState.highlight_product_id,
+      navHighlightState.highlight_product_alt_id,
       ...routeProductIds
     ]
       .map((item) => String(item || '').trim())
       .filter(Boolean);
 
     return [...new Set(mergedIds)];
-  }, [location.state, routeProductIds]);
+  }, [navHighlightState, routeProductIds]);
 
   const preselectedProductId = preselectedProductIds[0] || '';
 
@@ -135,6 +153,7 @@ const InventoryManagementPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!navStateResolved) return;
     const preselectSearch = preselectedProductId || preselectedProductName;
     if (preselectSearch) {
       setSearchText(preselectSearch);
@@ -144,7 +163,7 @@ const InventoryManagementPage: React.FC = () => {
 
     loadRows();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, statusFilter, preselectedProductId, preselectedProductName]);
+  }, [token, statusFilter, preselectedProductId, preselectedProductName, navStateResolved]);
 
   const onSearchSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -247,7 +266,7 @@ const InventoryManagementPage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/inventory/sku">SKU Management</Link>
+            <Link href="/seller/inventory/sku">SKU Management</Link>
           </Button>
         }
       />
@@ -510,6 +529,18 @@ const InventoryManagementPage: React.FC = () => {
     </div>
   );
 };
+
+const InventoryManagementPage: React.FC = () => (
+  <Suspense
+    fallback={
+      <div className="py-16 flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    }
+  >
+    <InventoryManagementPageContent />
+  </Suspense>
+);
 
 export default InventoryManagementPage;
 

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,7 +16,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SkeletonCard, SkeletonLoader } from '@/components/ui/skeleton-loader';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -33,7 +35,6 @@ import { normalizeSpaceType } from '@/config/sidebarConfig';
 
 const DashboardOverviewPage: React.FC = () => {
   const { token, currentUser } = useAuth() as any;
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -323,7 +324,7 @@ const DashboardOverviewPage: React.FC = () => {
                       </div>
                       <div className="pt-1">
                         <Button asChild size="sm" variant="outline" className="w-full text-xs font-bold border-dashed border-slate-300 text-slate-600 hover:border-slate-400">
-                          <Link to="/seller/products/add">
+                          <Link href="/seller/products/add">
                             <Plus className="w-3.5 h-3.5 mr-1" /> Add Products
                           </Link>
                         </Button>
@@ -359,7 +360,7 @@ const DashboardOverviewPage: React.FC = () => {
                       </div>
                       <div className="pt-1">
                         <Button asChild size="sm" variant="outline" className="w-full text-xs font-bold border-dashed border-slate-300 text-slate-600 hover:border-slate-400">
-                          <Link to="/seller/services/add">
+                          <Link href="/seller/services/add">
                             <Plus className="w-3.5 h-3.5 mr-1" /> Add Services
                           </Link>
                         </Button>
@@ -429,7 +430,7 @@ const DashboardOverviewPage: React.FC = () => {
                   </div>
                 )}
                 <Button asChild variant="ghost" size="sm" className="text-blue-600 font-bold hover:bg-blue-50 text-xs">
-                  <Link to={
+                  <Link href={
                     spaceType === 'services'
                       ? '/seller/bookings'
                       : spaceType === 'hybrid_seller'
@@ -549,7 +550,7 @@ const DashboardOverviewPage: React.FC = () => {
                 <span className="text-xs text-muted-foreground">Latest deposits and payout actions</span>
               </div>
               <Button asChild variant="ghost" size="sm" className="text-blue-600 font-bold hover:bg-blue-50 text-xs">
-                <Link to="/seller/payments/transactions">
+                <Link href="/seller/payments/transactions">
                   View All <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
                 </Link>
               </Button>

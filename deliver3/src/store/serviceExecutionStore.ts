@@ -10,15 +10,18 @@ import type {
   ServicePerformanceStats
 } from "@/types/serviceExecution";
 import {
+  completeServiceWithOtp,
   fetchServiceBooking,
   fetchServiceBookings,
   fetchServiceDashboard,
   fetchServiceNotifications,
   fetchServicePerformance,
+  requestServiceCompletionOtp,
   updateServiceBookingStatus,
   uploadServiceCompletionProof,
   updateServiceLocation
 } from "@/services/serviceExecution";
+import type { OtpRequestResult } from "@/types/workforce";
 import { registerSessionResetter } from "@/store/authStore";
 
 interface ServiceFilters {
@@ -66,7 +69,10 @@ interface ServiceExecutionState {
   lastBookingsQueryKey: string | null;
   lastFetched: Partial<Record<SliceKey, number>>;
   status: "idle" | "loading" | "ready" | "error";
+  actionBusy: boolean;
+  otpBusy: boolean;
   error: string | null;
+  otpError: string | null;
   setFilters: (filters: Partial<ServiceFilters>) => void;
   setPage: (page: number) => void;
   setLimit: (limit: number) => void;
@@ -75,6 +81,11 @@ interface ServiceExecutionState {
   fetchHistoryBookings: (options?: FetchOptions) => Promise<void>;
   fetchBooking: (bookingId: string, options?: FetchOptions) => Promise<void>;
   updateBookingStatus: (bookingId: string, payload: { status: ServiceBookingStatus; otp?: string; note?: string; internalNote?: string }) => Promise<void>;
+  requestCompletionOtp: (bookingId: string) => Promise<OtpRequestResult>;
+  completeWithOtp: (
+    bookingId: string,
+    payload: { otp: string; notes?: string; beforeImages?: string[]; afterImages?: string[]; signatureName?: string }
+  ) => Promise<void>;
   uploadCompletionProof: (bookingId: string, payload: ServiceCompletionPayload) => Promise<void>;
   updateLocation: (payload: { bookingId: string; latitude: number; longitude: number; accuracy?: number }) => Promise<void>;
   fetchNotifications: (options?: FetchOptions) => Promise<void>;
@@ -131,7 +142,10 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
   lastBookingsQueryKey: null,
   lastFetched: {},
   status: "idle",
+  actionBusy: false,
+  otpBusy: false,
   error: null,
+  otpError: null,
   setFilters: (filters) =>
     set((state) => ({
       filters: { ...state.filters, ...filters },
@@ -284,7 +298,7 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
     return request;
   },
   updateBookingStatus: async (bookingId, payload) => {
-    set({ status: "loading", error: null });
+    set({ actionBusy: true, error: null, otpError: null });
     try {
       const response = await updateServiceBookingStatus(bookingId, payload);
       const { booking, timeline } = response.data;
@@ -293,6 +307,7 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
         bookings: syncBooking(state.bookings, booking, timeline),
         historyBookings: syncBooking(state.historyBookings, booking, timeline),
         status: "ready",
+        actionBusy: false,
         error: null,
         lastFetched: {
           ...state.lastFetched,
@@ -306,7 +321,74 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
         void get().fetchBooking(bookingId, { force: true });
       }
     } catch (error) {
-      set({ status: "error", error: error instanceof Error ? error.message : "Unable to update booking" });
+      set({
+        actionBusy: false,
+        error: error instanceof Error ? error.message : "Unable to update booking"
+      });
+    }
+  },
+  requestCompletionOtp: async (bookingId) => {
+    set({ otpBusy: true, otpError: null, error: null });
+    try {
+      const response = await requestServiceCompletionOtp(bookingId);
+      const otpMeta = response.data;
+      set((state) => {
+        const nextOtpStatus = {
+          required: true,
+          dispatched: otpMeta.otpDispatched,
+          sentAt: otpMeta.sentAt,
+          expiresAt: otpMeta.expiresAt,
+          verified: false,
+          verifiedAt: null,
+        };
+        return {
+          otpBusy: false,
+          otpError: null,
+          activeBooking:
+            state.activeBooking && state.activeBooking.bookingId === bookingId
+              ? { ...state.activeBooking, otpStatus: nextOtpStatus }
+              : state.activeBooking,
+          bookings: state.bookings.map((booking) =>
+            booking.bookingId === bookingId ? { ...booking, otpStatus: nextOtpStatus } : booking
+          ),
+        };
+      });
+      return otpMeta;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to send completion OTP";
+      set({ otpBusy: false, otpError: message });
+      throw error;
+    }
+  },
+  completeWithOtp: async (bookingId, payload) => {
+    set({ otpBusy: true, actionBusy: true, otpError: null, error: null });
+    try {
+      const response = await completeServiceWithOtp(bookingId, payload);
+      const { booking, timeline } = response.data;
+      set((state) => ({
+        activeBooking: mergeActiveBooking(state.activeBooking, booking, timeline),
+        bookings: syncBooking(state.bookings, booking, timeline),
+        historyBookings: syncBooking(state.historyBookings, booking, timeline),
+        status: "ready",
+        actionBusy: false,
+        otpBusy: false,
+        error: null,
+        otpError: null,
+        lastFetched: {
+          ...state.lastFetched,
+          dashboard: undefined,
+          bookings: undefined,
+          history: undefined,
+          performance: undefined,
+        }
+      }));
+      if (!("completionProof" in booking)) {
+        void get().fetchBooking(bookingId, { force: true });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to verify OTP and complete service";
+      set({ actionBusy: false, otpBusy: false, otpError: message });
+      throw error;
     }
   },
   uploadCompletionProof: async (bookingId, payload) => {
@@ -416,7 +498,10 @@ export const useServiceExecutionStore = create<ServiceExecutionState>((set, get)
       lastBookingsQueryKey: null,
       lastFetched: {},
       status: "idle",
+      actionBusy: false,
+      otpBusy: false,
       error: null,
+      otpError: null,
     });
   },
 }));

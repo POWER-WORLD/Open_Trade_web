@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { FileText, Loader2, Trash2, Upload } from 'lucide-react';
 import { toast } from 'react-hot-toast';

@@ -1,5 +1,8 @@
+'use client';
+
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from 'react-hot-toast';
@@ -160,7 +163,7 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
   const listRoute = isService ? '/seller/services' : '/seller/products';
   const moduleLabel = isService ? 'Service Management' : 'Product Management';
 
-  const navigate = useNavigate();
+  const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [selectedType, setSelectedType] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -330,7 +333,7 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
       toast.success(successMsg);
       reset(defaultValues, { keepDirty: false, keepValues: false });
       resetImages();
-      navigate(listRoute);
+      router.push(listRoute);
     } catch (error: any) {
       const apiValidationErrors = Array.isArray(error?.payload?.errors)
         ? error.payload.errors.map((e: any) => e?.message).filter(Boolean).join('; ')
@@ -391,7 +394,7 @@ export const DynamicEntityCategoriesForm: React.FC<DynamicEntityCategoriesFormPr
         actions={
           <>
             <Button asChild type="button" variant="outline" size="sm" className="rounded-xl">
-              <Link to={listRoute}>Cancel</Link>
+              <Link href={listRoute}>Cancel</Link>
             </Button>
             <Button type="submit" size="sm" className="rounded-xl" disabled={submitting || !selectedType}>
               {submitting ? 'Saving...' : `Save ${entityNoun}`}

@@ -8,6 +8,8 @@ import {
   getBookingController,
   listBookingsController,
   updateBookingStatusController,
+  requestServiceOtpController,
+  completeServiceBookingController,
   uploadProofController,
   pingLocationController,
   getDashboardController,
@@ -27,6 +29,9 @@ serviceExecutorRouter.get('/bookings', ensureMongoConnected, requireAuth, requir
 serviceExecutorRouter.get('/bookings/executor/:executor_id', ensureMongoConnected, requireAuth, requireRole('service_operator'), listBookingsController);
 serviceExecutorRouter.get('/bookings/:id', ensureMongoConnected, requireAuth, requireRole('service_operator'), getBookingController);
 serviceExecutorRouter.patch('/bookings/:id/status', ensureMongoConnected, requireAuth, requireRole('service_operator'), updateBookingStatusController);
+serviceExecutorRouter.post('/bookings/:id/otp/request', ensureMongoConnected, requireAuth, requireRole('service_operator'), requestServiceOtpController);
+serviceExecutorRouter.post('/bookings/:id/complete', ensureMongoConnected, requireAuth, requireRole('service_operator'), completeServiceBookingController);
+serviceExecutorRouter.post('/bookings/:id/verify-otp', ensureMongoConnected, requireAuth, requireRole('service_operator'), completeServiceBookingController);
 serviceExecutorRouter.post('/bookings/:id/proof', ensureMongoConnected, requireAuth, requireRole('service_operator'), uploadProofController);
 serviceExecutorRouter.post('/location/update', ensureMongoConnected, requireAuth, requireRole('service_operator'), pingLocationController);
 serviceExecutorRouter.get('/notifications', ensureMongoConnected, requireAuth, requireRole('service_operator'), getNotificationsController);

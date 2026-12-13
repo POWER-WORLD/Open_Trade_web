@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Settings, MapPin, Globe, Box, Plus, Trash2, Edit2, Save, ArrowRight, Info } from 'lucide-react';

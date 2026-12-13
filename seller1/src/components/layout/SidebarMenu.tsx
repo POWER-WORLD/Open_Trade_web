@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useEffect, useId, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SidebarModule } from '@/hooks/useSidebarModules';
@@ -118,7 +120,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
         </button>
       ) : (
         <Link
-          to={module.route}
+          href={module.route}
           onClick={onNavigate}
           aria-current={isParentActive ? 'page' : undefined}
           title={!isExpanded ? module.label : undefined}
@@ -167,7 +169,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({
             return (
               <Link
                 key={sub.route}
-                to={sub.route}
+                href={sub.route}
                 onClick={onNavigate}
                 aria-current={isSubActive ? 'page' : undefined}
                 className={cn(

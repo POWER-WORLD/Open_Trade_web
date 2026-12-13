@@ -17,6 +17,7 @@ import {
   getInternalCmsPageController,
   putInternalCmsPageController,
   postInternalMessageSyncController,
+  postInternalNotificationController,
   getInternalReviewsController,
   getInternalReviewStatsController,
   getInternalReviewByIdController,
@@ -58,6 +59,9 @@ internalRouter.put('/cms/pages/:key', putInternalCmsPageController);
 
 // Messages internal sync endpoint
 internalRouter.post('/messages/sync', postInternalMessageSyncController);
+
+// Notifications internal dispatch endpoint
+internalRouter.post('/notifications', postInternalNotificationController);
 
 // Reviews internal endpoints (Seller accessing Buyer reviews master)
 internalRouter.get('/reviews', getInternalReviewsController);

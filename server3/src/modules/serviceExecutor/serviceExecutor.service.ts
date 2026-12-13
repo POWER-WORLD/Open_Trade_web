@@ -1,8 +1,11 @@
 import { queryOne } from '../../db/pool';
 import { getMongoDb } from '../../database/mongodb';
-import { buyerInternalClient } from '../../services/buyerClient';
+import { buyerInternalClient, sellerInternalClient } from '../../services/buyerClient';
 import { AppError } from '../../utils/appError';
 import { normalizeCategories, normalizeSubcategories, parseTaxonomyQueryParam } from '../../utils/taxonomy';
+import { mapOtpStatus, verifyCompletionOtp } from '../../utils/completionOtp';
+import { normalizeServiceStatusInput, normalizeStringList } from '../../utils/workforceStatus';
+import { dispatchCompletionOtp, verifyAndConsumeCompletionOtp } from '../workforce/workforceOtp.service';
 
 const SERVICE_FLOW = [
   'assigned',
@@ -11,8 +14,26 @@ const SERVICE_FLOW = [
   'reached_location',
   'service_started',
   'in_progress',
+  'ready_for_completion',
   'completed',
 ];
+
+const SERVICE_TRANSITIONS: Record<string, string[]> = {
+  booked: ['assigned', 'accepted'],
+  confirmed: ['assigned', 'accepted'],
+  assigned: ['accepted', 'rejected', 'cancelled'],
+  accepted: ['on_the_way', 'reached_location', 'service_started', 'in_progress', 'rejected', 'cancelled'],
+  on_the_way: ['reached_location', 'service_started', 'in_progress', 'failed', 'cancelled'],
+  reached_location: ['service_started', 'in_progress', 'ready_for_completion', 'failed'],
+  service_started: ['in_progress', 'paused', 'ready_for_completion', 'failed'],
+  in_progress: ['paused', 'ready_for_completion', 'completed', 'failed'],
+  paused: ['in_progress', 'ready_for_completion', 'cancelled', 'failed'],
+  ready_for_completion: ['completed', 'in_progress', 'failed'],
+  completed: [],
+  cancelled: [],
+  rejected: [],
+  failed: ['in_progress', 'ready_for_completion'],
+};
 
 function buildExecutorFilter(executorIdentifier: string | number) {
   const idStr = String(executorIdentifier).trim();
@@ -120,6 +141,7 @@ function mapBookingSummary(doc: any) {
     payment_status: paymentStatus,
     service_fee: Number(doc.service_fee ?? 0),
     priority: String(doc.priority || 'medium'),
+    otpStatus: mapOtpStatus(doc),
     createdAt,
     updatedAt,
   };
@@ -130,6 +152,7 @@ function mapBookingDetail(doc: any, liveBooking?: any) {
   const workSession = doc.work_session && typeof doc.work_session === 'object' ? doc.work_session : {};
   const completionProof = doc.completion_proof && typeof doc.completion_proof === 'object' ? doc.completion_proof : {};
   const livePaymentStatus = String(liveBooking?.payment_status || doc.payment_status || 'pending').toLowerCase();
+  const otpStatus = mapOtpStatus(doc);
 
   return {
     ...summary,
@@ -157,8 +180,9 @@ function mapBookingDetail(doc: any, liveBooking?: any) {
     completionProof: {
       beforeImages: Array.isArray(completionProof.before_images) ? completionProof.before_images : [],
       afterImages: Array.isArray(completionProof.after_images) ? completionProof.after_images : [],
-      otpRequired: Boolean(completionProof.otp_required ?? false),
-      otpConfirmed: Boolean(completionProof.otp_confirmed ?? false),
+      otpRequired: true,
+      otpDispatched: otpStatus.dispatched,
+      otpConfirmed: otpStatus.verified,
       signature_name: completionProof.signature_name ?? null,
       signatureName: completionProof.signature_name ?? null,
       note: completionProof.note ?? null,
@@ -166,15 +190,33 @@ function mapBookingDetail(doc: any, liveBooking?: any) {
   };
 }
 
-function mapServer2BookingPayload(nextStatus: string, executorId: string) {
+function mapServer2BookingPayload(nextStatus: string, executorId: string, executorName: string, notes?: string) {
   if (nextStatus === 'accepted' || nextStatus === 'assigned') {
-    return { status: 'executor_assigned', completion_status: 'assigned', executor_id: executorId };
+    return {
+      status: 'executor_assigned',
+      completion_status: 'assigned',
+      executor_id: executorId,
+      executor_name: executorName,
+      message: notes || `Service accepted by ${executorName}`,
+    };
   }
-  if (['on_the_way', 'reached_location', 'service_started', 'in_progress'].includes(nextStatus)) {
-    return { status: 'in_progress', completion_status: 'in_progress', executor_id: executorId };
+  if (['on_the_way', 'reached_location', 'service_started', 'in_progress', 'ready_for_completion'].includes(nextStatus)) {
+    return {
+      status: 'in_progress',
+      completion_status: nextStatus === 'ready_for_completion' ? 'ready_for_completion' : 'in_progress',
+      executor_id: executorId,
+      executor_name: executorName,
+      message: notes || `Service status updated to ${nextStatus}`,
+    };
   }
   if (nextStatus === 'paused') {
-    return { status: 'paused', completion_status: 'paused', executor_id: executorId };
+    return {
+      status: 'paused',
+      completion_status: 'paused',
+      executor_id: executorId,
+      executor_name: executorName,
+      message: notes || 'Service paused',
+    };
   }
   if (nextStatus === 'completed') {
     return {
@@ -182,28 +224,52 @@ function mapServer2BookingPayload(nextStatus: string, executorId: string) {
       completion_status: 'completed',
       payment_status: 'paid',
       executor_id: executorId,
+      executor_name: executorName,
+      message: notes || `Service completed and verified by ${executorName}`,
     };
   }
   if (nextStatus === 'cancelled' || nextStatus === 'rejected') {
-    return { status: 'cancelled', completion_status: nextStatus, executor_id: executorId };
+    return {
+      status: 'cancelled',
+      completion_status: nextStatus,
+      executor_id: executorId,
+      executor_name: executorName,
+      message: notes || `Service ${nextStatus}`,
+    };
   }
   if (nextStatus === 'failed') {
-    return { status: 'failed', completion_status: 'failed', executor_id: executorId };
+    return {
+      status: 'failed',
+      completion_status: 'failed',
+      executor_id: executorId,
+      executor_name: executorName,
+      message: notes || 'Service failed',
+    };
   }
-  return { status: nextStatus, executor_id: executorId };
+  return { status: nextStatus, executor_id: executorId, executor_name: executorName, message: notes };
 }
 
-function normalizeStringList(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((item) => String(item ?? '').trim()).filter(Boolean);
+async function assertExecutorActive(executorIdStr: string) {
+  const db = getMongoDb();
+  const [pgExecutor, mongoExecutor] = await Promise.all([
+    queryOne<{ status: string }>(
+      'SELECT status FROM service_operators WHERE id = $1 OR operator_id = $1 OR provider_id = $1 LIMIT 1',
+      [executorIdStr],
+    ),
+    db.collection('service_executors').findOne(buildExecutorFilter(executorIdStr), {
+      projection: { status: 1, provider_status: 1 },
+    }),
+  ]);
+
+  const workerStatus = String(
+    pgExecutor?.status || mongoExecutor?.provider_status || mongoExecutor?.status || 'active',
+  ).toLowerCase();
+  if (['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(workerStatus)) {
+    throw new AppError(
+      403,
+      `Your service executor account is currently ${workerStatus}. Operational service actions are disabled.`,
+    );
   }
-  if (typeof value === 'string') {
-    return value
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-  return [];
 }
 
 export const serviceExecutorService = {
@@ -216,8 +282,9 @@ export const serviceExecutorService = {
     const andConditions: Record<string, unknown>[] = [buildExecutorFilter(executorIdentifier)];
 
     if (params.status) {
+      const normalized = normalizeServiceStatusInput(params.status);
       andConditions.push({
-        $or: [{ service_status: params.status }, { assignment_status: params.status }, { status: params.status }],
+        $or: [{ service_status: normalized }, { assignment_status: normalized }, { status: normalized }],
       });
     }
 
@@ -283,41 +350,54 @@ export const serviceExecutorService = {
     return mapBookingDetail(assignment, liveBooking);
   },
 
+  async requestCompletionOtp(executorIdentifier: string | number, bookingId: string) {
+    const db = getMongoDb();
+    const executorIdStr = String(executorIdentifier).trim();
+    await assertExecutorActive(executorIdStr);
+
+    const assignment = await db.collection('service_assignments').findOne({
+      $and: [
+        buildExecutorFilter(executorIdStr),
+        { $or: [{ booking_id: bookingId }, { requestId: bookingId }, { assignment_id: bookingId }] },
+      ],
+    });
+
+    if (!assignment) {
+      throw new AppError(404, 'Booking not found for this executor.');
+    }
+
+    const currentStatus = String(assignment.service_status || assignment.assignment_status || 'assigned');
+    if (['completed', 'cancelled', 'rejected'].includes(currentStatus)) {
+      throw new AppError(400, `Cannot request OTP when service status is "${currentStatus}".`);
+    }
+
+    return dispatchCompletionOtp({
+      domain: 'service',
+      assignment,
+      workerId: executorIdStr,
+      forceRegenerate: true,
+    });
+  },
+
   async updateBookingStatus(
     executorIdentifier: string | number,
     bookingId: string,
-    nextStatus: string,
+    rawNextStatus: string,
     otp?: string,
     notes?: string,
   ) {
     const db = getMongoDb();
     const executorIdStr = String(executorIdentifier).trim();
+    const nextStatus = normalizeServiceStatusInput(rawNextStatus);
 
-    const [pgExecutor, mongoExecutor, assignment] = await Promise.all([
-      queryOne<{ status: string }>(
-        'SELECT status FROM service_operators WHERE id = $1 OR operator_id = $1 OR provider_id = $1 LIMIT 1',
-        [executorIdStr],
-      ),
-      db.collection('service_executors').findOne(buildExecutorFilter(executorIdStr), {
-        projection: { status: 1, provider_status: 1 },
-      }),
-      db.collection('service_assignments').findOne({
-        $and: [
-          buildExecutorFilter(executorIdStr),
-          { $or: [{ booking_id: bookingId }, { requestId: bookingId }, { assignment_id: bookingId }] },
-        ],
-      }),
-    ]);
+    await assertExecutorActive(executorIdStr);
 
-    const workerStatus = String(
-      pgExecutor?.status || mongoExecutor?.provider_status || mongoExecutor?.status || 'active',
-    ).toLowerCase();
-    if (['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(workerStatus)) {
-      throw new AppError(
-        403,
-        `Your service executor account is currently ${workerStatus}. Operational service actions are disabled.`,
-      );
-    }
+    const assignment = await db.collection('service_assignments').findOne({
+      $and: [
+        buildExecutorFilter(executorIdStr),
+        { $or: [{ booking_id: bookingId }, { requestId: bookingId }, { assignment_id: bookingId }] },
+      ],
+    });
 
     if (!assignment) {
       throw new AppError(404, 'Booking not found for this executor.');
@@ -328,8 +408,19 @@ export const serviceExecutorService = {
       throw new AppError(409, 'Booking is already in that status.');
     }
 
-    if (nextStatus === 'completed' && assignment.service_otp && otp && String(otp).trim() !== String(assignment.service_otp).trim()) {
-      throw new AppError(400, 'Invalid service OTP.');
+    const allowed = SERVICE_TRANSITIONS[currentStatus];
+    if (allowed && !allowed.includes(nextStatus)) {
+      throw new AppError(400, `Invalid status transition from "${currentStatus}" to "${nextStatus}".`);
+    }
+
+    let otpVerifiedAt: string | null = null;
+    if (nextStatus === 'completed') {
+      const verified = await verifyAndConsumeCompletionOtp({
+        domain: 'service',
+        assignment,
+        providedOtp: otp,
+      });
+      otpVerifiedAt = verified.verifiedAt;
     }
 
     const nowIso = new Date().toISOString();
@@ -371,7 +462,8 @@ export const serviceExecutorService = {
 
     const completionProof = {
       ...(assignment.completion_proof || {}),
-      ...(otp ? { otp_confirmed: true } : {}),
+      otp_required: true,
+      ...(otpVerifiedAt ? { otp_confirmed: true } : {}),
     };
 
     const setFields: Record<string, unknown> = {
@@ -383,6 +475,8 @@ export const serviceExecutorService = {
       completion_proof: completionProof,
       updated_at: nowIso,
       updatedAt: nowIso,
+      [`${nextStatus}_at`]: nowIso,
+      ...(otpVerifiedAt ? { completion_otp_verified_at: otpVerifiedAt } : {}),
       ...(nextStatus === 'completed' ? { payment_status: 'paid', is_paid: true, completed_at: nowIso } : {}),
     };
 
@@ -390,13 +484,66 @@ export const serviceExecutorService = {
       setFields.service_notes = notes;
     }
 
-    await db.collection('service_assignments').updateOne({ _id: assignment._id }, { $set: setFields });
+    const updateOp: Record<string, unknown> = { $set: setFields };
+    if (otpVerifiedAt) {
+      updateOp.$unset = {
+        completion_otp_hash: '',
+        completion_otp_salt: '',
+        service_otp: '',
+      };
+    }
+
+    await db.collection('service_assignments').updateOne({ _id: assignment._id }, updateOp);
+
+    // Auto-dispatch Buyer Completion OTP when ready for completion (or first entering in_progress if not dispatched)
+    if (nextStatus === 'ready_for_completion') {
+      await dispatchCompletionOtp({
+        domain: 'service',
+        assignment,
+        workerId: executorIdStr,
+        forceRegenerate: false,
+      });
+    }
 
     const canonicalBookingId = String(assignment.booking_id || bookingId);
-    const syncRes = await buyerInternalClient.updateBookingStatus(
-      canonicalBookingId,
-      mapServer2BookingPayload(nextStatus, executorIdStr),
-    );
+    const workerName = String(assignment.worker_name || 'Service Executor');
+    const [syncRes] = await Promise.all([
+      buyerInternalClient.updateBookingStatus(
+        canonicalBookingId,
+        mapServer2BookingPayload(nextStatus, executorIdStr, workerName, notes),
+      ),
+      sellerInternalClient.syncWorkforceEvent({
+        event: 'service_status_updated',
+        entity_type: 'booking',
+        entity_id: canonicalBookingId,
+        assignment_id: String(assignment.assignment_id || ''),
+        seller_id: assignment.seller_id ? String(assignment.seller_id) : undefined,
+        shop_id: assignment.shop_id ? String(assignment.shop_id) : undefined,
+        worker_id: executorIdStr,
+        worker_name: workerName,
+        status: nextStatus,
+        note: notes,
+        otp_verified: Boolean(otpVerifiedAt),
+      }),
+      ...(nextStatus === 'completed'
+        ? [
+            buyerInternalClient.sendNotification({
+              buyer_id: assignment.buyer_id ? String(assignment.buyer_id) : undefined,
+              notification_type: 'booking_status',
+              actor_id: executorIdStr,
+              notification_title: `Service Completed: ${assignment.service_name || canonicalBookingId}`,
+              notification_content: `Your service booking has been completed and verified by ${workerName}.`,
+              entity_type: 'booking',
+              entity_id: canonicalBookingId,
+              booking_id: canonicalBookingId,
+              agent_id: executorIdStr,
+              executor_id: executorIdStr,
+              agent_name: workerName,
+              service_name: String(assignment.service_name || ''),
+            }),
+          ]
+        : []),
+    ]);
 
     if (nextStatus === 'completed') {
       await db.collection('service_executors').updateOne(buildExecutorFilter(executorIdStr), {
@@ -436,8 +583,12 @@ export const serviceExecutorService = {
       throw new AppError(404, 'Booking not found for this executor.');
     }
 
-    if (payload.otp && assignment.service_otp && String(payload.otp).trim() !== String(assignment.service_otp).trim()) {
-      throw new AppError(400, 'Invalid service OTP provided.');
+    if (payload.otp) {
+      const assignmentId = String(assignment.assignment_id || assignment.assignmentId || assignment._id);
+      const check = verifyCompletionOtp(assignmentId, payload.otp, assignment);
+      if (!check.valid) {
+        throw new AppError(400, check.message || 'Invalid service OTP provided.');
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -445,8 +596,8 @@ export const serviceExecutorService = {
     const nextProof = {
       before_images: Array.isArray(payload.beforeImages) ? payload.beforeImages : existingProof.before_images || [],
       after_images: Array.isArray(payload.afterImages) ? payload.afterImages : existingProof.after_images || [],
-      otp_required: Boolean(existingProof.otp_required ?? false),
-      otp_confirmed: Boolean(payload.otp || existingProof.otp_confirmed),
+      otp_required: true,
+      otp_confirmed: Boolean(existingProof.otp_confirmed),
       signature_name: payload.signatureName || existingProof.signature_name || null,
       note: payload.note || existingProof.note || null,
       submitted_at: nowIso,
@@ -545,7 +696,7 @@ export const serviceExecutorService = {
         }
       } else if (!['cancelled', 'rejected', 'failed'].includes(st)) {
         pendingBookings += 1;
-        if (['in_progress', 'service_started', 'on_the_way', 'reached_location'].includes(st)) {
+        if (['in_progress', 'service_started', 'on_the_way', 'reached_location', 'ready_for_completion'].includes(st)) {
           activeServices += 1;
         }
       }
@@ -674,7 +825,15 @@ export const serviceExecutorService = {
   async getProfile(executorIdentifier: string | number) {
     const db = getMongoDb();
     const executor = await db.collection('service_executors').findOne(buildExecutorFilter(executorIdentifier), {
-      projection: { passwordHash: 0, password_hash: 0, hashedPassword: 0, password: 0, temporaryPassword: 0 },
+      projection: {
+        passwordHash: 0,
+        password_hash: 0,
+        hashedPassword: 0,
+        password: 0,
+        temporaryPassword: 0,
+        tempPasswordHash: 0,
+        consumedTempPasswordHash: 0,
+      },
     });
 
     if (!executor) {
@@ -720,6 +879,7 @@ export const serviceExecutorService = {
 
     if (payload.is_available !== undefined) {
       updates.online = Boolean(payload.is_available);
+      updates.provider_is_available = Boolean(payload.is_available);
     }
     if (payload.city !== undefined) updates.city = payload.city.trim();
     if (payload.state !== undefined) updates.state = payload.state.trim();

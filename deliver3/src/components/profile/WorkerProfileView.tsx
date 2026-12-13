@@ -75,6 +75,9 @@ export function WorkerProfileView({ role }: WorkerProfileViewProps) {
         if (currentProfile) {
           setSession({
             token: activeSession.token,
+            mustChangePassword: Boolean(currentProfile.mustChangePassword),
+            passwordResetRequired: Boolean(currentProfile.passwordResetRequired),
+            tokenScope: currentProfile.tokenScope ?? "full_access",
             profile: {
               ...currentProfile,
               id: record.employee_id,

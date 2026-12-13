@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 export interface OpenedTradeLogoProps {
@@ -86,7 +86,7 @@ export const OpenedTradeLogo = memo(function OpenedTradeLogo({
   if (href) {
     return (
       <Link
-        to={href}
+        href={href}
         className="inline-flex items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50"
         aria-label="OpenedTrade Seller Hub Home"
       >

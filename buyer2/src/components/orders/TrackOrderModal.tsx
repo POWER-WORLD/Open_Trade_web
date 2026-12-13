@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Modal } from "@/components/ui/Modal";
+import { CompletionOtpHighlight } from "@/components/notifications/CompletionOtpHighlight";
 import { buyerApi } from "@/services/api";
 import type { BuyerOrder, BuyerOrderEvent, BuyerOrderTracking } from "@/types/account";
 import { formatMoney } from "@/utils/formatters";
@@ -71,6 +72,12 @@ export function TrackOrderModal({
   const currentStatus = String(tracking?.order_status || order.order_status).toLowerCase();
   const statusCfg = ORDER_STATUS_CONFIG[currentStatus] ?? ORDER_STATUS_CONFIG.pending;
   const isCancelled = ["cancelled", "returned", "refunded"].includes(currentStatus);
+  const isTerminal = isCancelled || currentStatus === "delivered";
+  const activeDeliveryOtp = !isTerminal ? tracking?.delivery_otp || order.delivery_otp || null : null;
+  const activeDeliveryOtpExpiresAt =
+    tracking?.delivery_otp_expires_at || order.delivery_otp_expires_at || undefined;
+  const activeDeliveryAgentName =
+    tracking?.delivery_agent_name || order.delivery_agent_name || undefined;
 
   const copyToClipboard = () => {
     void navigator.clipboard.writeText(publicOrderNumber);
@@ -191,6 +198,19 @@ export function TrackOrderModal({
           </div>
         </div>
       </div>
+
+      {/* Active Delivery Completion OTP Banner */}
+      {activeDeliveryOtp && (
+        <CompletionOtpHighlight
+          otpCode={activeDeliveryOtp}
+          otpKind="delivery_otp"
+          orderNumber={publicOrderNumber}
+          orderId={order.order_id}
+          agentName={activeDeliveryAgentName}
+          expiresAt={activeDeliveryOtpExpiresAt}
+          compact
+        />
+      )}
 
       {/* Stepper Progress */}
       {!isCancelled && (

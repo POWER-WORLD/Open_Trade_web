@@ -1,5 +1,6 @@
 export const ROUTES = {
   login: "/login",
+  updatePassword: "/update-password",
   register: "/register",
   track: "/track",
   delivery: {

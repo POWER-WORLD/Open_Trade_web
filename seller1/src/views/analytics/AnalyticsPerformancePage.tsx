@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
@@ -98,7 +100,7 @@ const AnalyticsPerformancePage: React.FC = () => {
         isRefreshing={loading}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link to="/seller/analytics">Revenue Analytics</Link>
+            <Link href="/seller/analytics">Revenue Analytics</Link>
           </Button>
         }
       />

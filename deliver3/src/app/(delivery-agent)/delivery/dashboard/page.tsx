@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useShallow } from "zustand/react/shallow";
 
 import { DeliveryDashboardStats } from "@/components/delivery/DeliveryDashboardStats";
@@ -8,7 +9,7 @@ import { DeliveryAssignmentCard } from "@/components/delivery/DeliveryAssignment
 import { DeliveryProgressWidget } from "@/components/delivery/DeliveryProgressWidget";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import { Button } from "@/components/ui/Button";
+import { ROUTES } from "@/constants/routes";
 import { useDeliveryStore } from "@/store/deliveryStore";
 import { useDeliverySession } from "@/hooks/useDeliverySession";
 import { useDeliverySocket } from "@/hooks/useDeliverySocket";
@@ -53,7 +54,14 @@ export default function DeliveryDashboardPage() {
       <SectionHeader
         title="Delivery Agent Dashboard"
         description="Operational control for active deliveries, COD collections, and proof uploads."
-        action={<Button>Start delivery shift</Button>}
+        action={
+          <Link
+            href={ROUTES.delivery.orders}
+            className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-xs transition hover:brightness-105"
+          >
+            View Active Deliveries
+          </Link>
+        }
       />
 
       <DeliveryDashboardStats stats={stats} />

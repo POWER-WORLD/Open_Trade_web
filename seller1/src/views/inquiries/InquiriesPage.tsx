@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+'use client';
+
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Bell,
   HelpCircle,
@@ -66,9 +69,10 @@ interface Inquiry {
   replies?: Reply[];
 }
 
-const InquiriesPage: React.FC = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+const InquiriesPageContent: React.FC = () => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const searchQueryString = searchParams.toString();
   const { token } = useAuth();
 
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
@@ -108,8 +112,8 @@ const InquiriesPage: React.FC = () => {
         return;
       }
 
-      const searchParams = new URLSearchParams(location.search);
-      const targetId = String(searchParams.get('inquiry_id') || searchParams.get('id') || '').trim();
+      const currentSearchParams = new URLSearchParams(searchQueryString);
+      const targetId = String(currentSearchParams.get('inquiry_id') || currentSearchParams.get('id') || '').trim();
       if (targetId && nextInquiries.some((inq: Inquiry) => inq.inquiry_id === targetId)) {
         setActiveInquiryId(targetId);
       } else {
@@ -123,7 +127,7 @@ const InquiriesPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, token, location.search]);
+  }, [statusFilter, token, searchQueryString]);
 
   useEffect(() => {
     loadInquiries();
@@ -211,7 +215,7 @@ const InquiriesPage: React.FC = () => {
 
   const handleChatLiveWithCustomer = () => {
     if (!activeInquiry) return;
-    navigate(
+    router.push(
       `/seller/messages?receiver_id=${activeInquiry.buyer_id}&inquiry_id=${activeInquiry.inquiry_id}&subject=${encodeURIComponent(activeInquiry.subject)}`
     );
   };
@@ -257,7 +261,7 @@ const InquiriesPage: React.FC = () => {
       {/* Tri-Pillar Communication Switcher */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
         <Link
-          to="/seller/messages"
+          href="/seller/messages"
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
         >
           <MessageSquare size={14} className="text-blue-600" />
@@ -265,7 +269,7 @@ const InquiriesPage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/notifications"
+          href="/seller/notifications"
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
         >
           <Bell size={14} className="text-amber-500" />
@@ -273,7 +277,7 @@ const InquiriesPage: React.FC = () => {
         </Link>
 
         <Link
-          to="/seller/inquiries"
+          href="/seller/inquiries"
           className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition"
         >
           <HelpCircle size={14} />
@@ -467,5 +471,11 @@ const InquiriesPage: React.FC = () => {
     </div>
   );
 };
+
+const InquiriesPage: React.FC = () => (
+  <Suspense fallback={<div className="mx-auto w-full max-w-7xl py-12 text-center text-sm text-slate-500">Loading inquiries...</div>}>
+    <InquiriesPageContent />
+  </Suspense>
+);
 
 export default InquiriesPage;

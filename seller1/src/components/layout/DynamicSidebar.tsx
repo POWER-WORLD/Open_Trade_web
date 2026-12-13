@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, LogOut, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
